@@ -134,3 +134,8 @@
 **Pide:** Que el «¿Eres tú?» solo muestre jugadores que coincidan en nombre y apellido, con margen para un acento o una letra mal.
 **Hecho:** Cambiada la búsqueda (`word_close` + `name_score`, con la extensión `fuzzystrmatch`): hace falta coincidir en nombre y algún apellido, con una letra de margen en palabras de 4 letras o más (en las cortas no, para no confundir Pau y Pol). Probado en la base de pruebas: «Pau Garcia» → nadie; «Pau Martines» → Pau Martinez; «Alvaro Hernandes» → Álvaro Hernández; «Pol Roldán» → Pol Roldan; «Quintana» solo → nadie. Enviada la captura a Marc.
 **Archivos:** `supabase/02_functions.sql`, `CLAUDE.md`, `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-19 14:17
+**Pide:** Que el registro encuentre también al jugador escribiendo solo el apellido, y una ventana más bonita, con el texto «Hemos encontrado una coincidencia», muy pulida para el móvil.
+**Hecho:** Búsqueda por apellido suelto («Quintana» → David Quintana; «Garcia» → Laia y Lidia; «Pau Garcia» sigue sin dar resultados). Al elegir la ficha, la cuenta se guarda con el nombre completo del jugador. Ventana nueva con tarjetas grandes, foto o iniciales, dorsal, equipo y botón de confirmar. La pestaña «Mi quinteto» pasa a «Quinteto» porque se partía en dos líneas. Probado a 375 y 320 px en la base de pruebas, con un registro completo. Comprobado que la base real sigue sin los cambios, no tiene participantes y la web aún no está publicada. Leído lo último de Quintana.
+**Archivos:** `supabase/02_functions.sql`, `web/app.js`, `web/styles.css`, `web/index.html`, `CLAUDE.md`, `mensajes/para-quintana.md`, `registro/marc.md`

@@ -93,7 +93,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - Lo fichado hoy no se vende hasta el siguiente mercado.
 - Bloqueo 12 h antes del primer partido de la jornada. Desbloqueo a las 00:00 del día siguiente al último partido.
 - Regla «nadie puede tenerse a sí mismo».
-- **Enlace participante ↔ jugador (Marc, 18/12):** al registrarse, `find_players_for_name` busca jugadores sin cuenta con un nombre parecido (`name_score`: idéntico, o nombre + algún apellido con una letra de margen en palabras de 4 letras o más; coincidir solo en el nombre o solo en el apellido no cuenta) y la web pregunta «¿Eres tú?». `register(nombre, pin, p_player_id)`: null = solo si el nombre es idéntico, 0 = no es jugador del club, otro = el elegido. Un jugador solo puede estar enlazado a una cuenta.
+- **Enlace participante ↔ jugador (Marc, 18/12):** al registrarse, `find_players_for_name` busca jugadores sin cuenta con un nombre parecido (`name_score`: idéntico, o nombre + algún apellido con una letra de margen en palabras de 4 letras o más; si escribe una sola palabra, vale que sea un apellido: «Quintana»; si escribe nombre y apellido, coincidir solo en uno no cuenta). Si elige su ficha, la cuenta se guarda con el nombre completo del jugador y la web pregunta «¿Eres tú?». `register(nombre, pin, p_player_id)`: null = solo si el nombre es idéntico, 0 = no es jugador del club, otro = el elegido. Un jugador solo puede estar enlazado a una cuenta.
 - El jugador #25 del sénior femenino se muestra como **«Belén»** (en Basquet Hero es Luz Rivas). Por eso los nombres que muestra la app son editables y los jugadores se identifican por equipo + dorsal, no por nombre.
 
 ## Fuentes de datos y restricciones (importante)
@@ -141,6 +141,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 
 ## Convenciones
 
+- **Móvil primero (Marc, 19/12):** casi todos entrarán desde el móvil. Todo cambio visual se diseña y se prueba a 375 px y a 320 px de ancho.
 - Textos de la app en castellano, en un tono cercano. Todo valor que venga de la base de datos se escapa con `esc()` antes de meterlo en el HTML.
 - Ninguna regla del juego se fía del cliente: toda validación va en las funciones SQL `security definer`, y el cliente solo muestra.
 - No pongas nunca la clave `service_role` en `web/`.

@@ -113,14 +113,17 @@ language sql immutable set search_path = public, extensions as $$
 $$;
 
 -- Parecido entre un nombre escrito (w) y el de un jugador (a), ya normalizados y en palabras:
--- 4 = idéntico; 3 = mismo nombre y algún apellido (con una letra de margen); 0 = no es él.
--- Coincidir solo en el nombre o solo en el apellido no cuenta.
+-- 4 = idéntico; 3 = mismo nombre y algún apellido (con una letra de margen);
+-- 2 = ha escrito una sola palabra y es uno de sus apellidos («Quintana», «Barba»); 0 = no es él.
+-- Si escribe nombre y apellido, coincidir solo en uno de los dos no cuenta (Pau Garcia ≠ Laia Garcia).
 create or replace function name_score(a text[], w text[]) returns int
 language sql immutable set search_path = public, extensions as $$
   select case
     when a = w then 4
     when cardinality(a) > 1 and cardinality(w) > 1 and word_close(a[1], w[1])
          and exists (select 1 from unnest(a[2:]) x, unnest(w[2:]) y where word_close(x, y)) then 3
+    when cardinality(a) > 1 and cardinality(w) = 1 and length(w[1]) >= 3
+         and exists (select 1 from unnest(a[2:]) x where word_close(x, w[1])) then 2
     else 0 end
 $$;
 
@@ -151,7 +154,8 @@ drop function if exists register(text, text);
 create or replace function register(p_name text, p_pin text, p_player_id int default null) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare
-  v_key    text := norm_name(p_name);
+  v_name   text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_key    text;
   v_words  text[];
   v_player int;
   v_id     uuid;
@@ -159,12 +163,24 @@ declare
   v_round  int;
   v_admin  boolean;
 begin
+  if coalesce(p_pin, '') !~ '^\d{4}$' then
+    raise exception 'El PIN tiene que tener 4 cifras.';
+  end if;
+
+  -- Si ha elegido su ficha en «¿Eres tú?», la cuenta se queda con el nombre completo del jugador
+  -- (aunque haya escrito solo el apellido o con alguna falta).
+  if p_player_id > 0 then
+    select id, display_name into v_player, v_name from players where id = p_player_id and active;
+    if not found then raise exception 'Ese jugador no existe.'; end if;
+    if exists (select 1 from participants where player_id = p_player_id) then
+      raise exception 'Ese jugador ya tiene una cuenta enlazada. Si eres tú, avisa a un administrador.';
+    end if;
+  end if;
+
+  v_key := norm_name(v_name);
   v_words := regexp_split_to_array(v_key, ' ');
   if coalesce(array_length(v_words, 1), 0) < 2 or length(v_words[1]) < 2 or length(v_words[2]) < 2 then
     raise exception 'Escribe tu nombre y tu primer apellido (por ejemplo, Pol Roldan).';
-  end if;
-  if coalesce(p_pin, '') !~ '^\d{4}$' then
-    raise exception 'El PIN tiene que tener 4 cifras.';
   end if;
   if exists (select 1 from participants where name_key = v_key) then
     raise exception 'Ya hay alguien apuntado con ese nombre. Si eres tú, entra con tu PIN.';
@@ -177,18 +193,12 @@ begin
      where active and (norm_name(display_name) = v_key or norm_name(bh_name) = v_key)
        and not exists (select 1 from participants pa where pa.player_id = players.id)
      limit 1;
-  elsif p_player_id > 0 then
-    select id into v_player from players where id = p_player_id and active;
-    if not found then raise exception 'Ese jugador no existe.'; end if;
-    if exists (select 1 from participants where player_id = p_player_id) then
-      raise exception 'Ese jugador ya tiene una cuenta enlazada. Si eres tú, avisa a un administrador.';
-    end if;
   end if;
 
   v_admin := v_key in (select jsonb_array_elements_text(setting_json('admins')));
 
   insert into participants (name, name_key, pin_hash, is_admin, player_id, balance)
-  values (regexp_replace(trim(p_name), '\s+', ' ', 'g'), v_key,
+  values (v_name, v_key,
           crypt(p_pin, gen_salt('bf')),
           v_admin,
           case when v_admin then null else v_player end, setting_num('start_balance'))

@@ -15,7 +15,7 @@
   // Aviso fijo cuando la web usa la base de datos de pruebas
   if (CFG.PRUEBAS) {
     const b = document.createElement('div');
-    b.textContent = 'MODO PRUEBAS · base de datos de pruebas, no es la liga real';
+    b.textContent = 'MODO PRUEBAS · no es la liga real';
     b.style.cssText = 'position:sticky;top:0;z-index:999;background:#f59e0b;color:#1f2937;font:700 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px';
     document.body.prepend(b);
   }
@@ -389,25 +389,55 @@
 
   // «¿Eres tú?»: enlaza la cuenta con su ficha de jugador aunque el nombre no sea idéntico
   function askWhichPlayer(name, pin, cands) {
-    const team = (t) => (S.teams.get(t) || {}).name || t;
-    openSheet(`<h2>¿Eres tú?</h2>
-      <p class="small muted">Hemos encontrado jugadores del club con un nombre parecido a «${esc(name)}». Si eres uno de ellos, elígelo: así se aplica la regla de que nadie puede tenerse a sí mismo.</p>
-      ${cands.map((c) => `<button class="btn block" style="margin-top:8px" data-pick="${Number(c.id)}">${esc(c.display_name)} · #${esc(c.dorsal)} · ${esc(team(c.team))}</button>`).join('')}
-      <button class="btn ghost block" style="margin-top:12px" data-pick="0">No soy ninguno de estos</button>
-      <p id="pick-err" class="err" hidden></p>`);
-    $$('[data-pick]').forEach((b) => {
-      b.onclick = async () => {
-        $$('[data-pick]').forEach((x) => { x.disabled = true; });
-        try {
-          const res = await rpc('register', { p_name: name, p_pin: pin, p_player_id: Number(b.dataset.pick) });
+    const one = cands.length === 1;
+    let sel = one ? Number(cands[0].id) : null;
+    const team = (t) => { const x = S.teams.get(t) || {}; return x.short || x.name || t; };
+    const card = (c) => {
+      const p = S.players.get(Number(c.id)) || { display_name: c.display_name };
+      return `<button type="button" class="coinc-card${sel === Number(c.id) ? ' on' : ''}" data-pick="${Number(c.id)}" aria-pressed="${sel === Number(c.id)}">
+        ${avatar(p)}
+        <span class="coinc-txt"><b>${esc(c.display_name)}</b><span>#${esc(c.dorsal)} · ${esc(team(c.team))}</span></span>
+        <span class="coinc-check" aria-hidden="true"></span>
+      </button>`;
+    };
+    const draw = () => {
+      const chosen = cands.find((c) => Number(c.id) === sel);
+      openSheet(`<div class="coinc">
+        <div class="coinc-icon" aria-hidden="true">🏀</div>
+        <h2>${one ? '¡Hemos encontrado una coincidencia!' : `Hemos encontrado ${cands.length} coincidencias`}</h2>
+        <p class="coinc-lead">${one ? 'Puede que seas tú.' : 'Puede que seas una de estas personas.'} Si juegas en el club, unimos tu cuenta a tu ficha. Eso sí: no podrás ficharte a ti.</p>
+        <div class="coinc-list">${cands.map(card).join('')}</div>
+        <button type="button" class="btn primary block coinc-yes" data-yes ${chosen ? '' : 'disabled'}>${chosen ? `Sí, soy ${esc(chosen.display_name.split(' ')[0])}` : 'Elige tu ficha'}</button>
+        ${chosen ? `<p class="coinc-note">Entrarás en la liga como <b>${esc(chosen.display_name)}</b>.</p>` : ''}
+        <button type="button" class="btn line block" data-no>${one ? 'No, no soy yo' : 'No estoy en la lista'}</button>
+        <p id="pick-err" class="err" hidden></p>
+      </div>`);
+      $$('[data-pick]').forEach((b) => { b.onclick = () => { sel = Number(b.dataset.pick); draw(); }; });
+      $('[data-yes]').onclick = () => go(sel);
+      $('[data-no]').onclick = () => {
+        // Con una sola palabra no basta para apuntarse: hay que volver y completar el nombre
+        if (name.split(/\s+/).length < 2) {
           closeSheet();
-          await finishLogin(res, true);
-        } catch (ex) {
-          const e2 = $('#pick-err'); e2.textContent = ex.message; e2.hidden = false;
-          $$('[data-pick]').forEach((x) => { x.disabled = false; });
+          const err = $('#login-err'); err.textContent = 'Entonces escribe tu nombre y tu primer apellido.'; err.hidden = false;
+          $('#f-name').focus();
+          return;
         }
+        go(0);
       };
-    });
+    };
+    const go = async (pid) => {
+      $$('.coinc button').forEach((x) => { x.disabled = true; });
+      try {
+        const res = await rpc('register', { p_name: name, p_pin: pin, p_player_id: pid });
+        closeSheet();
+        await finishLogin(res, true);
+      } catch (ex) {
+        const e2 = $('#pick-err'); e2.textContent = ex.message; e2.hidden = false;
+        $$('.coinc button').forEach((x) => { x.disabled = false; });
+        if (!sel) $('[data-yes]').disabled = true;
+      }
+    };
+    draw();
   }
 
   // ------------------------------------------------------------------
