@@ -211,6 +211,7 @@ begin
   end if;
 
   perform draw_initial_team(v_id);
+  perform log_lineup(v_id, 'registro');
 
   -- Si entra durante el bloqueo, su quinteto inicial cuenta para esa jornada
   v_round := current_locked_round();
@@ -376,6 +377,7 @@ begin
      where coalesce(e->>'player_id', '') <> '';
 
   update participants set balance = v_bal where id = p.id;
+  perform log_lineup(p.id, 'guardado');
   return me(p_token);
 end $$;
 
@@ -604,13 +606,155 @@ begin
   update settings set value = p_value where key = p_key;
 end $$;
 
+-- ---------------------------------------------------------------------
+-- Control de participantes (panel de administrador)
+-- ---------------------------------------------------------------------
+
+-- Apunta en el historial cómo ha quedado el quinteto de un participante y su saldo
+create or replace function log_lineup(p_id uuid, p_source text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into lineup_log (participant_id, source, slots, balance)
+  select p_id, p_source,
+         coalesce((select jsonb_agg(jsonb_build_object('slot', l.slot, 'player_id', l.player_id, 'captain', l.captain)
+                                    order by l.slot)
+                     from lineup l where l.participant_id = p_id), '[]'::jsonb),
+         pa.balance
+    from participants pa where pa.id = p_id;
+end $$;
+
+-- Señales de alerta de un participante: [{"code": ..., "text": ...}]. No prueban nada por sí
+-- solas; sirven para saber a quién mirar con más calma.
+create or replace function participant_flags(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  p       participants;
+  v_flags jsonb := '[]'::jsonb;
+  v_exp   numeric;
+  v_n     int;
+  v_txt   text;
+begin
+  select * into p from participants where id = p_id;
+  if not found or p.is_admin then return v_flags; end if;
+
+  -- Saldo: el saldo inicial más todos sus movimientos tiene que dar su saldo actual.
+  -- Puede tener menos (el saldo nunca baja de 0 al cobrar un premio negativo), pero nunca más.
+  v_exp := setting_num('start_balance') + coalesce((select sum(amount) from transactions where participant_id = p_id), 0);
+  if p.balance > v_exp + 0.001 then
+    v_flags := v_flags || jsonb_build_object('code', 'saldo', 'text',
+      format('Tiene %s M más de lo que sale de sus movimientos.', replace(round(p.balance - v_exp, 2)::text, '.', ',')));
+  end if;
+
+  -- Tenerse a sí mismo
+  if p.player_id is not null and exists (select 1 from lineup where participant_id = p_id and player_id = p.player_id) then
+    v_flags := v_flags || jsonb_build_object('code', 'se_tiene', 'text', 'Se tiene a sí mismo en el quinteto.');
+  end if;
+
+  -- Jugador repetido en el quinteto
+  if exists (select 1 from lineup where participant_id = p_id group by player_id having count(*) > 1) then
+    v_flags := v_flags || jsonb_build_object('code', 'repetido', 'text', 'Tiene un jugador repetido en el quinteto.');
+  end if;
+
+  -- Fichajes de jugadores que no estaban en el mercado de ese día
+  select count(*) into v_n from transactions t
+   where t.participant_id = p_id and t.kind = 'compra'
+     and not (t.player_id in (select market_players(market_day(t.at))));
+  if v_n > 0 then
+    v_flags := v_flags || jsonb_build_object('code', 'fuera_mercado', 'text',
+      format('%s fichaje(s) de jugadores que no salen en el mercado de ese día. Puede deberse a que después se activó o desactivó algún jugador; compruébalo.', v_n));
+  end if;
+
+  -- Vender en el mismo mercado a alguien recién fichado (las reglas no lo dejan)
+  select count(*) into v_n from transactions v
+   where v.participant_id = p_id and v.kind = 'venta'
+     and exists (select 1 from transactions c where c.participant_id = p_id and c.kind = 'compra'
+                    and c.player_id = v.player_id and c.at < v.at and market_day(c.at) = market_day(v.at));
+  if v_n > 0 then
+    v_flags := v_flags || jsonb_build_object('code', 'venta_mismo_dia', 'text',
+      format('%s venta(s) de un jugador fichado ese mismo día.', v_n));
+  end if;
+
+  -- PIN incorrecto varias veces
+  if p.locked_until is not null and p.locked_until > now() then
+    v_flags := v_flags || jsonb_build_object('code', 'bloqueado', 'text', 'Cuenta bloqueada 15 minutos por intentos fallidos de PIN.');
+  elsif p.failed_logins >= 3 then
+    v_flags := v_flags || jsonb_build_object('code', 'intentos', 'text',
+      format('%s intentos seguidos con el PIN incorrecto.', p.failed_logins));
+  end if;
+
+  -- Muchas sesiones distintas en una semana: ¿cuenta compartida?
+  select count(*) into v_n from sessions where participant_id = p_id and last_seen > now() - interval '7 days';
+  if v_n >= 4 then
+    v_flags := v_flags || jsonb_build_object('code', 'sesiones', 'text',
+      format('Ha entrado desde %s sesiones distintas esta semana. ¿Comparte la cuenta?', v_n));
+  end if;
+
+  -- Muchos guardados en 24 horas
+  select count(*) into v_n from lineup_log where participant_id = p_id and source = 'guardado' and at > now() - interval '24 hours';
+  if v_n >= 15 then
+    v_txt := format('Ha guardado la plantilla %s veces en las últimas 24 horas.', v_n);
+    v_flags := v_flags || jsonb_build_object('code', 'muchos_cambios', 'text', v_txt);
+  end if;
+
+  return v_flags;
+end $$;
+
 create or replace function admin_list_participants(p_token uuid) returns json
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
-  return coalesce((select json_agg(json_build_object(
-      'id', id, 'name', name, 'is_admin', is_admin, 'player_id', player_id,
-      'balance', balance, 'created_at', created_at) order by name) from participants), '[]'::json);
+  return coalesce((select json_agg(x order by x.is_admin desc, x.name) from (
+    select pa.id, pa.name, pa.is_admin, pa.player_id, pa.balance, pa.created_at,
+           (select max(s.last_seen) from sessions s where s.participant_id = pa.id) as last_seen,
+           coalesce((select sum(player_value(l.player_id)) from lineup l where l.participant_id = pa.id), 0) as team_value,
+           coalesce((select sum(rr.points) from round_results rr where rr.participant_id = pa.id), 0) as total,
+           (select count(*) from transactions t where t.participant_id = pa.id and t.kind in ('compra','venta')) as moves,
+           (select count(*) from lineup_log g where g.participant_id = pa.id and g.source = 'guardado') as saves,
+           5 - (select count(*) from lineup l where l.participant_id = pa.id) as empty_slots,
+           participant_flags(pa.id) as flags
+      from participants pa) x), '[]'::json);
+end $$;
+
+-- Todo lo de un participante: alineación, dinero, movimientos, historial, jornadas y sesiones
+create or replace function admin_participant_detail(p_token uuid, p_id uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare p participants; v_start numeric := setting_num('start_balance');
+begin
+  perform require_admin(p_token);
+  select * into p from participants where id = p_id;
+  if not found then raise exception 'Participante no encontrado.'; end if;
+  return json_build_object(
+    'id', p.id, 'name', p.name, 'is_admin', p.is_admin, 'player_id', p.player_id,
+    'balance', p.balance, 'created_at', p.created_at,
+    'failed_logins', p.failed_logins, 'locked_until', p.locked_until,
+    'money', (select json_build_object(
+        'start', v_start,
+        'bought', coalesce(-sum(amount) filter (where kind = 'compra'), 0),
+        'sold', coalesce(sum(amount) filter (where kind = 'venta'), 0),
+        'prizes', coalesce(sum(amount) filter (where kind = 'premio'), 0),
+        'expected', v_start + coalesce(sum(amount), 0))
+      from transactions where participant_id = p_id),
+    'lineup', coalesce((select json_agg(json_build_object(
+        'slot', l.slot, 'player_id', l.player_id, 'captain', l.captain,
+        'acquired_at', l.acquired_at, 'initial', l.initial, 'value', player_value(l.player_id)) order by l.slot)
+      from lineup l where l.participant_id = p_id), '[]'::json),
+    'transactions', coalesce((select json_agg(json_build_object(
+        'kind', t.kind, 'player_id', t.player_id, 'amount', t.amount, 'at', t.at) order by t.at desc, t.id desc)
+      from transactions t where t.participant_id = p_id), '[]'::json),
+    'log', coalesce((select json_agg(json_build_object(
+        'at', g.at, 'source', g.source, 'slots', g.slots, 'balance', g.balance) order by g.at desc, g.id desc)
+      from (select * from lineup_log where participant_id = p_id order by at desc, id desc limit 200) g), '[]'::json),
+    'rounds', coalesce((select json_agg(json_build_object(
+        'round_id', r.id, 'week_start', r.week_start,
+        'lineup', (select json_agg(json_build_object('slot', rl.slot, 'player_id', rl.player_id, 'captain', rl.captain) order by rl.slot)
+                     from round_lineups rl where rl.round_id = r.id and rl.participant_id = p_id),
+        'points', rr.points, 'money', rr.money, 'empty_slots', rr.empty_slots) order by r.week_start desc)
+      from rounds r left join round_results rr on rr.round_id = r.id and rr.participant_id = p_id
+     where exists (select 1 from round_lineups rl where rl.round_id = r.id and rl.participant_id = p_id)), '[]'::json),
+    'sessions', coalesce((select json_agg(json_build_object('created_at', s.created_at, 'last_seen', s.last_seen) order by s.last_seen desc)
+      from (select * from sessions where participant_id = p_id order by last_seen desc limit 20) s), '[]'::json),
+    'flags', participant_flags(p_id)
+  );
 end $$;
 
 create or replace function admin_reset_pin(p_token uuid, p_id uuid, p_pin text) returns void
@@ -641,6 +785,7 @@ begin
         select l.slot from lineup l join player_stats s on s.id = l.player_id
          where l.participant_id = p_id order by s.avg_points desc limit 1);
     end if;
+    perform log_lineup(p_id, 'admin');
   end if;
 end $$;
 
@@ -691,7 +836,8 @@ end $$;
 -- Permisos de ejecución
 -- ---------------------------------------------------------------------
 revoke execute on function auth(uuid), require_admin(uuid), draw_initial_team(uuid),
-  round_for_date(date), ensure_snapshots(), import_bh(jsonb)
+  round_for_date(date), ensure_snapshots(), import_bh(jsonb),
+  log_lineup(uuid, text), participant_flags(uuid)
   from public, anon, authenticated;
 grant execute on function import_bh(jsonb) to service_role;
 
@@ -704,6 +850,6 @@ grant execute on function register(text, text, int), find_players_for_name(text)
   admin_delete_match(uuid, int), admin_save_manual_stats(uuid, text, int, boolean, jsonb),
   admin_adjust_game(uuid, int, numeric, text), admin_set_lock(uuid, int, timestamptz),
   admin_score_round(uuid, int), admin_set_setting(uuid, text, jsonb),
-  admin_list_participants(uuid), admin_reset_pin(uuid, uuid, text),
+  admin_list_participants(uuid), admin_participant_detail(uuid, uuid), admin_reset_pin(uuid, uuid, text),
   admin_link_player(uuid, uuid, int)
   to anon, authenticated;

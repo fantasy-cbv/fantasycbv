@@ -189,6 +189,18 @@ create table if not exists transactions (
   at              timestamptz not null default now()
 );
 
+-- Historial de alineaciones: cómo quedó el quinteto (y el saldo) cada vez que cambió.
+-- Solo lo ve el administrador, para llevar el control y detectar trampas.
+create table if not exists lineup_log (
+  id              bigserial primary key,
+  participant_id  uuid not null references participants(id) on delete cascade,
+  at              timestamptz not null default now(),
+  source          text not null,            -- registro, guardado, admin
+  slots           jsonb not null,           -- [{"slot":1,"player_id":12,"captain":true}, ...]
+  balance         numeric not null
+);
+create index if not exists lineup_log_participant on lineup_log (participant_id, at desc);
+
 -- ---------------------------------------------------------------------
 -- Cálculos
 -- ---------------------------------------------------------------------
@@ -326,6 +338,7 @@ alter table round_lineups   enable row level security;
 alter table round_snapshots enable row level security;
 alter table round_results   enable row level security;
 alter table transactions    enable row level security;
+alter table lineup_log      enable row level security;
 
 -- Lectura pública de lo que no es privado
 drop policy if exists "lectura" on settings;

@@ -93,7 +93,7 @@
     sel: null,            // hueco seleccionado en la pista para intercambiar
     flt: { team: 'all', q: '', sort: 'avg' },
     loginMode: 'new',
-    admin: { open: new Set(), participants: null, manual: { team: 'JF', match: null } },
+    admin: { open: new Set(['parts']), participants: null, partQ: '', manual: { team: 'JF', match: null } },
   };
 
   async function rpc(fn, args) {
@@ -753,11 +753,11 @@
   function viewAdmin() {
     if (!S.me || !S.me.is_admin) return '<p>Solo para administradores.</p>';
     return `<h1>Panel de administrador</h1><p class="lead">Solo se ve con la cuenta de administrador, que no juega ni sale en la clasificación. Cada cambio queda guardado al momento.</p>
+      ${adm('parts', 'Control de participantes', admParts())}
       ${adm('rounds', 'Jornadas y puntos', admRounds())}
       ${adm('manual', 'Estadísticas a mano (Júnior)', admManual())}
       ${adm('matches', 'Calendario', admMatches())}
       ${adm('players', 'Jugadores y fotos', admPlayers())}
-      ${adm('parts', 'Participantes', admParts())}
       ${adm('settings', 'Ajustes del juego', admSettings())}`;
   }
   function roundState(r) {
@@ -865,15 +865,101 @@
     c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 3, side, side, 0, 0, size, size);
     return c.toDataURL('image/jpeg', 0.82);
   }
+  // Control de participantes: lista con avisos y ficha completa de cada uno
+  const fmtShort = (ts) => {
+    if (!ts) return '—';
+    return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', '');
+  };
+  const KIND_LABEL = { compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada' };
+  const SOURCE_LABEL = { registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador' };
+  const flagBadge = (flags) => (flags && flags.length ? `<span class="badge alert">${flags.length} ${flags.length === 1 ? 'aviso' : 'avisos'}</span>` : '');
+  const pLabel = (pid) => (pid ? `${esc(pName(pid))} <span class="small muted">${esc(teamShort((S.players.get(pid) || {}).team))}</span>` : '<span class="muted">Vacío</span>');
+
   function admParts() {
     if (!S.admin.participants) {
       rpc('admin_list_participants', { p_token: S.token }).then((r) => { S.admin.participants = r; if (view() === 'admin') render(); }).catch((e) => toast(e.message));
       return '<p class="loading">Cargando…</p>';
     }
-    const opts = (sel) => `<option value="">No juega en el club</option>${[...S.players.values()].sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')).map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.display_name)} (${esc(teamShort(p.team))})</option>`).join('')}`;
-    return S.admin.participants.map((x) => `<div class="match"><b>${esc(x.name)}</b>${x.is_admin ? ' <span class="badge you">Admin</span>' : ''}<br><span class="small muted">Saldo ${esc(fmtM(x.balance))}</span>
-      <label>Es el jugador…</label><div class="row"><select data-link="${esc(x.id)}" style="flex:1">${opts(x.player_id)}</select></div>
-      <div class="row" style="margin-top:8px"><input type="text" inputmode="numeric" maxlength="4" placeholder="Nuevo PIN" data-pin="${esc(x.id)}" style="flex:1"><button class="btn line small" data-resetpin="${esc(x.id)}">Cambiar PIN</button></div></div>`).join('') || '<p class="muted">Nadie apuntado todavía.</p>';
+    const all = S.admin.participants.filter((x) => !x.is_admin);
+    const q = (S.admin.partQ || '').trim().toLowerCase();
+    const list = all.filter((x) => !q || x.name.toLowerCase().includes(q))
+      .sort((a, b) => (b.flags.length - a.flags.length) || a.name.localeCompare(b.name, 'es'));
+    const withFlags = all.filter((x) => x.flags.length).length;
+    const money = all.reduce((s, x) => s + Number(x.balance || 0), 0);
+    return `<p class="small muted">Toca a un participante para ver su alineación, su dinero, todos sus movimientos y cada cambio que ha hecho. Los avisos no prueban nada por sí solos: sirven para saber a quién mirar con calma.</p>
+      <div class="stats" style="margin-top:10px"><div class="stat main"><b>${all.length}</b><span>Participantes</span></div><div class="stat"><b>${withFlags}</b><span>Con avisos</span></div><div class="stat"><b>${esc(fmtM(money))}</b><span>Dinero en juego</span></div></div>
+      <div class="row" style="margin-bottom:6px"><button class="btn line small" id="parts-reload">Actualizar</button><input type="search" id="parts-q" placeholder="Buscar por nombre" value="${esc(S.admin.partQ || '')}" style="flex:1"></div>
+      ${list.map((x) => `<button class="part-row" data-admpart="${esc(x.id)}">
+          <span class="part-main"><b>${esc(x.name)}</b>${flagBadge(x.flags)}<br>
+            <span class="small muted">${x.player_id ? `Es ${esc(pName(x.player_id))} · ` : ''}Saldo ${esc(fmtM(x.balance))} · Equipo ${esc(fmtM(x.team_value))}${x.empty_slots > 0 ? ` · <span class="neg-t">${x.empty_slots} hueco${x.empty_slots === 1 ? '' : 's'} vacío${x.empty_slots === 1 ? '' : 's'}</span>` : ''}</span><br>
+            <span class="small muted">${x.moves} ${Number(x.moves) === 1 ? 'fichaje o venta' : 'fichajes y ventas'} · ${x.saves} ${Number(x.saves) === 1 ? 'guardado' : 'guardados'} · última vez ${esc(fmtShort(x.last_seen))}</span></span>
+          <span class="part-pts"><b>${esc(fmtN(x.total))}</b><span class="small muted">pts</span></span></button>`).join('') || `<p class="muted">${all.length ? 'Nadie con ese nombre.' : 'Nadie apuntado todavía.'}</p>`}`;
+  }
+
+  async function openAdminParticipant(id) {
+    let d;
+    try { d = await rpc('admin_participant_detail', { p_token: S.token, p_id: id }); } catch (e) { toast(e.message); return; }
+    const m = d.money || {};
+    const diff = Number(d.balance) - Number(m.expected);
+    const lineup = [1, 2, 3, 4, 5].map((slot) => d.lineup.find((l) => l.slot === slot) || { slot });
+    const total = d.rounds.reduce((s, r) => s + Number(r.points || 0), 0);
+    // Historial: cada entrada se compara con la anterior para marcar lo que cambió
+    const log = d.log.map((e, i) => {
+      const prev = d.log[i + 1];
+      const prevIds = new Set(prev ? prev.slots.map((s) => s.player_id) : []);
+      const prevCap = prev ? (prev.slots.find((s) => s.captain) || {}).player_id : null;
+      const cap = (e.slots.find((s) => s.captain) || {}).player_id;
+      const ins = prev ? e.slots.filter((s) => !prevIds.has(s.player_id)).map((s) => s.player_id) : [];
+      const outs = prev ? prev.slots.filter((s) => !e.slots.some((x) => x.player_id === s.player_id)).map((s) => s.player_id) : [];
+      const changes = [];
+      if (ins.length) changes.push(`Entra: ${ins.map((p) => esc(pName(p))).join(', ')}`);
+      if (outs.length) changes.push(`Sale: ${outs.map((p) => esc(pName(p))).join(', ')}`);
+      if (prev && cap !== prevCap) changes.push(`Capitán: ${esc(pName(cap))}`);
+      if (prev && !changes.length) changes.push('Solo cambios de posición, o lo guardó sin cambios');
+      return `<div class="log-row"><div class="row" style="justify-content:space-between"><b>${esc(SOURCE_LABEL[e.source] || e.source)}</b><span class="small muted">${esc(fmtShort(e.at))} · saldo ${esc(fmtM(e.balance))}</span></div>
+        ${changes.length ? `<div class="small">${changes.join(' · ')}</div>` : ''}
+        <div class="small muted">${e.slots.map((s) => `${ins.includes(s.player_id) ? '<b class="pos-t">' : ''}${esc(pName(s.player_id))}${s.captain ? ' (C)' : ''}${ins.includes(s.player_id) ? '</b>' : ''}`).join(' · ') || 'Quinteto vacío'}</div></div>`;
+    }).join('');
+    const opts = `<option value="">No juega en el club</option>${[...S.players.values()].sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')).map((p) => `<option value="${p.id}" ${p.id === d.player_id ? 'selected' : ''}>${esc(p.display_name)} (${esc(teamShort(p.team))})</option>`).join('')}`;
+    openSheet(`<h2>${esc(d.name)}</h2>
+      <p class="small muted">${d.player_id ? `Es ${esc(pName(d.player_id))} (${esc(teamShort((S.players.get(d.player_id) || {}).team))}) · ` : 'No es jugador del club · '}apuntado el ${esc(fmtShort(d.created_at))}</p>
+      ${d.flags.length ? `<div class="notice warn"><b>Avisos</b><ul style="margin:6px 0 0;padding-left:18px">${d.flags.map((f) => `<li>${esc(f.text)}</li>`).join('')}</ul></div>` : '<div class="notice">Sin avisos: su dinero cuadra con sus movimientos y no hay nada raro en su quinteto.</div>'}
+      <div class="stats stats4"><div class="stat main"><b>${esc(fmtM(d.balance))}</b><span>Saldo</span></div><div class="stat"><b>${esc(fmtM(lineup.reduce((s, l) => s + Number(l.value || 0), 0)))}</b><span>Valor del equipo</span></div><div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div><div class="stat"><b>${d.sessions.length}</b><span>Sesiones</span></div></div>
+
+      <h3>Alineación actual</h3>
+      <div class="scroll"><table class="tbl"><tr><th>Jugador</th><th class="n">Valor</th><th>Desde</th></tr>
+        ${lineup.map((l) => `<tr><td>${pLabel(l.player_id)}${l.captain ? ' <span class="badge you">Capitán</span>' : ''}</td><td class="n">${l.player_id ? esc(fmtM(l.value)) : ''}</td><td class="small">${l.player_id ? (l.initial ? 'Reparto inicial' : esc(fmtShort(l.acquired_at))) : ''}</td></tr>`).join('')}</table></div>
+
+      <h3>Dinero</h3>
+      <table class="tbl"><tr><td>Saldo inicial</td><td class="n">${esc(fmtM(m.start))}</td></tr>
+        <tr><td>Ventas</td><td class="n">${Number(m.sold) > 0 ? '+' : ''}${esc(fmtM(m.sold))}</td></tr>
+        <tr><td>Fichajes</td><td class="n">${Number(m.bought) > 0 ? '−' : ''}${esc(fmtM(m.bought))}</td></tr>
+        <tr><td>Premios de jornada</td><td class="n">${esc(fmtSigned(m.prizes))} M</td></tr>
+        <tr><td><b>Debería tener</b></td><td class="n"><b>${esc(fmtM(m.expected))}</b></td></tr>
+        <tr><td><b>Tiene</b></td><td class="n"><b class="${Math.abs(diff) > 0.001 ? (diff > 0 ? 'neg-t' : '') : 'pos-t'}">${esc(fmtM(d.balance))}</b></td></tr></table>
+      ${Math.abs(diff) > 0.001 ? `<p class="small ${diff > 0 ? 'neg-t' : 'muted'}">${diff > 0 ? `Tiene ${esc(fmtM(diff))} de más: no cuadra con sus movimientos.` : `Tiene ${esc(fmtM(-diff))} de menos. Es normal si algún premio salió negativo, porque el saldo nunca baja de 0.`}</p>` : ''}
+
+      <div class="round-row"><button class="round-head" data-toggle><b>Movimientos</b><span>${d.transactions.length}</span></button><div hidden>
+        ${d.transactions.length ? `<div class="scroll"><table class="tbl"><tr><th>Cuándo</th><th>Qué</th><th class="n">Importe</th></tr>${d.transactions.map((t) => `<tr><td class="small">${esc(fmtShort(t.at))}</td><td>${esc(KIND_LABEL[t.kind] || t.kind)}${t.player_id ? `: ${esc(pName(t.player_id))}` : ''}</td><td class="n ${Number(t.amount) < 0 ? 'neg-t' : 'pos-t'}">${esc(fmtSigned(t.amount))} M</td></tr>`).join('')}</table></div>` : '<p class="small muted">Todavía no ha fichado ni vendido a nadie.</p>'}</div></div>
+
+      <div class="round-row"><button class="round-head" data-toggle><b>Historial de alineaciones</b><span>${d.log.length}</span></button><div hidden>
+        ${log || '<p class="small muted">Sin cambios registrados. El historial empezó a guardarse el 19/12/2026, así que lo anterior no sale.</p>'}</div></div>
+
+      <div class="round-row"><button class="round-head" data-toggle><b>Quinteto en cada jornada</b><span>${d.rounds.length}</span></button><div hidden>
+        ${d.rounds.map((r) => { const ro = roundOf(r.round_id); return `<div class="log-row"><div class="row" style="justify-content:space-between"><b>Jornada ${esc(ro ? ro.number : '?')}</b><span class="small muted">${r.points == null ? 'Sin puntuar todavía' : `${esc(fmtN(r.points))} pts · ${esc(fmtSigned(r.money))} M`}</span></div>
+          <div class="small muted">${(r.lineup || []).map((s) => (s.player_id ? `${esc(pName(s.player_id))}${s.captain ? ' (C)' : ''}` : 'vacío')).join(' · ')}</div></div>`; }).join('') || '<p class="small muted">Todavía no ha jugado ninguna jornada.</p>'}</div></div>
+
+      <div class="round-row"><button class="round-head" data-toggle><b>Entradas en la app</b><span>${d.sessions.length}</span></button><div hidden>
+        <p class="small muted">Cada vez que entra con su nombre y su PIN en un móvil o navegador se abre una sesión. Muchas sesiones a la vez pueden indicar que comparte la cuenta.${d.failed_logins ? ` Lleva ${esc(d.failed_logins)} ${d.failed_logins === 1 ? 'intento' : 'intentos seguidos'} con el PIN incorrecto.` : ''}</p>
+        ${d.sessions.length ? `<table class="tbl"><tr><th>Entró</th><th>Última vez</th></tr>${d.sessions.map((s) => `<tr><td class="small">${esc(fmtShort(s.created_at))}</td><td class="small">${esc(fmtShort(s.last_seen))}</td></tr>`).join('')}</table>` : ''}</div></div>
+
+      <h3>Gestionar</h3>
+      <label>Es el jugador…</label><select id="ap-link">${opts}</select>
+      <div class="row" style="margin-top:8px"><input type="text" inputmode="numeric" maxlength="4" placeholder="Nuevo PIN" id="ap-pin" style="flex:1"><button class="btn line small" id="ap-resetpin">Cambiar PIN</button></div>`);
+    $('#ap-link').onchange = (e) => adminCall('admin_link_player', { p_token: S.token, p_id: id, p_player: e.target.value ? Number(e.target.value) : null }, 'Vinculado.', true)
+      .then(() => { S.admin.participants = null; render(); openAdminParticipant(id); }).catch(() => {});
+    $('#ap-resetpin').onclick = () => adminCall('admin_reset_pin', { p_token: S.token, p_id: id, p_pin: $('#ap-pin').value.trim() }, 'PIN cambiado. Díselo a esa persona.', true)
+      .then(() => openAdminParticipant(id)).catch(() => {});
   }
   function admSettings() {
     const w = W(), s = S.settings;
@@ -955,8 +1041,9 @@
     };
     $$('[data-match-edit]').forEach((b) => { b.onclick = () => matchForm(b.dataset.matchEdit === 'new' ? null : S.matches.find((m) => m.id === Number(b.dataset.matchEdit))); });
     const pa = $('#pl-add'); if (pa) pa.onclick = () => playerForm(null);
-    $$('[data-link]').forEach((s) => { s.onchange = () => adminCall('admin_link_player', { p_token: S.token, p_id: s.dataset.link, p_player: s.value ? Number(s.value) : null }, 'Vinculado.').then(() => { S.admin.participants = null; render(); }).catch(() => {}); });
-    $$('[data-resetpin]').forEach((b) => { b.onclick = () => { const pin = $(`[data-pin="${b.dataset.resetpin}"]`).value.trim(); adminCall('admin_reset_pin', { p_token: S.token, p_id: b.dataset.resetpin, p_pin: pin }, 'PIN cambiado. Díselo a esa persona.').catch(() => {}); }; });
+    $$('[data-admpart]').forEach((b) => { b.onclick = () => openAdminParticipant(b.dataset.admpart); });
+    const pr = $('#parts-reload'); if (pr) pr.onclick = () => { S.admin.participants = null; render(); };
+    const pq = $('#parts-q'); if (pq) pq.oninput = () => { S.admin.partQ = pq.value; render(); const n = $('#parts-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     const sw = $('#save-w'); if (sw) sw.onclick = () => { const w = {}; $$('[data-w]').forEach((i) => { w[i.dataset.w] = Number(i.value); }); adminCall('admin_set_setting', { p_token: S.token, p_key: 'weights', p_value: w }, 'Fórmula guardada.').catch(() => {}); };
     const ss = $('#save-s'); if (ss) ss.onclick = async () => { try { for (const i of $$('[data-s]')) await rpc('admin_set_setting', { p_token: S.token, p_key: i.dataset.s, p_value: Number(i.value) }); await adminCall('me', { p_token: S.token }, 'Ajustes guardados.'); } catch (e) { toast(e.message); } };
   }

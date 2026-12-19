@@ -168,7 +168,11 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 - **Jugadores:** dar de alta y de baja, editar nombre visible, foto, dorsal, posición, equipo y estado.
 - **Calendario:** revisar los partidos y meter los del Júnior.
 - **Configuración:** pesos de la fórmula, horas de mercado y bloqueo, saldo inicial y premio por punto.
-- **Participantes:** ver la lista, corregir nombres y vincular a cada participante con su ficha de jugador si juega en el club.
+- **Control de participantes (encargo de Marc, 19/12):** es la primera sección del panel. Sirve para detectar trampas y llevar el control de las alineaciones.
+  - **Lista:** de cada participante, el saldo, el valor del equipo, los huecos vacíos, los puntos, los fichajes y ventas, cuántas veces ha guardado y su última entrada. Salen primero los que tienen avisos. Hay un buscador.
+  - **Avisos automáticos:** tiene más dinero del que sale de sus movimientos; se tiene a sí mismo o tiene un jugador repetido; ha fichado a alguien que no estaba en el mercado de ese día; ha vendido a alguien fichado ese mismo día; ha fallado el PIN 3 veces o más; ha entrado desde 4 sesiones distintas o más en una semana; ha guardado 15 veces o más en 24 horas. Un aviso no prueba nada por sí solo: indica a quién mirar.
+  - **Ficha de cada uno:** alineación actual, con el valor de cada jugador y desde cuándo lo tiene; el dinero desglosado (inicial, ventas, fichajes y premios), comparando lo que debería tener con lo que tiene; todos sus movimientos; el historial de alineaciones, con lo que cambió cada vez (entra, sale, capitán) y el saldo de ese momento; el quinteto que puntuó en cada jornada; y sus sesiones (cuándo entró y la última vez). No se muestra ningún token ni PIN.
+  - **Gestión:** desde la ficha se vincula al participante con su ficha de jugador y se le cambia el PIN.
 
 ## Diseño visual
 
