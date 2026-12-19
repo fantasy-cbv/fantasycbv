@@ -61,7 +61,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - **Administración (cambio de Marc, 18/12):** una sola cuenta, **«Admin Fantasy»** (`settings.admins = ["admin fantasy"]`), que no juega: sin quinteto ni mercado, fuera de la clasificación y de las jornadas. Marc, Quintana y Pol juegan con cuentas normales. Para aplicarlo en una base ya creada: `supabase/04_admin_aparte.sql`.
 
 **Plantilla y mercado**
-- **Botón «Guardar plantilla»:** NADA se guarda solo. Fichajes, ventas, posiciones y capitán son un borrador hasta guardar. Si sales sin guardar, aviso y se descarta. En el bloqueo cuenta la última plantilla guardada. Ellos rechazaron expresamente el guardado automático del prototipo.
+- **Botón «Guardar plantilla»:** NADA se guarda solo. Fichajes, ventas, posiciones y capitán son un borrador hasta guardar. Si sales sin guardar, aviso y se descarta. Al cerrarse la jornada cuenta la última plantilla guardada. Ellos rechazaron expresamente el guardado automático del prototipo.
 - **Sin botón «Reiniciar mi equipo»:** lo rechazaron expresamente.
 - **Clasificación compartida (nueva):** los quintetos de los demás solo se ven a partir de la foto del bloqueo.
 
@@ -91,7 +91,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - Estrella = media de 6,5 o más.
 - Mercado de 7 jugadores, el mismo para todos, que cambia a las 12:00 (hora de España).
 - Lo fichado hoy no se vende hasta el siguiente mercado.
-- Bloqueo 12 h antes del primer partido de la jornada. Desbloqueo a las 00:00 del día siguiente al último partido.
+- **Cierre de la jornada (cambio de Marc, 19/12):** 12 h antes del primer partido se hace la foto de los quintetos (`round_lineups`) y esa foto es la que puntúa. Con la jornada en juego **sí se puede cambiar la plantilla**: `save_team` asegura antes la foto y lo guardado vale para la siguiente. `me` devuelve la foto en `locked_lineup`. La jornada deja de estar en juego a las 00:00 del día siguiente al último partido.
 - Regla «nadie puede tenerse a sí mismo».
 - **Enlace participante ↔ jugador (Marc, 18/12):** al registrarse, `find_players_for_name` busca jugadores sin cuenta con un nombre parecido (`name_score`: idéntico, o nombre + algún apellido con una letra de margen en palabras de 4 letras o más; si escribe una sola palabra, vale que sea un apellido: «Quintana»; si escribe nombre y apellido, coincidir solo en uno no cuenta). Si elige su ficha, la cuenta se guarda con el nombre completo del jugador y la web pregunta «¿Eres tú?». `register(nombre, pin, p_player_id)`: null = solo si el nombre es idéntico, 0 = no es jugador del club, otro = el elegido. Un jugador solo puede estar enlazado a una cuenta.
 - El jugador #25 del sénior femenino se muestra como **«Belén»** (en Basquet Hero es Luz Rivas). Por eso los nombres que muestra la app son editables y los jugadores se identifican por equipo + dorsal, no por nombre.
@@ -142,6 +142,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 ## Convenciones
 
 - **Móvil primero (Marc, 19/12):** casi todos entrarán desde el móvil. Todo cambio visual se diseña y se prueba a 375 px y a 320 px de ancho.
+- **Diseño (Marc, 19/12):** pabellón de noche con el azul y el oro del escudo; ya no copia el prototipo de Muse. Detalles en «Diseño visual» de `docs/ESPECIFICACION.md`. Usa las variables de `web/styles.css`; el oro se reserva para lo importante.
 - Textos de la app en castellano, en un tono cercano. Todo valor que venga de la base de datos se escapa con `esc()` antes de meterlo en el HTML.
 - Ninguna regla del juego se fía del cliente: toda validación va en las funciones SQL `security definer`, y el cliente solo muestra.
 - No pongas nunca la clave `service_role` en `web/`.

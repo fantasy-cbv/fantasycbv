@@ -6,7 +6,7 @@ Dec 18, 2026 · @David
 
 Construir una app web de fantasy para el CB Vila-seca, al estilo de Biwenger, que se use desde un enlace sin pasar por ninguna IA. Cada participante monta un quinteto con jugadores reales del club, ficha en un mercado diario y suma puntos según lo que hacen esos jugadores en sus partidos.
 
-- **Punto de partida:** un prototipo hecho en Muse (Meta), «Fantasy CB Vila-seca». Hay que replicar su diseño, sus 5 pestañas y sus reglas lo más fielmente posible.
+- **Punto de partida:** un prototipo hecho en Muse (Meta), «Fantasy CB Vila-seca». Se replican sus 5 pestañas y sus reglas. El diseño es propio desde el 19/12 (ver «Diseño visual»).
 - **Mejoras sobre el prototipo:** datos guardados en un servidor común (no en el navegador de cada uno), clasificación compartida, puntuación automática con fórmula propia y desglose de puntos visible para todos.
 - **Idioma de la app:** castellano.
 
@@ -40,7 +40,7 @@ Entran en el fantasy los jugadores de 3 equipos del club. Los dos sénior se lee
 
 - **Nombre visible:** cada jugador tiene un nombre que muestra la app, editable por los administradores, que puede ser distinto del de Basquet Hero. Por ejemplo, el prototipo muestra a la #25 del sénior femenino como «Belén», que en Basquet Hero es Luz Rivas. Para leer las estadísticas, cada jugador se identifica por equipo y dorsal, no por el nombre.
 - **Posiciones y estados:** Basquet Hero no los da; los asignan los administradores.
-- **Fotos:** todos los jugadores han dado permiso. Las de los sénior se toman de las que usa el prototipo de Muse o, si no hay, de su ficha en Basquet Hero. Los administradores pueden cambiar cualquier foto. Las del Júnior las facilita el club, con el permiso de las familias por ser menores. Quien no tenga foto sale con un círculo con sus iniciales y los colores del club.
+- **Fotos:** todos los jugadores han dado permiso. Las de los sénior se toman de las que usa el prototipo de Muse o, si no hay, de su ficha en Basquet Hero. Los administradores pueden cambiar cualquier foto. Las del Júnior las facilita el club, con el permiso de las familias por ser menores. Quien no tenga foto sale con una camiseta con su dorsal, del color de su equipo.
 - **Web de la Federació (FCBQ):** no se usa. Sus condiciones prohíben la extracción automática de datos.
 - **Calendario:** de la sección de partidos de cada liga en Basquet Hero (fecha, hora, rival, casa/fuera, pabellón). El del Júnior lo meten los administradores.
 
@@ -50,13 +50,13 @@ Las reglas son las del prototipo de Muse, sin cambios.
 
 1. **Nadie puede tenerse a sí mismo (regla principal).** Un participante que también juega en el club no puede estar en su propio quinteto: no le toca en el reparto inicial ni puede ficharse. Los demás sí pueden ficharle, y él sigue saliendo en el mercado y en Jugadores como cualquiera.
 2. **Al entrar: 5 al azar y 20 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 20 M de saldo. En el reparto nunca salen estrellas (media fantasy de 6,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 60 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
-3. **Quinteto y capitán.** 5 jugadores colocados en la pista por posición. Tocando a dos se intercambian de posición. El capitán suma el doble y tiene que ser uno de tus jugadores; si lo vendes, eliges otro antes de confirmar. Ningún cambio en el equipo se guarda solo: fichajes, ventas, cambios de posición y de capitán quedan como borrador, con el saldo previsto a la vista, hasta pulsar «Guardar plantilla». Si sales sin guardar, la app avisa y el borrador se descarta. Al llegar el bloqueo cuenta la última plantilla guardada.
+3. **Quinteto y capitán.** 5 jugadores colocados en la pista por posición. Tocando a dos se intercambian de posición. El capitán suma el doble y tiene que ser uno de tus jugadores; si lo vendes, eliges otro antes de confirmar. Ningún cambio en el equipo se guarda solo: fichajes, ventas, cambios de posición y de capitán quedan como borrador, con el saldo previsto a la vista, hasta pulsar «Guardar plantilla». Si sales sin guardar, la app avisa y el borrador se descarta. Al cerrarse la jornada cuenta la última plantilla guardada.
 4. **Posiciones vacías.** Cada hueco sin jugador resta 4 puntos en la jornada, también con el quinteto vacío (5 huecos = −20).
 5. **Mercado diario de 7.** Cada día salen 7 jugadores al azar de los 3 equipos, los mismos para todos. Se renueva a las 12:00 (hora de España). Solo se puede fichar a esos 7.
 6. **Fichar y vender.** Fichar descuenta el valor del saldo y no se puede gastar más de lo que se tiene. Vender suma el valor al saldo y deja el hueco libre. Siempre con botón y confirmación; tocar una tarjeta solo abre la ficha. Un fichaje o una venta no cuentan hasta guardar la plantilla.
 7. **No se vende lo fichado hoy.** Un jugador fichado queda bloqueado para la venta hasta que abra el siguiente mercado (12:00). Los 5 iniciales se pueden vender desde el primer día.
-8. **Bloqueo de la jornada.** 12 horas antes del primer partido de la jornada (de los 3 equipos) el quinteto se bloquea: no se puede fichar, vender, cambiar el capitán ni mover posiciones. Se desbloquea a las 00:00 del día siguiente al último partido, aplazados incluidos. Se puede fichar en fin de semana mientras no haya bloqueo.
-9. **Quien entra durante el bloqueo** recibe igualmente sus 5 jugadores, pero su quinteto queda bloqueado hasta que termine la jornada.
+8. **Cierre de la jornada (cambio de Marc, 19/12).** 12 horas antes del primer partido de la jornada (de los 3 equipos) se guarda una foto de cada quinteto con su capitán, y esa foto es la que puntúa. Con la jornada en juego se puede seguir fichando, vendiendo, moviendo jugadores y cambiando de capitán: esos cambios valen para la jornada siguiente. La jornada deja de estar en juego a las 00:00 del día siguiente al último partido, aplazados incluidos.
+9. **Quien entra con la jornada en juego** recibe igualmente sus 5 jugadores, que cuentan para esa jornada. También puede hacer cambios para la siguiente.
 10. **Estados.** Disponible, en duda, lesionado o sancionado. Se puede fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.
 11. **Jugadores es solo para consultar.** Desde esa pestaña no se ficha ni se vende.
 12. **Gana quien más puntos acumule** a lo largo de la temporada.
@@ -106,12 +106,12 @@ La app tiene una pantalla de entrada y 6 pestañas en una barra inferior: las 5 
 
 - **Entrada:** escudo, «Fantasy CB Vila-seca», resumen de 3 líneas de cómo funciona, aviso destacado «Pon tu nombre y tu primer apellido», campo de nombre, botón «Recibir mis 5 jugadores» y botón secundario «Ver las reglas y cómo funciona».
 - **Mi quinteto:**
-  - Saludo con el nombre y aviso del próximo bloqueo con fecha y hora exactas.
+  - Aviso del próximo cierre, con fecha y hora exactas al desplegarlo. Con una jornada en juego, dos botones: «Para la jornada N» (se puede cambiar) y «Jugando la N» (la foto que puntúa, solo para ver).
   - Tres datos: saldo, valor del equipo y puntos del quinteto.
   - Bloque «Premio por jornada» con el desglose de la última jornada puntuada.
-  - Pista de baloncesto dibujada con los 5 jugadores en su posición (foto o iniciales, nombre, posición, valor) y la marca «C ×2» en el capitán. Tocar a dos los intercambia. Con cambios sin guardar aparece el aviso «Tienes cambios sin guardar» y un botón fijo «Guardar plantilla»; al guardar, el mensaje «Plantilla guardada».
+  - Pista de baloncesto dibujada con los 5 jugadores en su posición (foto o camiseta con el dorsal, nombre, posición, valor) y la marca «C ×2» en el capitán. Tocar a dos los intercambia. Con cambios sin guardar aparece el aviso «Tienes cambios sin guardar» y un botón fijo «Guardar plantilla»; al guardar, el mensaje «Plantilla guardada».
   - Una tarjeta por jugador: dorsal, equipo, media, valor y flecha de cambio, últimas notas en colores, botones «Vender por X M» y «Hacer capitán».
-- **Mercado:** aviso de bloqueo, cuenta atrás hasta la renovación de las 12:00, saldo, buscador entre los 7 de hoy y una tarjeta por jugador. El botón cambia según el caso: «Fichar por X M», «En tu equipo», «Quinteto completo: vende a alguien», «Saldo insuficiente» o «Eres tú» (en la tarjeta del propio participante).
+- **Mercado:** aviso del cierre de la jornada, cuenta atrás hasta la renovación de las 12:00, saldo, buscador entre los 7 de hoy y una tarjeta por jugador. El botón cambia según el caso: «Fichar por X M», «En tu equipo», «Quinteto completo: vende a alguien», «Saldo insuficiente» o «Eres tú» (en la tarjeta del propio participante).
 - **Partidos:** partidos de la próxima jornada de los 3 equipos: categoría y liga, número de jornada, casa o fuera, rival, fecha, hora y pabellón. Debajo, resultados de la jornada anterior.
 - **Jugadores:** los jugadores de los 3 equipos, solo para consultar. Buscador, filtros por equipo, orden por media, puntos o nombre. Cada uno con estado, puntos totales y últimos 5 partidos en colores.
 - **Clasificación (nueva):** todos los participantes ordenados por puntos totales, con los puntos de la última jornada y el valor del equipo. Tocar a un participante muestra su quinteto actual (salvo antes del bloqueo, si se decide ocultarlo).
@@ -153,8 +153,8 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 **Ciclo de cada jornada:**
 
 1. A las 12:00 de cada día se genera el mercado de 7 jugadores, el mismo para todos.
-2. 12 horas antes del primer partido de la jornada se bloquean todos los quintetos.
-3. A las 00:00 del día siguiente al último partido se desbloquean.
+2. 12 horas antes del primer partido de la jornada se guarda la foto de todos los quintetos, que es la que puntúa.
+3. A las 00:00 del día siguiente al último partido, la jornada deja de estar en juego.
 4. El lunes por la mañana, una tarea programada lee en Basquet Hero el último partido de cada jugador sénior, aplica la fórmula y guarda los puntos con su desglose.
 5. Con los puntos del Júnior ya metidos, la app puntúa cada quinteto, ingresa el premio, actualiza los valores de mercado y la clasificación.
 
@@ -172,12 +172,15 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 
 ## Diseño visual
 
-El diseño copia el del prototipo de Muse: limpio, claro y pensado primero para el móvil.
+Diseño propio (cambio de Marc, 19/12; antes copiaba el del prototipo de Muse). La idea es un pabellón de noche con los colores del escudo, pensado primero para el móvil. La pista es la protagonista y lo demás se mantiene tranquilo.
 
-- **Colores:** fondo gris azulado muy claro, tarjetas blancas con esquinas redondeadas, azul del club en botones principales y pestaña activa, azul marino oscuro en títulos y bloques destacados, naranja en etiquetas («Importante», «Regla principal», «Premio por jornada») y en el botón «Vender».
-- **Escudo:** el del club, arriba en la pantalla de entrada. Se toma de Basquet Hero en la mejor calidad disponible.
-- **Pista:** cancha de baloncesto dibujada en azul claro con líneas blancas, jugadores en círculos.
-- **Barra inferior:** iconos con texto para las 6 pestañas, la activa en azul.
+- **Colores:** fondo azul noche `#07164a`, paneles `#0e2468`, texto `#f1f6ff`, azul claro `#8fd6ff` para datos secundarios y oro `#ffc233` solo para lo importante: botón principal, pestaña activa, saldo y capitán.
+- **Letra:** Saira en todos los tamaños, más ancha en los títulos y más estrecha en la pista.
+- **Esquinas:** paneles y botones llevan dos esquinas opuestas redondeadas, por el ala del caballo del escudo.
+- **Jugadores sin foto:** camiseta con dorsal; azul el sénior masculino, blanca el femenino y dorada el Júnior.
+- **Escudo:** el del club, arriba en la pantalla de entrada, con las líneas de su ala. Se toma de Basquet Hero en la mejor calidad disponible.
+- **Pista:** media pista reglamentaria en perspectiva, con el aro al fondo. El base va delante y los pívots junto al aro.
+- **Barra inferior:** iconos propios con texto para las 6 pestañas, la activa en oro.
 - **Mensajes breves** tras cada acción, por ejemplo «Tu quinteto está listo. Capitán: Bryan Alvarez ×2».
 - **Confirmación** antes de fichar, vender o cambiar el capitán.
 

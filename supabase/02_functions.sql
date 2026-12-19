@@ -275,6 +275,10 @@ begin
     'market_day', v_day,
     'next_market', market_open_ts(v_day + 1),
     'locked_round', current_locked_round(),
+    -- El quinteto que puntúa en la jornada en juego (la foto hecha al cerrarse)
+    'locked_lineup', coalesce((
+      select json_agg(json_build_object('slot', rl.slot, 'player_id', rl.player_id, 'captain', rl.captain) order by rl.slot)
+        from round_lineups rl where rl.participant_id = p.id and rl.round_id = current_locked_round()), '[]'::json),
     'server_time', now()
   );
 end $$;
@@ -299,12 +303,10 @@ declare
   v_name   text;
 begin
   p := auth(p_token);
+  -- Con una jornada en juego también se puede cambiar la plantilla: antes de tocar nada se
+  -- asegura la foto de esa jornada, que es la que puntúa. Lo que se guarde aquí vale para la siguiente.
   perform ensure_snapshots();
   v_open := market_open_ts(v_day);
-
-  if current_locked_round() is not null then
-    raise exception 'El quinteto está bloqueado hasta que termine la jornada.';
-  end if;
 
   if jsonb_typeof(p_slots) <> 'array' or jsonb_array_length(p_slots) <> 5 then
     raise exception 'Plantilla no válida.';

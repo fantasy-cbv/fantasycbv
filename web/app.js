@@ -16,7 +16,8 @@
   if (CFG.PRUEBAS) {
     const b = document.createElement('div');
     b.textContent = 'MODO PRUEBAS · no es la liga real';
-    b.style.cssText = 'position:sticky;top:0;z-index:999;background:#f59e0b;color:#1f2937;font:700 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px';
+    b.className = 'testbar';
+    document.body.classList.add('is-test');
     document.body.prepend(b);
   }
   const store = {
@@ -41,7 +42,26 @@
   const POS = ['BASE', 'ESCOLTA', 'ALERO', 'ALA-PIVOT', 'PIVOT'];
   const POS_LABEL = { BASE: 'Base', ESCOLTA: 'Escolta', ALERO: 'Alero', 'ALA-PIVOT': 'Ala-pívot', PIVOT: 'Pívot' };
   const STATUS_LABEL = { disponible: 'Disponible', duda: 'En duda', lesionado: 'Lesionado', sancionado: 'Sancionado' };
-  const SPOTS = [[50, 20], [20, 47], [80, 47], [28, 80], [72, 80]]; // posición en la pista de los huecos 1..5
+  // Media pista reglamentaria (15 × 14 m) vista desde el centro del campo: el aro queda al fondo.
+  // proj() pasa de metros (x a lo ancho, y desde la línea de fondo) al dibujo de 100 × 120.
+  const proj = (x, y) => {
+    const s = 1 / (1 + 0.62 * (1 - y / 14)), far = 1 / 1.62;
+    return [50 + (x - 7.5) * 6.3 * s, 22 + 94 * (s - far) / (1 - far), s];
+  };
+  const SPOTS = [[7.5, 12.1], [2.2, 8.3], [12.8, 8.3], [3.3, 2.9], [11.7, 2.9]]; // metros: base, escolta, alero, ala-pívot, pívot
+  const COURT_LINES = (() => {
+    const line = (pts) => 'M' + pts.map(([x, y]) => proj(x, y).slice(0, 2).map((n) => n.toFixed(2)).join(' ')).join('L');
+    const arc = (cx, cy, r, a, b) => Array.from({ length: 33 }, (_, i) => { const k = (a + (b - a) * i / 32) * Math.PI / 180; return [cx + r * Math.cos(k), cy + r * Math.sin(k)]; });
+    const edge = Math.acos(6.6 / 6.75) * 180 / Math.PI;
+    return {
+      floor: line([[0, 0], [15, 0], [15, 14], [0, 14]]) + 'Z',
+      key: line([[5.05, 0], [5.05, 5.8], [9.95, 5.8], [9.95, 0]]) + 'Z',
+      circle: line(arc(7.5, 5.8, 1.8, 0, 180)),
+      three: line([[14.1, 0], ...arc(7.5, 1.575, 6.75, edge, 180 - edge), [0.9, 0]]),
+      noCharge: line(arc(7.5, 1.575, 1.25, 0, 180)),
+      mid: line(arc(7.5, 14, 1.8, 180, 360)),
+    };
+  })();
 
   const app = $('#app');
   let toastTimer;
@@ -69,6 +89,7 @@
     settings: {},
     ranking: null,
     draft: null,
+    seeing: 'next',       // con jornada en juego: 'next' (el que se prepara) o 'now' (el que puntúa)
     sel: null,            // hueco seleccionado en la pista para intercambiar
     flt: { team: 'all', q: '', sort: 'avg' },
     loginMode: 'new',
@@ -159,10 +180,13 @@
   const pName = (id) => (S.players.get(id) || {}).display_name || '—';
   const teamShort = (t) => (S.teams.get(t) || {}).short || t;
 
+  const JERSEY = 'M17 4c1 7 4 11 13 11S42 11 43 4l7 2c0 9 2 14 7 17v35c0 2-2 4-4 4H7c-2 0-4-2-4-4V23c5-3 7-8 7-17z';
   function avatar(p, cls = '') {
-    if (!p) return `<span class="av ${cls}">+</span>`;
-    return `<span class="av ${cls}">${p.photo && p.photo.startsWith('data:image/') ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.display_name))}</span>`;
+    if (!p) return `<span class="av empty ${cls}"><svg viewBox="0 0 60 64" aria-hidden="true"><path class="j-body" d="${JERSEY}"/><path class="j-plus" d="M30 30v18M21 39h18"/></svg></span>`;
+    if (p.photo && p.photo.startsWith('data:image/')) return `<span class="av photo t-${esc(p.team)} ${cls}"><img src="${esc(p.photo)}" alt=""></span>`;
+    return `<span class="av t-${esc(p.team)} ${cls}"><svg viewBox="0 0 60 64" aria-hidden="true"><path class="j-body" d="${JERSEY}"/><path class="j-trim" d="M17 4c1 7 4 11 13 11S42 11 43 4M10 6c0 9-2 14-7 17M50 6c0 9 2 14 7 17"/><text x="30" y="47">${esc(p.dorsal ?? '')}</text></svg></span>`;
   }
+  const subline = (p, st, extra = '') => `<div class="sub"><span>${esc(teamShort(p.team))}</span>${extra}<span>Media ${esc(fmtN(st.avg_points))}</span></div>`;
   function chips(pid) {
     const list = (S.gamesBy.get(pid) || []).slice(0, 5);
     if (!list.length) return '<span class="small muted">Sin partidos todavía</span>';
@@ -181,15 +205,21 @@
   function nextRound() {
     return S.rounds.find((r) => r.status === 'pending' && r.lock_at && (!r.unlock_at || new Date(r.unlock_at).getTime() > now())) || null;
   }
+  // Hay una jornada en juego: su quinteto ya está cerrado y los cambios valen para la siguiente
   const isLocked = () => !!(S.me && S.me.locked_round);
   function lockNotice() {
     const r = nextRound();
     if (!r) return '';
+    const n = roundAfter(r);
     if (isLocked()) {
-      return `<div class="notice lock"><b>Quinteto bloqueado.</b> La jornada ${r.number} está en juego: no se puede fichar, vender, cambiar el capitán ni mover posiciones hasta el <b>${esc(fmtTs(r.unlock_at))}</b>.</div>`;
+      return `<details class="clock is-locked"><summary><span>Jornada ${esc(r.number)} en juego</span><b>Cambias para la ${esc(n ? n.number : 'siguiente')}</b></summary>
+        <p>En la jornada ${esc(r.number)} puntúa el quinteto que tenías guardado al cerrarse. Todo lo que fiches, vendas o muevas ahora vale para la siguiente${n ? `, que se cierra el <b>${esc(fmtTs(n.lock_at))}</b>` : ''}.</p></details>`;
     }
-    return `<div class="notice"><b>Puedes fichar también el fin de semana.</b> Pero 12 horas antes del primer partido el quinteto queda bloqueado: desde el <b>${esc(fmtTs(r.lock_at))}</b> no podrás fichar, vender, cambiar el capitán ni mover posiciones hasta el <b>${esc(fmtTs(r.unlock_at))}</b>. Deja tu quinteto guardado antes de esa hora.</div>`;
+    return `<details class="clock"><summary><span>La jornada ${esc(r.number)} se cierra en</span><b>${esc(countdown(r.lock_at))}</b></summary>
+      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>, 12 horas antes del primer partido. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p></details>`;
   }
+  // La jornada con partidos que viene después de r
+  const roundAfter = (r) => S.rounds.find((x) => r && x.week_start > r.week_start && x.status === 'pending' && x.lock_at) || null;
 
   // ------------------------------------------------------------------
   // Borrador de plantilla
@@ -228,7 +258,6 @@
     return null;
   }
   function draftSell(pid) {
-    if (isLocked()) return toast('El quinteto está bloqueado.');
     if (sellLocked(pid)) return toast('Lo has fichado hoy: podrás venderlo cuando abra el próximo mercado (12:00).');
     const s = S.draft.slots.find((x) => x.player_id === pid);
     if (!s) return;
@@ -239,7 +268,6 @@
     afterDraftChange();
   }
   function draftBuy(pid) {
-    if (isLocked()) return toast('El quinteto está bloqueado.');
     const empty = S.draft.slots.find((x) => !x.player_id);
     if (!empty) return toast('Quinteto completo: vende a alguien primero.');
     empty.player_id = pid; empty.captain = false;
@@ -248,12 +276,10 @@
     afterDraftChange();
   }
   function draftCaptain(pid) {
-    if (isLocked()) return toast('El quinteto está bloqueado.');
     S.draft.slots.forEach((s) => { s.captain = s.player_id === pid; });
     afterDraftChange();
   }
   function draftTap(slot) {
-    if (isLocked()) return toast('El quinteto está bloqueado.');
     if (S.sel == null) { S.sel = slot; return render(); }
     if (S.sel === slot) { S.sel = null; return render(); }
     const a = S.draft.slots.find((s) => s.slot === S.sel), b = S.draft.slots.find((s) => s.slot === slot);
@@ -286,8 +312,9 @@
     const empties = S.draft.slots.filter((s) => !s.player_id).length;
     openSheet(`
       <h2>¿Guardar la plantilla?</h2>
+      ${isLocked() ? `<p class="small muted">La jornada ${esc((roundOf(S.me.locked_round) || {}).number)} ya está en juego y puntúa con el quinteto de antes. Estos cambios valen para la siguiente.</p>` : ''}
       <ul class="bd">${lines.join('')}<li class="tot"><span>Saldo final</span><span>${esc(fmtM(bal))}</span></li></ul>
-      ${empties ? `<p class="notice warn">Te quedan ${empties} ${empties === 1 ? 'posición vacía' : 'posiciones vacías'}: cada una resta 4 puntos en la jornada.</p>` : ''}
+      ${empties ? `<p class="notice warn">${empties === 1 ? 'Te queda 1 posición vacía' : `Te quedan ${empties} posiciones vacías`}. Cada una resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada.</p>` : ''}
       ${bal < 0 ? '<p class="err">No tienes saldo suficiente.</p>' : ''}
       <div class="row end"><button class="btn ghost" data-close>Seguir editando</button>
       <button class="btn primary" id="do-save" ${bal < 0 ? 'disabled' : ''}>Guardar plantilla</button></div>`);
@@ -327,20 +354,20 @@
     const isNew = S.loginMode === 'new';
     return `
       <section class="hero">
+        <svg class="wing" viewBox="0 0 400 190" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path pathLength="1" style="--i:${i}" d="M${-20 + i * 26} ${22 + i * 21}C${120 + i * 14} ${20 + i * 21} ${236 + i * 8} ${26 + i * 17} ${322 + i * 2} ${64 + i * 8}"/>`).join('')}</svg>
         <img src="escudo.png" class="hero-logo" alt="Escudo del CB Vila-seca">
-        <h1>Fantasy CB Vila-seca</h1>
-        <p>Recibes 5 jugadores al azar sin estrellas y ${esc(fmtN(S.settings.start_balance))} millones para fichar en el mercado diario de 7. El capitán suma doble y cada punto de tu quinteto en una jornada te da ${esc(fmtEur(S.settings.prize_per_point))} de saldo.</p>
+        <h1>Fantasy CB&nbsp;Vila-seca</h1>
+        <p>Cinco jugadores del club, ${esc(fmtN(S.settings.start_balance))} millones y un capitán que puntúa doble. Cada fin de semana, sus partidos son tus puntos.</p>
       </section>
       <div class="card">
         <div class="seg" role="tablist">
           <button class="${isNew ? 'on' : ''}" data-mode="new">Soy nuevo</button>
           <button class="${!isNew ? 'on' : ''}" data-mode="login">Ya tengo cuenta</button>
         </div>
-        ${isNew ? `<div class="dark" style="margin-top:12px"><span class="tag">Importante</span><h3>Pon tu nombre y tu primer apellido</h3>
-          <p class="small">Es necesario para identificarte en la liga y para aplicar la regla de que <b>nadie puede tenerse a sí mismo</b> en su quinteto. Por ejemplo: <b>Pol Roldan</b>.</p></div>` : ''}
         <form id="login-form" autocomplete="on">
           <label for="f-name">Tu nombre y primer apellido</label>
           <input id="f-name" type="text" autocomplete="name" placeholder="Ej.: Pol Roldan" required>
+          ${isNew ? '<p class="small muted">Usa el de verdad: nadie puede tenerse a sí mismo en su quinteto.</p>' : ''}
           <label for="f-pin">${isNew ? 'Elige un PIN de 4 cifras' : 'Tu PIN de 4 cifras'}</label>
           <input id="f-pin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="${isNew ? 'new-password' : 'current-password'}" required>
           ${isNew ? `<label for="f-pin2">Repite el PIN</label><input id="f-pin2" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>` : ''}
@@ -396,14 +423,14 @@
       const p = S.players.get(Number(c.id)) || { display_name: c.display_name };
       return `<button type="button" class="coinc-card${sel === Number(c.id) ? ' on' : ''}" data-pick="${Number(c.id)}" aria-pressed="${sel === Number(c.id)}">
         ${avatar(p)}
-        <span class="coinc-txt"><b>${esc(c.display_name)}</b><span>#${esc(c.dorsal)} · ${esc(team(c.team))}</span></span>
+        <span class="coinc-txt"><b>${esc(c.display_name)}</b><span>Dorsal ${esc(c.dorsal)}, ${esc(team(c.team))}</span></span>
         <span class="coinc-check" aria-hidden="true"></span>
       </button>`;
     };
     const draw = () => {
       const chosen = cands.find((c) => Number(c.id) === sel);
       openSheet(`<div class="coinc">
-        <div class="coinc-icon" aria-hidden="true">🏀</div>
+        <img class="coinc-icon" src="escudo.png" alt="">
         <h2>${one ? '¡Hemos encontrado una coincidencia!' : `Hemos encontrado ${cands.length} coincidencias`}</h2>
         <p class="coinc-lead">${one ? 'Puede que seas tú.' : 'Puede que seas una de estas personas.'} Si juegas en el club, unimos tu cuenta a tu ficha. Eso sí: no podrás ficharte a ti.</p>
         <div class="coinc-list">${cands.map(card).join('')}</div>
@@ -455,27 +482,35 @@
     const showInstall = !standalone && store.get('fcbv_install_hidden') !== '1';
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    return `
+    const holes = S.draft.slots.filter((s) => !s.player_id).length;
+    const live = isLocked() && (me.locked_lineup || []).length ? roundOf(me.locked_round) : null;
+    const after = live && roundAfter(live);
+    const playing = !!live && S.seeing === 'now';
+    return `<div class="duo"><div class="duo-main">
       <h1>Mi quinteto</h1>
-      <p class="lead">Hola, ${esc(me.name)}. Toca a dos jugadores en la pista para intercambiarlos de posición. Ningún cambio cuenta hasta que pulses «Guardar plantilla».</p>
+      <div class="stats">
+        <div class="stat main ${dirty ? 'draft' : ''}"><b>${esc(fmtM(bal))}</b><span>${dirty ? 'Saldo previsto' : 'Saldo'}</span></div>
+        <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>Valor del equipo</span></div>
+        <div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
+      </div>
       ${lockNotice()}
-      ${showInstall ? `<div class="notice warn"><b>Añádela a tu pantalla de inicio</b> para entrar siempre directo a tu equipo.
+      ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
+        <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
+        <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
+      ${playing ? courtHtml(me.locked_lineup, true) : courtHtml(S.draft.slots)}
+      <p class="hint">${playing ? `Este es el quinteto que puntúa en la jornada ${esc(live.number)}. Ya no cambia.` : S.sel != null ? 'Ahora toca otro hueco para intercambiarlos.' : 'Toca a dos jugadores para intercambiarlos. Nada cuenta hasta que guardes la plantilla.'}</p>
+      </div><div class="duo-side">
+      ${holes && !playing ? `<div class="notice warn"><b>${holes === 1 ? 'Tienes una posición vacía.' : `Tienes ${holes} posiciones vacías.`}</b> Cada hueco resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada. <a href="#mercado">Ir al mercado</a></div>` : ''}
+      ${playing ? me.locked_lineup.filter((s) => s.player_id).map((s) => myCard(s, true)).join('') : S.draft.slots.filter((s) => s.player_id).map((s) => myCard(s)).join('')}
+      ${me.player_id ? `<p class="small muted">Juegas en el club como ${esc(pName(me.player_id))}, así que no puedes ficharte.</p>` : ''}
+      <div class="card prize">
+        <h3>${esc(fmtEur(S.settings.prize_per_point))} por cada punto de tu quinteto</h3>
+        ${last ? roundResultHtml(last) : `<p class="small muted">Al puntuar la jornada, tus puntos se convierten en saldo: 30 puntos son ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si sale negativo, resta, pero tu saldo nunca baja de 0.</p>`}
+      </div>
+      ${showInstall ? `<div class="notice"><b>Añádela a tu pantalla de inicio</b> para entrar directo a tu equipo.
         ${ios ? 'En Safari: botón Compartir y «Añadir a pantalla de inicio».' : 'En Chrome: menú ⋮ y «Añadir a pantalla de inicio».'}
         <div class="row end"><button class="btn ghost small" id="hide-install">Entendido</button></div></div>` : ''}
-      <div class="stats">
-        <div class="stat ${dirty ? 'draft' : ''}"><b>${esc(fmtM(bal))}</b><span>${dirty ? 'SALDO PREVISTO' : 'SALDO'}</span></div>
-        <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>VALOR EQUIPO</span></div>
-        <div class="stat"><b>${esc(fmtN(total))}</b><span>PUNTOS TOTALES</span></div>
-      </div>
-      ${me.player_id ? `<p class="small muted">Eres jugador del club (${esc(pName(me.player_id))}): no puedes ficharte a ti mismo.</p>` : ''}
-      <div class="card">
-        <span class="tag">Premio por jornada</span>
-        <h3>${esc(fmtEur(S.settings.prize_per_point))} por cada punto de tu quinteto</h3>
-        ${last ? roundResultHtml(last) : `<p class="small muted">Cuando se puntúe una jornada, los puntos de tu quinteto se convierten en saldo: 30 puntos = ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si tu quinteto hace puntos negativos, restan en la misma proporción, sin que tu saldo baje de 0.</p>`}
-      </div>
-      ${courtHtml()}
-      ${S.draft.slots.filter((s) => s.player_id).map((s) => myCard(s)).join('')}
-      ${S.draft.slots.some((s) => !s.player_id) ? `<div class="card"><p><b>Tienes ${S.draft.slots.filter((s) => !s.player_id).length} posición vacía.</b> Cada hueco resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada.</p><a class="btn primary" href="#mercado">Ir al mercado</a></div>` : ''}`;
+      </div></div>`;
   }
   function roundResultHtml(r) {
     const rows = (r.detail || []).map((d) => {
@@ -486,35 +521,43 @@
     return `<p><b>Jornada ${esc(r.round.number)}:</b> ${esc(fmtN(r.points))} puntos · ${Number(r.money) >= 0 ? '+' : ''}${esc(fmtEur(r.money))}</p>
       <ul class="bd">${rows}<li class="tot"><span>Total</span><span>${esc(fmtN(r.points))}</span></li></ul>`;
   }
-  function courtHtml() {
-    const spots = S.draft.slots.map((s, i) => {
+  let courtSeen = false; // la entrada de la pista solo se anima la primera vez
+  function courtHtml(slots, fixed = false) {
+    const L = COURT_LINES;
+    const intro = !courtSeen; courtSeen = true;
+    const spots = slots.map((s, i) => {
       const p = s.player_id ? S.players.get(s.player_id) : null;
-      const [x, y] = SPOTS[i];
-      const pos = POS_LABEL[POS[i]];
-      if (!p) return `<button class="spot empty ${S.sel === s.slot ? 'sel' : ''}" style="left:${x}%;top:${y}%" data-slot="${s.slot}"><span class="av">+</span><span class="nm">Vacío</span><span class="ps">${esc(pos.toUpperCase())}</span></button>`;
-      return `<button class="spot ${S.sel === s.slot ? 'sel' : ''}" style="left:${x}%;top:${y}%" data-slot="${s.slot}">${avatar(p)}<span class="nm">${esc(p.display_name)}${s.captain ? '<span class="cap">C ×2</span>' : ''}</span><span class="ps">${esc(pos.toUpperCase())} · ${esc(fmtM(value(p.id)))}</span></button>`;
+      const [x, y, k] = proj(...SPOTS[i]);
+      const st = `left:${x.toFixed(1)}%;top:${(y / 1.2).toFixed(1)}%;--k:${(0.5 + k * 0.5).toFixed(2)};--i:${i}`;
+      const on = !fixed && S.sel === s.slot ? ' sel' : '';
+      const act = fixed ? (p ? `data-player="${p.id}"` : 'disabled') : `data-slot="${s.slot}"`;
+      if (!p) return `<button class="spot empty${on}" style="${st}" ${act}>${avatar(null)}<span class="nm">Vacío</span><span class="ps">${esc(POS_LABEL[POS[i]])}</span></button>`;
+      return `<button class="spot${on}${s.captain ? ' is-cap' : ''}" style="${st}" ${act}>${avatar(p)}${s.captain ? '<span class="cap">Capitán ×2</span>' : ''}<span class="nm">${esc(p.display_name)}</span><span class="ps">${esc(POS_LABEL[POS[i]])}, ${esc(fmtM(value(p.id)))}</span></button>`;
     }).join('');
-    return `<div class="court">
-      <svg viewBox="0 0 100 105" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="#fff" stroke-width=".7">
-        <rect x="4" y="4" width="92" height="97" rx="3"/><rect x="33" y="4" width="34" height="30"/><circle cx="50" cy="34" r="11"/>
-        <path d="M14 4 V18 A36 36 0 0 0 86 18 V4"/><path d="M4 101 H96"/><circle cx="50" cy="101" r="11"/></svg>
-      ${spots}</div>
-      ${S.sel != null ? '<p class="small muted" style="margin-top:-6px">Toca otro hueco para intercambiarlos.</p>' : ''}`;
+    return `<div class="court${intro ? ' intro' : ''}">
+      <svg viewBox="0 0 100 120" aria-hidden="true">
+        <defs><linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c2f8c"/><stop offset="1" stop-color="#1b57c4"/></linearGradient>
+        <linearGradient id="ck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc233" stop-opacity=".75"/><stop offset="1" stop-color="#ffc233" stop-opacity=".28"/></linearGradient></defs>
+        <path d="${L.floor}" fill="url(#cf)"/><path d="${L.key}" fill="url(#ck)"/>
+        <g class="lines">${['floor', 'key', 'circle', 'three', 'noCharge', 'mid'].map((k) => `<path pathLength="1" d="${L[k]}"/>`).join('')}</g>
+        <g class="hoop"><path d="M50 22V15"/><rect x="41" y="3" width="18" height="11.5" rx="1"/><rect x="47" y="8" width="6" height="4.6"/><ellipse cx="50" cy="15.4" rx="3.4" ry="1.1"/><path class="net" d="M46.8 16l1.3 5h3.8l1.3-5M48.6 16.4l2.6 4.6M51.4 16.4l-2.6 4.6"/></g>
+      </svg>
+      ${spots}</div>`;
   }
-  function myCard(s) {
+  function myCard(s, fixed = false) {
     const p = S.players.get(s.player_id); if (!p) return '';
     const st = stat(p.id);
-    const locked = isLocked(), sl = sellLocked(p.id);
+    const sl = sellLocked(p.id);
     const lp = st.last_points;
-    return `<div class="card pcard">
+    return `<div class="card pcard${s.captain ? ' is-cap' : ''}">
       ${avatar(p, 'sm')}
       <div class="info" data-player="${p.id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
-        <div class="sub">#${esc(p.dorsal)} · ${esc(teamShort(p.team))} · media ${esc(fmtN(st.avg_points))} · ${esc(fmtN(st.total))} pts</div>${chips(p.id)}</div>
+        ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(p.id)}</div>
       <div class="val">${esc(fmtM(st.value))}${lp != null && Number(lp) !== 0 ? `<small class="${lp >= 0 ? 'up' : 'down'}">${lp >= 0 ? '▲' : '▼'} ${esc(fmtM(Math.abs(lp * S.settings.value_per_point)))}</small>` : ''}</div>
-      <div class="acts">
-        <button class="btn orange small" data-sell="${p.id}" ${locked || sl ? 'disabled' : ''}>${sl ? 'Fichado hoy: no se puede vender' : `Vender por ${esc(fmtM(st.value))}`}</button>
-        <button class="btn line small" data-cap="${p.id}" ${locked || s.captain ? 'disabled' : ''}>${s.captain ? 'Capitán' : 'Hacer capitán'}</button>
-      </div></div>`;
+      ${fixed ? '' : `<div class="acts">
+        <button class="btn orange small" data-sell="${p.id}" ${sl ? 'disabled' : ''}>${sl ? 'Fichado hoy: no se puede vender' : `Vender por ${esc(fmtM(st.value))}`}</button>
+        <button class="btn line small" data-cap="${p.id}" ${s.captain ? 'disabled' : ''}>${s.captain ? 'Es tu capitán' : 'Hacer capitán'}</button>
+      </div>`}</div>`;
   }
 
   // ------------------------------------------------------------------
@@ -528,28 +571,29 @@
     const q = (S.flt.mq || '').toLowerCase();
     const list = ids.filter((id) => pName(id).toLowerCase().includes(q));
     return `<h1>Mercado</h1>
-      ${lockNotice()}
-      <p class="lead">Los ${ids.length} de hoy, los mismos para todos. Se renueva en <b id="mk-count">${esc(countdown(me.next_market))}</b> (a las 12:00, hora de España). Tu saldo${isDirty() ? ' previsto' : ''}: <b>${esc(fmtM(bal))}</b>.</p>
-      <input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy…" value="${esc(S.flt.mq || '')}">
+      <div class="stats two"><div class="stat main"><b>${esc(fmtM(bal))}</b><span>${isDirty() ? 'Saldo previsto' : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para el próximo mercado</span></div></div>
+      <p class="lead">Los ${ids.length} de hoy, los mismos para todos. Cambian cada día a las 12:00.</p>
+      <input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy" aria-label="Buscar en el mercado" value="${esc(S.flt.mq || '')}">
+      ${lockNotice()}<div class="cards">
       ${list.map((id) => {
         const p = S.players.get(id), st = stat(id);
         let btn;
-        if (isLocked()) btn = '<button class="btn line small" disabled>Quinteto bloqueado</button>';
-        else if (me.player_id === id) btn = '<button class="btn line small" disabled>Eres tú</button>';
+        if (me.player_id === id) btn = '<button class="btn line small" disabled>Eres tú</button>';
         else if (draftIds().includes(id)) btn = '<button class="btn line small" disabled>En tu equipo</button>';
         else if (full) btn = '<button class="btn line small" disabled>Quinteto completo: vende a alguien</button>';
         else if (value(id) > bal) btn = '<button class="btn line small" disabled>Saldo insuficiente</button>';
         else btn = `<button class="btn primary small" data-buy="${id}">Fichar por ${esc(fmtM(st.value))}</button>`;
         return `<div class="card pcard">${avatar(p, 'sm')}
           <div class="info" data-player="${id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
-          <div class="sub">#${esc(p.dorsal)} · ${esc(teamShort(p.team))} · media ${esc(fmtN(st.avg_points))} · ${esc(fmtN(st.total))} pts</div>${chips(id)}</div>
+          ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(id)}</div>
           <div class="val">${esc(fmtM(st.value))}</div><div class="acts">${btn}</div></div>`;
-      }).join('') || '<p class="muted">No hay jugadores que coincidan.</p>'}`;
+      }).join('') || '<p class="muted">No hay jugadores que coincidan.</p>'}</div>`;
   }
   function countdown(ts) {
     const ms = new Date(ts).getTime() - now();
     if (!(ms > 0)) return 'unos segundos';
     const h = Math.floor(ms / 3.6e6), m = Math.floor((ms % 3.6e6) / 6e4);
+    if (h >= 48) return `${Math.floor(h / 24)} días`;
     return `${h} h ${m} min`;
   }
 
@@ -558,13 +602,13 @@
   // ------------------------------------------------------------------
   function matchHtml(m) {
     const team = S.teams.get(m.team) || {};
-    const ours = team.name || m.team;
-    const vs = m.home ? `${ours} vs ${m.rival || '?'}` : `${m.rival || '?'} vs ${ours}`;
-    return `<div class="match"><div class="t">${esc((team.short || '').toUpperCase())} · ${esc(team.league || '')}</div>
-      <div><span class="pill">Jornada ${esc(m.league_j)}</span><span class="pill ${m.home ? 'home' : ''}">${m.home ? 'En casa' : 'Fuera'}</span>${m.postponed ? '<span class="pill">Aplazado</span>' : ''}</div>
-      <div class="vs">${esc(vs)}${m.result ? ` · ${esc(m.result)}` : ''}</div>
-      <div class="small muted">${esc(m.match_date ? fmtDay(m.match_date) : 'Fecha por confirmar')}${m.match_time ? ` · ${esc(m.match_time.slice(0, 5))}` : ''}</div>
-      ${m.venue ? `<div class="small muted">Pabellón: ${esc(m.venue)}</div>` : ''}</div>`;
+    const ours = `<b>${esc(team.name || m.team)}</b>`, rival = `<span>${esc(m.rival || 'Rival por confirmar')}</span>`;
+    const sc = (m.result || '').split('-').map((x) => x.trim());
+    const big = m.postponed ? 'Aplazado' : sc.length === 2 ? '' : m.match_time ? m.match_time.slice(0, 5) : 'Sin hora';
+    return `<div class="game t-${esc(m.team)}">
+      <div class="game-teams"><div>${m.home ? ours : rival}${sc.length === 2 ? `<i>${esc(sc[0])}</i>` : ''}</div><div>${m.home ? rival : ours}${sc.length === 2 ? `<i>${esc(sc[1])}</i>` : ''}</div></div>
+      ${big ? `<div class="game-time${/^\d/.test(big) ? '' : ' txt'}">${esc(big)}</div>` : ''}
+      <div class="game-info"><span class="pill">${esc(team.short || '')}</span><span class="pill ${m.home ? 'home' : ''}">${m.home ? 'En casa' : 'Fuera'}</span><span>${esc(m.match_date ? fmtDay(m.match_date) : 'Fecha por confirmar')}</span>${m.venue ? `<span>${esc(m.venue)}</span>` : ''}</div></div>`;
   }
   function viewPartidos() {
     const r = nextRound();
@@ -572,8 +616,8 @@
     const prev = r ? [...S.rounds].reverse().find((x) => x.week_start < r.week_start && inRound(x.id).length) : [...S.rounds].reverse().find((x) => inRound(x.id).length);
     const later = S.rounds.filter((x) => r && x.week_start > r.week_start && inRound(x.id).length);
     const postponed = S.matches.filter((m) => m.postponed);
-    return `<h1>Partidos de la próxima jornada</h1>
-      <p class="lead">Los equipos del club contra sus rivales. Estos son los partidos que puntúan: revisa tu quinteto y tu capitán antes del bloqueo.</p>
+    return `<h1>Partidos</h1>
+      <p class="lead">Estos son los que puntúan. Revisa tu quinteto y tu capitán antes del cierre.</p>
       ${lockNotice()}
       ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
       ${prev ? `<div class="card"><h2>Jornada anterior (${esc(prev.number)})</h2>${inRound(prev.id).map(matchHtml).join('')}</div>` : ''}
@@ -593,14 +637,13 @@
     const key = { avg: (p) => -stat(p.id).avg_points, pts: (p) => -stat(p.id).total, val: (p) => -stat(p.id).value };
     list.sort((a, b) => (f.sort === 'name' ? a.display_name.localeCompare(b.display_name, 'es') : key[f.sort](a) - key[f.sort](b)));
     return `<h1>Jugadores</h1>
-      <p class="lead">Los ${S.players.size} del club, solo para consultar: aquí no se ficha ni se vende. Toca a un jugador para ver de dónde salen sus puntos.</p>
-      <input class="search" id="pl-q" type="text" placeholder="Buscar jugador…" value="${esc(f.q)}">
+      <p class="lead">Toca a un jugador para ver de dónde salen sus puntos. Para fichar, ve al mercado.</p>
+      <input class="search" id="pl-q" type="text" placeholder="Buscar jugador" aria-label="Buscar jugador" value="${esc(f.q)}">
       <div class="filters"><button data-team="all" class="${f.team === 'all' ? 'on' : ''}">Todos</button>${teams.map((t) => `<button data-team="${esc(t.id)}" class="${f.team === t.id ? 'on' : ''}">${esc(t.short)}</button>`).join('')}</div>
-      <label for="pl-sort">Ordenar por</label>
-      <select id="pl-sort">${[['avg', 'Media fantasy'], ['pts', 'Puntos'], ['val', 'Valor'], ['name', 'Nombre']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div style="margin-top:12px">${list.map((p) => { const st = stat(p.id); return `<div class="card pcard">${avatar(p, 'sm')}
+      <select id="pl-sort" aria-label="Ordenar por">${[['avg', 'Ordenar por media'], ['pts', 'Ordenar por puntos'], ['val', 'Ordenar por valor'], ['name', 'Ordenar por nombre']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="cards" style="margin-top:14px">${list.map((p) => { const st = stat(p.id); return `<div class="card pcard">${avatar(p, 'sm')}
         <div class="info" data-player="${p.id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
-        <div class="sub">#${esc(p.dorsal)} · ${esc(teamShort(p.team))}${p.position ? ` · ${esc(POS_LABEL[p.position])}` : ''} · media ${esc(fmtN(st.avg_points))} · val ${esc(fmtM(st.value))}</div>${chips(p.id)}</div>
+        ${subline(p, st, `${p.position ? `<span>${esc(POS_LABEL[p.position])}</span>` : ''}<span>${esc(fmtM(st.value))}</span>`)}${chips(p.id)}</div>
         <div class="val">${esc(fmtN(st.total))}<small class="muted">puntos</small></div></div>`; }).join('') || '<p class="muted">Sin resultados para ese filtro.</p>'}</div>`;
   }
 
@@ -613,7 +656,7 @@
     const inMarket = S.me && (S.me.market || []).includes(pid);
     const ds = S.me && S.draft.slots.find((s) => s.player_id === pid);
     let acts = '';
-    if (S.me && !isLocked()) {
+    if (S.me) {
       if (inDraft) {
         acts = `<button class="btn orange small" data-sell="${pid}" ${sellLocked(pid) ? 'disabled' : ''}>${sellLocked(pid) ? 'Fichado hoy' : `Vender por ${esc(fmtM(st.value))}`}</button>
           <button class="btn line small" data-cap="${pid}" ${ds && ds.captain ? 'disabled' : ''}>${ds && ds.captain ? 'Capitán' : 'Hacer capitán'}</button>`;
@@ -623,11 +666,11 @@
     }
     if (S.me && S.me.is_admin) acts += ` <button class="btn ghost small" data-edit-player="${pid}">Editar (admin)</button>`;
     openSheet(`
-      <div class="row" style="gap:14px;align-items:center;margin-bottom:10px">${avatar(p)}<div><h2 style="margin:0">${esc(p.display_name)}${badge(p)}</h2>
-        <div class="small muted">#${esc(p.dorsal)} · ${esc((S.teams.get(p.team) || {}).name || p.team)}${p.position ? ` · ${esc(POS_LABEL[p.position])}` : ''} · ${esc(STATUS_LABEL[p.status])}</div></div></div>
+      <div class="phead">${avatar(p, 'xl')}<div><h2>${esc(p.display_name)}${badge(p)}</h2>
+        <div class="sub"><span>${esc((S.teams.get(p.team) || {}).name || p.team)}</span>${p.position ? `<span>${esc(POS_LABEL[p.position])}</span>` : ''}<span>${esc(STATUS_LABEL[p.status])}</span></div></div></div>
       <div class="stats stats4">
-        <div class="stat"><b>${esc(fmtM(st.value))}</b><span>VALOR</span></div><div class="stat"><b>${esc(fmtN(st.total))}</b><span>PUNTOS</span></div>
-        <div class="stat"><b>${esc(fmtN(st.avg_points))}</b><span>MEDIA</span></div><div class="stat"><b>${esc(st.games_played)}</b><span>PARTIDOS</span></div></div>
+        <div class="stat"><b>${esc(fmtM(st.value))}</b><span>Valor</span></div><div class="stat"><b>${esc(fmtN(st.total))}</b><span>Puntos</span></div>
+        <div class="stat"><b>${esc(fmtN(st.avg_points))}</b><span>Media</span></div><div class="stat"><b>${esc(st.games_played)}</b><span>Partidos</span></div></div>
       ${acts ? `<div class="row" style="margin-bottom:12px">${acts}</div>` : ''}
       <h3>Puntos por partido</h3>
       ${games.length ? games.map((g) => gameRow(g)).join('') : '<p class="muted">Todavía no tiene partidos.</p>'}`);
@@ -649,10 +692,11 @@
       rpc('get_ranking').then((r) => { S.ranking = r; if (view() === 'clasificacion') render(); }).catch((e) => toast(e.message));
       return '<h1>Clasificación</h1><p class="loading">Cargando…</p>';
     }
+    const top = Math.max(1, ...S.ranking.map((r) => Number(r.total) || 0));
     return `<h1>Clasificación</h1>
-      <p class="lead">Todos los participantes por puntos totales. Toca a uno para ver su quinteto en la última jornada bloqueada.</p>
-      <div class="card">${S.ranking.map((r, i) => `<div class="rank ${S.me && r.id === S.me.id ? 'me' : ''}" data-part="${esc(r.id)}">
-        <span class="pos">${i + 1}</span><span><b>${esc(r.name)}</b><br><span class="small muted">Última jornada: ${r.last == null ? '—' : esc(fmtN(r.last))} · valor ${esc(fmtM(r.team_value))}</span></span>
+      <p class="lead">Toca a un participante para ver su quinteto en la última jornada bloqueada.</p>
+      <div class="ranking">${S.ranking.map((r, i) => `<div class="rank ${S.me && r.id === S.me.id ? 'me' : ''}${i === 0 && Number(r.total) > 0 ? ' first' : ''}" style="--p:${Math.max(0, Number(r.total) || 0) / top}" data-part="${esc(r.id)}">
+        <span class="pos">${i + 1}</span><span class="who"><b>${esc(r.name)}</b><span class="sub">${r.last == null ? '' : `<span>Última jornada ${esc(fmtN(r.last))}</span>`}<span>Equipo ${esc(fmtM(r.team_value))}</span></span></span>
         <span class="pts">${esc(fmtN(r.total))}</span></div>`).join('') || '<p class="muted">Todavía no hay nadie apuntado.</p>'}</div>`;
   }
   async function openParticipant(id) {
@@ -675,7 +719,7 @@
     const row = (l, v) => `<tr><td>${l}</td><td>${esc(v)}</td></tr>`;
     return `<h1>Reglas</h1>
       <p class="lead">Cómo funciona el fantasy del CB Vila-seca, para que cualquiera que entre por primera vez sepa jugar.</p>
-      <div class="dark"><span class="tag">Regla principal</span><h2>Nadie puede tenerse a sí mismo</h2>
+      <div class="dark"><h2>Nadie puede tenerse a sí mismo</h2>
         <p>Si eres jugador o jugadora del club y también participas en el fantasy, no puedes estar en tu propio quinteto: no te puedes fichar ni te puedes tocar en el reparto inicial. Los demás sí pueden ficharte, y tú sigues saliendo en el mercado, en «Jugadores» y en tu ficha como cualquier otro. En el mercado, tu tarjeta dirá «Eres tú».</p>
         <p>Por eso es necesario apuntarse con tu nombre y tu primer apellido de verdad (por ejemplo, Pol Roldan).</p></div>
       <div class="card"><h2>Cómo funciona, paso a paso</h2><ol class="steps">
@@ -690,8 +734,8 @@
         <h3>2. Quinteto y capitán</h3><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p>
         <h3>3. Mercado diario</h3><p>Salen ${esc(s.market_size)} jugadores al azar de los tres equipos, los mismos para todos, y se renueva a las ${esc(s.market_hour)}:00. Fichar descuenta el valor del jugador de tu saldo; vender te suma su valor. No puedes gastar más de lo que tienes.</p>
         <h3>4. Lo fichado hoy no se vende hoy</h3><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p>
-        <h3>5. Guardar plantilla</h3><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al llegar el bloqueo cuenta la última plantilla guardada.</p>
-        <h3>6. Bloqueo de la jornada</h3><p>${esc(s.lock_hours)} horas antes del primer partido de la jornada el quinteto se bloquea: no se puede fichar, vender, cambiar el capitán ni mover posiciones. Se desbloquea a las 00:00 del día siguiente al último partido. Quien entra durante el bloqueo recibe sus 5 jugadores, que cuentan para esa jornada.</p>
+        <h3>5. Guardar plantilla</h3><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p>
+        <h3>6. Cierre de la jornada</h3><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p>
         <h3>7. Estados</h3><p>Disponible, en duda, lesionado o sancionado. Puedes fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.</p>
         <h3>8. Valor de mercado</h3><p>${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto fantasy de la temporada. Sube cuando suma y baja cuando resta.</p>
         <h3>9. Premio</h3><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p>
@@ -879,6 +923,7 @@
   function bindView(v) {
     if (v === 'quinteto') {
       $$('[data-slot]').forEach((b) => { b.onclick = () => { const s = S.draft.slots.find((x) => x.slot === Number(b.dataset.slot)); if (!s.player_id && S.sel == null) { location.hash = '#mercado'; return; } draftTap(Number(b.dataset.slot)); }; });
+      $$('[data-seeing]').forEach((b) => { b.onclick = () => { S.seeing = b.dataset.seeing; S.sel = null; render(); }; });
       const hi = $('#hide-install'); if (hi) hi.onclick = () => { store.set('fcbv_install_hidden', '1'); render(); };
     }
     if (v === 'mercado') {

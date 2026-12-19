@@ -73,7 +73,7 @@ Con el plan gratuito de GitHub, Pages solo funciona si el repositorio es **públ
 | Cuándo | Qué pasa | Quién |
 | --- | --- | --- |
 | Cada día a las 12:00 | Cambia el mercado de 7 jugadores. | Automático |
-| 12 h antes del primer partido | Se bloquean los quintetos y se guarda la foto de cada uno. | Automático |
+| 12 h antes del primer partido | Se guarda la foto de cada quinteto, que es la que puntúa. Los cambios que se hagan después valen para la jornada siguiente. | Automático |
 | Lunes y martes, 8:00 | Se cargan las estadísticas sénior de Basquet Hero. | Automático |
 | Después de los partidos | Meter los puntos del Júnior en **Admin → Estadísticas a mano**. | Administradores |
 | Con todo cargado | **Admin → Jornadas y puntos → Puntuar jornada**. Paga los premios y actualiza la clasificación. | Administradores |
