@@ -144,3 +144,8 @@
 **Pide:** Una estética lo más futurista y bonita posible, y saber qué pasa con las fotos de los jugadores.
 **Hecho:** Rediseño de toda la web preparado en el ordenador de Marc, **sin subir todavía**, porque cambia lo decidido en `docs/ESPECIFICACION.md` (diseño claro, copia del prototipo de Muse). Pabellón de noche con el azul y el oro del escudo, pista reglamentaria en perspectiva con el base delante y los pívots junto al aro, camiseta con dorsal para quien no tiene foto (azul el sénior masculino, blanca el femenino, dorada el júnior), iconos propios, marcador en Partidos y dos columnas en ordenador. Probado a 320, 375 y 1280 px. Fotos: siguen faltando las 28; hay que conseguirlas del prototipo de Muse, si son propias, o hacerlas. Pendiente de que Marc confirme el diseño.
 **Archivos:** `registro/marc.md` (el rediseño de `web/`, sin subir)
+
+## 2026-12-19 14:29
+**Pide:** Poder cambiar el quinteto con una jornada en juego, aunque en esa puntúe el que ya estaba, para preparar la siguiente.
+**Hecho:** Preparado y probado en la base de pruebas, **sin subir todavía**, porque cambia la regla del bloqueo de `docs/ESPECIFICACION.md`. La jornada en juego puntúa con la foto del quinteto hecha al cerrarse (ya existía); `save_team` deja de rechazar cambios y `me` devuelve también esa foto. En «Mi quinteto» hay dos botones: «Para la jornada 2» (se puede cambiar) y «Jugando la 1» (solo para ver). Probado vender, fichar, cambiar de capitán y guardar: la jornada 1 no cambia. Va junto con el rediseño, también pendiente de confirmar.
+**Archivos:** `registro/marc.md` (`supabase/02_functions.sql` y `web/`, sin subir)
