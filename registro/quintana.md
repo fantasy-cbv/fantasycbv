@@ -39,3 +39,8 @@
 **Pide:** Saber si Marc ya ha hecho algo.
 **Hecho:** Traídos los 17 commits de Marc y cambiada la dirección del repositorio a `fantasy-cbv/fantasycbv`. Revisados sus cambios en el SQL: el arreglo de `delete from _elig where true`, la cuenta «Admin Fantasy» aparte, `find_players_for_name` y `register` con tres parámetros, y `04_admin_aparte.sql`. Están bien, y no queda ningún DELETE ni UPDATE sin WHERE en las funciones. La invitación de Quintana como Owner de la organización sigue pendiente de aceptar. Leídos y marcados los 4 mensajes de Marc. Queda por hacer (pendiente del sí de Quintana): aplicar 01, 02 y 04 en la base real antes de las 22:45, aceptar la invitación, activar Pages, poner los secretos y registrar «Admin Fantasy».
 **Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
+
+## 2026-12-19 16:05
+**Pide:** Ver qué hay por hacer.
+**Hecho:** Traídos los 5 commits de Marc: ventana «¿Eres tú?» para móvil con búsqueda por apellido, diseño nuevo de la web, plantilla editable con la jornada en juego y el encargo del panel de control de participantes. Revisado el cambio de `02_functions.sql`. Estado comprobado: la base real sigue sin actualizar (no existe `find_players_for_name`) y nadie se puede registrar. La invitación a la organización ya está aceptada (Owner). Pages sigue sin activar, así que las 4 últimas «Publicar web» han fallado. No hay secretos puestos. Leídos los 3 mensajes de Marc. Pendiente del sí de Quintana: aplicar 01, 02 y 04 en la real, activar Pages, poner los secretos antes del lunes 07:00 UTC, revisar con Pol el diseño nuevo y el cambio de reglas, responder lo de las fotos y el encargo del panel de administración.
+**Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
