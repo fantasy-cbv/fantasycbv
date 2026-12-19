@@ -154,3 +154,8 @@
 **Pide:** Subir el diseño nuevo y los cambios con la jornada en juego.
 **Hecho:** Marc lo confirma sabiendo que cambia lo aprobado por Quintana y Pol. Subidos los dos cambios y actualizadas la especificación, las normas y la guía (el PDF de la guía sigue siendo el antiguo). Mensaje a Quintana con los cambios, los pasos para la base real y la pregunta de las fotos.
 **Archivos:** `web/app.js`, `web/styles.css`, `web/index.html`, `web/manifest.json`, `supabase/02_functions.sql`, `docs/ESPECIFICACION.md`, `CLAUDE.md`, `LEEME.md`, `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-19 15:58
+**Pide:** Encargar a Quintana que su Claude rediseñe la administración para ver la alineación, el dinero y los movimientos de cada participante, y así detectar fraudes.
+**Hecho:** Sin cambios nuevos en GitHub. Revisado qué guarda ya la base (compras, ventas, premios y quintetos por jornada) y qué no (cambios de capitán y posición, saldo y quinteto iniciales, acciones del administrador). Encargo dejado en el buzón de Quintana con ese contexto. Avisado Marc de que quien use la cuenta Admin verá los quintetos de los rivales antes del cierre.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
