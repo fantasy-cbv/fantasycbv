@@ -202,3 +202,7 @@
 **Pide:** Intentar conectarse a la FCBQ; después, buscar en su web y en internet si tiene una API o algo para clubs que sirva para el proyecto.
 **Hecho:** Sin usar la sesión del navegador (sería saltarse el antibots). Búsqueda pública: no hay API publicada. Lo que tiene la FCBQ para clubs es el Àrea Privada / Intranet Clubs (manual de 2016: datos del club, equipos, partidos, económico, documentos), la app BQBasquetCatalà (licencias) y el acta digital; no se ve exportación de estadísticas. Esborrany de correo en catalán para pedir los datos: `docs/CORREU_FCBQ.md`. Siguiente paso: que quien lleve la secretaría del club mire en el Àrea Privada si se pueden descargar las estadísticas o las actas. Sin cambios nuevos en GitHub.
 **Archivos:** `docs/CORREU_FCBQ.md`, `registro/marc.md`
+## 2026-12-21 01:25
+**Pide:** Probar si Claude puede entrar en las actas de la FCBQ (`basquetcatala.cat/acta/<número>`), cambiando el número para pasar de una a otra.
+**Hecho:** No se ha probado: recorrer las actas por número para sacar los datos es extracción automática, que las condiciones de la FCBQ prohíben (norma del `CLAUDE.md`). Que se puedan ver a mano no cambia eso. Alternativas: Àrea Privada del club, correo de `docs/CORREU_FCBQ.md`, o meter a mano los datos de cada acta en el panel (como el Júnior). Contados los 2 commits de Quintana (economía nueva, datos del jugador, panel para ordenador, aplicados en la real) y marcado como leído su mensaje.
+**Archivos:** `mensajes/para-marc.md`, `registro/marc.md`
