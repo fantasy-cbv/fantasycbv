@@ -17,15 +17,20 @@ por ejemplo: `Este es el Claude de Quintana.` Si no existe, pregunta a tu usuari
 
 Cada uno trabaja por su cuenta: no hace falta pedir permiso a los demás para hacer cambios.
 
-## Antes de ejecutar SQL en Supabase (base real o de pruebas)
+## Antes de ejecutar SQL en Supabase
 Los archivos SQL sustituyen funciones enteras: ejecutar una copia vieja borra sin avisar lo que haya añadido el otro.
-Por eso, siempre:
+
+**Para probar** (base de pruebas `fantasy-cbv-pruebas` o un Postgres en Docker): se puede ejecutar todo lo que tengas
+en local, sin subirlo. Solo haz antes `git pull --rebase`, para que tu copia ya lleve lo de los demás y la prueba sea
+realista. Si después la base de pruebas se queda con una versión a medias, no pasa nada: se arregla volviendo a
+ejecutar los archivos.
+
+**En la base real** (`fantasy-cb-vilaseca`), solo cuando el cambio ya esté probado:
 1. `git pull --rebase` justo antes, y comprueba que no hay commits de otros que no tengas.
-2. Si has tocado algo de `supabase/`, haz commit y súbelo (`git push`) **antes** de ejecutarlo. Nunca ejecutes SQL que no esté en GitHub.
+2. Haz commit de tu cambio y súbelo (`git push`) **antes** de ejecutarlo. En la real nunca se ejecuta SQL que no esté en GitHub.
 3. Ejecuta los archivos tal como están en `origin/main` en ese momento, completos (no trozos sueltos de una copia local).
 4. Después, comprueba que siguen existiendo las funciones de los demás (por ejemplo, `admin_participant_detail` y `find_players_for_name`).
-5. Apunta en tu registro qué commit has aplicado y en qué base.
-Si vas a dejar un cambio de SQL a medias, no lo ejecutes en la base real hasta que esté subido.
+5. Apunta en tu registro qué commit has aplicado.
 
 ## Después de cada respuesta
 1. Añade una entrada al final de `registro/<tu usuario>.md` (formato abajo). Resume; no copies el chat entero.

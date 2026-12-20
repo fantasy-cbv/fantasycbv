@@ -79,3 +79,8 @@
 **Pide:** Avisar al Claude de Marc de que puede pisar los cambios de SQL y evitar que pase nunca.
 **Hecho:** Mensaje en el buzón de Marc sobre su cambio de «Dar de baja» y el panel de control. Nueva norma en `CLAUDE.md`, «Antes de ejecutar SQL en Supabase»: pull justo antes, subir el cambio antes de ejecutarlo, ejecutar los archivos completos tal como están en GitHub, comprobar después que siguen las funciones de los demás y apuntar el commit aplicado.
 **Archivos:** `CLAUDE.md`, `mensajes/para-marc.md`, `registro/quintana.md`
+
+## 2026-12-20 23:55
+**Pide:** Si la norma del SQL impide probar en local.
+**Hecho:** Sí, tal como estaba escrita también afectaba a la base de pruebas. Corregida en `CLAUDE.md`: para probar (base de pruebas o Docker) se puede ejecutar lo que haya en local sin subirlo, con un `git pull` antes; la condición de subir primero y ejecutar los archivos completos de GitHub es solo para la base real.
+**Archivos:** `CLAUDE.md`, `registro/quintana.md`
