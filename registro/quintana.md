@@ -64,3 +64,8 @@
 **Pide:** Dejar los secretos de GitHub para más adelante.
 **Hecho:** Aplazado. Recordatorio: sin `SUPABASE_URL` y `SUPABASE_SERVICE_KEY` la importación del lunes a las 07:00 UTC fallará; se puede lanzar a mano después desde Actions.
 **Archivos:** `registro/quintana.md`
+
+## 2026-12-20 23:15
+**Pide:** Si puede compartir la base de datos de Supabase con Marc.
+**Hecho:** Contadas las dos entradas nuevas del registro de Marc: la cuenta «Admin Fantasy» todavía no existe en la real y hay que crearla con «Soy nuevo». Explicado que sí: se invita a Marc a la organización de Supabase (Team → Invite) con rol Administrator o Developer; para jugar no le hace falta. Ofrecido hacerlo desde Chrome cuando Quintana pase el correo de Marc.
+**Archivos:** `registro/quintana.md`
