@@ -169,3 +169,8 @@
 **Pide:** (Captura) Al entrar como «Admin Fantasy» en la web real con «Ya tengo cuenta» sale «No hay nadie apuntado con ese nombre».
 **Hecho:** Explicado que es normal: la cuenta aún no existe en la real y hay que crearla con «Soy nuevo», con el PIN que elijan los organizadores. Sin cambios nuevos en GitHub.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-20 23:30
+**Pide:** Estudiar la economía (cree que los precios no tienen sentido) y poder eliminar jugadoras que han dejado el club.
+**Hecho:** Sacados los valores reales de la base (de 2,8 a 12,7 M). Preparada la baja de jugadores en el ordenador de Marc, **sin subir**: botón «Dar de baja» en el panel, que vende sola a la jugadora de los quintetos y avisa a quien la tenía; sus partidos se conservan. En la base de pruebas se ha ejecutado el 01 nuevo; el 02 se ha quedado a medias porque Marc ha parado: Quintana le compartirá la base del proyecto para hacerlo allí. El estudio de la economía, pendiente de escribir.
+**Archivos:** `registro/marc.md` (`supabase/02_functions.sql` y `web/app.js`, sin subir)
