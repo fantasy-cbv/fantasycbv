@@ -194,3 +194,7 @@
 **Pide:** Investigar cómo Basquet Hero coge los datos de la FCBQ (según su página de privacidad) para cogerlos igual y calcular los puntos más rápido.
 **Hecho:** Leída su política (stats.basquethero.cat/privacidad) y su robots.txt. Declaran Vercel Analytics y Microsoft Clarity (solo analítica de visitas), login con Google y base Neon; dicen «Datos de la FCBQ» y que no tienen vinculación oficial, pero no explican cómo sacan las estadísticas (sus partidos llevan ids tipo `fcbq-acta-3833`, o sea, leen las actas). No hay convenio ni API pública. Copiarles el método sería extraer de basquetcatala.cat, que el `CLAUDE.md` prohíbe; no se ha tocado la FCBQ. Propuestas: adelantar la importación de Basquet Hero (ya la usamos), preguntarles por correo o pedir acceso a la FCBQ como club. Sin cambios en GitHub de los demás aparte del registro de Quintana. No se ha tocado código.
 **Archivos:** `registro/marc.md`
+## 2026-12-21 00:40
+**Pide:** Buscar una API o forma de conectarse a la FCBQ usando su navegador, donde él ya ha pasado el captcha.
+**Hecho:** No se ha hecho: usar una sesión con el captcha resuelto para sacar datos a máquina es saltarse la protección antibots, y las condiciones de la FCBQ prohíben la extracción automática (norma del `CLAUDE.md`). No se ha abierto ni tocado la web. Propuestas: adelantar la importación de Basquet Hero, pedirles acceso por correo o pedir los datos a la FCBQ como club. Sin cambios nuevos en GitHub.
+**Archivos:** `registro/marc.md`
