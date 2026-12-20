@@ -189,3 +189,8 @@
 **Pide:** Que al registrarse un jugador del club, además del «¿Eres tú?», se le pidan sus datos (foto, posición, si está lesionado); encargo para el Claude de Quintana.
 **Hecho:** Encargo dejado en el buzón de Quintana con los límites (solo su propia ficha, opcional, el admin lo puede corregir y ver, fotos del Júnior solo con permiso). Sin cambios nuevos en GitHub. No se ha tocado código.
 **Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21 00:30
+**Pide:** Investigar cómo Basquet Hero coge los datos de la FCBQ (según su página de privacidad) para cogerlos igual y calcular los puntos más rápido.
+**Hecho:** Leída su política (stats.basquethero.cat/privacidad) y su robots.txt. Declaran Vercel Analytics y Microsoft Clarity (solo analítica de visitas), login con Google y base Neon; dicen «Datos de la FCBQ» y que no tienen vinculación oficial, pero no explican cómo sacan las estadísticas (sus partidos llevan ids tipo `fcbq-acta-3833`, o sea, leen las actas). No hay convenio ni API pública. Copiarles el método sería extraer de basquetcatala.cat, que el `CLAUDE.md` prohíbe; no se ha tocado la FCBQ. Propuestas: adelantar la importación de Basquet Hero (ya la usamos), preguntarles por correo o pedir acceso a la FCBQ como club. Sin cambios en GitHub de los demás aparte del registro de Quintana. No se ha tocado código.
+**Archivos:** `registro/marc.md`
