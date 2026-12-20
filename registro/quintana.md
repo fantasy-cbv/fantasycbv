@@ -59,3 +59,8 @@
 **Pide:** Activar GitHub Pages.
 **Hecho:** Activado Pages en el repositorio con origen «GitHub Actions» y lanzada a mano la Action «Publicar web», que ha terminado bien en todos sus pasos. La web está en https://fantasy-cbv.github.io/fantasycbv/: carga sin errores, usa la base real (sin el aviso de modo pruebas) y lee los 28 jugadores. Faltan los secretos para la importación del lunes y registrar «Admin Fantasy».
 **Archivos:** `CLAUDE.md`, `registro/quintana.md`
+
+## 2026-12-20 00:50
+**Pide:** Dejar los secretos de GitHub para más adelante.
+**Hecho:** Aplazado. Recordatorio: sin `SUPABASE_URL` y `SUPABASE_SERVICE_KEY` la importación del lunes a las 07:00 UTC fallará; se puede lanzar a mano después desde Actions.
+**Archivos:** `registro/quintana.md`
