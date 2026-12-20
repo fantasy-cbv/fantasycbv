@@ -206,3 +206,7 @@
 **Pide:** Probar si Claude puede entrar en las actas de la FCBQ (`basquetcatala.cat/acta/<número>`), cambiando el número para pasar de una a otra.
 **Hecho:** No se ha probado: recorrer las actas por número para sacar los datos es extracción automática, que las condiciones de la FCBQ prohíben (norma del `CLAUDE.md`). Que se puedan ver a mano no cambia eso. Alternativas: Àrea Privada del club, correo de `docs/CORREU_FCBQ.md`, o meter a mano los datos de cada acta en el panel (como el Júnior). Contados los 2 commits de Quintana (economía nueva, datos del jugador, panel para ordenador, aplicados en la real) y marcado como leído su mensaje.
 **Archivos:** `mensajes/para-marc.md`, `registro/marc.md`
+## 2026-12-21 01:35
+**Pide:** Si el jefe del club reenvía automáticamente las actas que le llegan por correo, ¿puede Claude extraer los datos y calcular los puntos?
+**Hecho:** Sí: es una vía con permiso (son las actas del propio club). Propuesta: un correo propio del fantasy que reciba los reenvíos y un lector automático (sin IA, como la importación de Basquet Hero) que lea el PDF y cargue los datos en Supabase; mientras tanto, Claude puede hacerlo a mano. Antes hace falta un acta de ejemplo para ver qué recoge (+/- y minutos). Pendiente de que el jefe del club acepte. No se ha tocado código.
+**Archivos:** `registro/marc.md`
