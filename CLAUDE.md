@@ -86,15 +86,17 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 | --- | --- |
 | Punto anotado | +0,5 |
 | Triple anotado (extra) | +0,5 |
-| Tiro libre fallado | −0,5 |
-| Falta personal | −0,5 |
+| Tiros libres fallados | −0,5 por cada 2 (1 fallado no resta; 3, −0,5; 4, −1) |
+| Falta personal | −0,5 a partir de la 3.ª (las 2 primeras no restan) |
 | Eliminado por 5 faltas (extra) | −2 |
-| +/- | +1 por cada 10, redondeado |
+| +/- | +1 por cada 10, redondeado, como mucho +2 o −2 |
 | Haber jugado | +1 |
 | Más de 20 minutos | +1 |
-| Victoria | +2 |
+| Victoria | +2 con 10 minutos o más; +1 con menos (sin minutos, como el Júnior: +2) |
 | Capitán | ×2 |
 | Hueco vacío | −4 |
+
+- **Puntuación nueva (estudio de Marc, `docs/ESTUDIO_PUNTUACION.md`, aprobada por Quintana y Pol el 21/12 con dos cambios: la eliminación sigue en −2 y los tiros libres restan por parejas en vez de −0,25).** Va en `calc_points` (`01`) y los ajustes en `supabase/06_puntuacion.sql`. Las claves nuevas de `weights` (`tl_per`, `foul_free`, `pm_cap`, `win_min`, `win_short`) son opcionales: con los pesos antiguos guardados en una jornada da lo mismo que antes. El desglose de `web/app.js` (`calc`, `breakdown`) repite la misma fórmula.
 
 - El Júnior **no lleva +/- ni minutos** de momento: no saben si el acta los recoge.
 - **Desglose visible para todos:** cada partido de cada jugador muestra de dónde salen sus puntos. Un ajuste manual de un administrador aparece con su motivo.
@@ -105,7 +107,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
   - Valor = 1 M + 0,8 M por punto de media de los **últimos 5 partidos jugados**, entre 0,5 y 10 M. Con menos de 3 partidos, los que faltan cuentan como 3 puntos. Lo calcula `value_calc` en la vista `player_stats`, que también da `value_change` (lo que cambió con el último partido). Todo editable desde Ajustes del panel.
   - Los ejemplos de `docs/ESTUDIO_ECONOMIA.md` usan la media de toda la temporada; la app usa los últimos 5, como dice la propuesta.
 - 60.000 € por punto. El saldo nunca baja de 0.
-- Estrella = media de 6,5 o más.
+- Estrella = media de 7,5 o más (antes 6,5; subida el 21/12 con la puntuación nueva).
 - Mercado de 7 jugadores, el mismo para todos, que cambia a las 12:00 (hora de España).
 - Lo fichado hoy no se vende hasta el siguiente mercado.
 - **Cierre de la jornada (cambio de Marc, 19/12):** 12 h antes del primer partido se hace la foto de los quintetos (`round_lineups`) y esa foto es la que puntúa. Con la jornada en juego **sí se puede cambiar la plantilla**: `save_team` asegura antes la foto y lo guardado vale para la siguiente. `me` devuelve la foto en `locked_lineup`. La jornada deja de estar en juego a las 00:00 del día siguiente al último partido.
@@ -131,7 +133,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
   - vistas `rounds_v` (número, bloqueo y desbloqueo calculados) y `player_stats`;
   - `calc_points`, `market_players` (aleatorio fijo por día con md5) y `ensure_snapshots` (foto de los quintetos al llegar el bloqueo, hecha de forma perezosa desde `me`, `save_team` y `register`).
 - `supabase/02_functions.sql`: RPC `register`, `login` (devuelve `{error}` en vez de lanzar una excepción, para conservar el contador de intentos), `me`, `save_team` (valida todo en el servidor), `get_ranking`, `get_participant`, `admin_*` e `import_bh` (solo `service_role`). Control de participantes (Quintana, 19/12): la tabla `lineup_log` (en `01`) guarda cada alineación con su saldo, escrita por `log_lineup` desde `register`, `save_team` y `admin_link_player`; `participant_flags` calcula los avisos; `admin_list_participants` y `admin_participant_detail` alimentan la sección «Control de participantes» del panel. `lineup_log`, `log_lineup` y `participant_flags` no son accesibles con la clave anon. Datos del jugador (Quintana, 21/12): tabla `player_edits`, `set_my_player_info` y `admin_player_edits`.
-- `supabase/05_economia.sql`: pone los ajustes de la economía nueva en una base ya creada (`01` no cambia ajustes que ya existen).
+- `supabase/05_economia.sql` y `supabase/06_puntuacion.sql`: ponen los ajustes de la economía y la puntuación nuevas en una base ya creada (`01` no cambia ajustes que ya existen). `supabase/una_vez/`: arreglos de datos que se ejecutan una sola vez en la base real.
 - **Panel de administrador (Quintana, 21/12):** pensado solo para el ordenador. Menú lateral (Resumen, Participantes, Jornadas, Jugadores, Cambios de los jugadores, Calendario, Júnior, Ajustes), tablas ordenables y la ficha al lado de la lista. Se prueba a 1280 y 1440 px. Lo que ven los participantes sigue siendo móvil primero.
 - `supabase/03_seed.sql`: generado con `python3 scraper/make_seed.py` a partir de `scraper/bh_seed.json`. Contiene los 28 jugadores sénior, 164 partidos y el calendario futuro. La jornada 1 tiene el bloqueo fijado a mano para el 18/12 a las 22:45.
 - **Jornadas fantasy:** una por semana (lunes a domingo). `round_for_date` asigna cada partido a su semana.

@@ -255,6 +255,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
 .scroll { overflow-x: auto; }
 .tbl input { min-height: 40px; padding: 6px; width: 64px; }
 .score-tbl td:last-child { text-align: right; font-weight: 800; color: var(--oro); white-space: nowrap; }
+.score-tbl td:first-child { width: 55%; }
+.score-tbl td.long { white-space: normal; }
 
 /* Guardar plantilla */
 .savebar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + var(--safe-b)); z-index: 25; width: min(620px, calc(100% - 20px)); background: var(--ink); color: #07164a; border-radius: var(--ala); padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 40px #020a2b; }

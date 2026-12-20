@@ -1,7 +1,7 @@
 # Estudio de la puntuación (Marc, 21/12/2026)
 
 Hecho con los 164 partidos reales de la temporada (81 del sénior masculino y 83 del femenino), leídos de Basquet Hero.
-**Es una propuesta: no cambia nada hasta que lo decidamos los tres.**
+**Aplicada el 21/12/2026 (aprobada por Quintana y Pol) con dos cambios:** el eliminado por 5 faltas sigue en −2, y los tiros libres fallados restan −0,5 por cada 2 (1 fallado no resta, 3 restan −0,5, 4 restan −1) en vez de −0,25 cada uno. El umbral de estrella sube a 7,5. Con esos cambios: masculino 4,7 → 5,6, femenino 2,4 → 3,5 y 15 partidos en negativo. El Júnior, sin minutos, cobra siempre la victoria entera (+2).
 
 ## Qué da puntos ahora (media por partido)
 

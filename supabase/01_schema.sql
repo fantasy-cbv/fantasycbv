@@ -15,7 +15,7 @@ create table if not exists settings (
 );
 
 insert into settings (key, value) values
-  ('weights', '{"pt":0.5,"triple":0.5,"tl_fail":-0.5,"foul":-0.5,"fouled_out":-2,"pm_per10":1,"played":1,"min20":1,"win":2}'),
+  ('weights', '{"pt":0.5,"triple":0.5,"tl_fail":-0.5,"tl_per":2,"foul":-0.5,"foul_free":2,"fouled_out":-2,"pm_per10":1,"pm_cap":2,"played":1,"min20":1,"win":2,"win_min":10,"win_short":1}'),
   ('start_balance', '10'),          -- millones
   ('prize_per_point', '0.06'),      -- millones por punto (60.000 €)
   ('value_base', '1'),              -- millones
@@ -25,7 +25,7 @@ insert into settings (key, value) values
   ('value_fill', '3'),              -- ...estos puntos (lo normal en la liga)
   ('value_min', '0.5'),             -- valor mínimo de un jugador
   ('value_max', '10'),              -- valor máximo de un jugador
-  ('star_avg', '6.5'),              -- media a partir de la cual es estrella
+  ('star_avg', '7.5'),              -- media a partir de la cual es estrella
   ('initial_max_value', '25'),      -- valor máximo del quinteto inicial
   ('empty_slot', '-4'),             -- puntos por hueco vacío
   ('market_size', '7'),
@@ -230,6 +230,12 @@ language sql immutable as $$
 $$;
 
 -- Puntos fantasy de un partido con unos pesos dados
+-- Puntuación (estudio de Marc, aprobada con cambios por Quintana y Pol el 21/12):
+--   tiros libres: tl_fail por cada tl_per fallados (−0,5 cada 2; 1 fallado no resta);
+--   faltas: foul por cada falta a partir de la foul_free + 1 (las 2 primeras no restan);
+--   eliminado por 5 faltas: fouled_out (−2); +/-: pm_per10 por cada 10, como mucho ±pm_cap;
+--   victoria: win con win_min minutos o más, win_short con menos (sin minutos, como el Júnior: win).
+-- Las claves nuevas son opcionales: con los pesos antiguos (jornadas ya puntuadas) da lo mismo que antes.
 create or replace function calc_points(
   played boolean, pts int, triples int, tl_missed int, fouls int,
   plus_minus int, minutes int, win boolean, adj numeric, w jsonb
@@ -237,14 +243,18 @@ create or replace function calc_points(
   select case when not played then 0 else
       pts       * (w->>'pt')::numeric
     + triples   * (w->>'triple')::numeric
-    + tl_missed * (w->>'tl_fail')::numeric
-    + fouls     * (w->>'foul')::numeric
+    + floor(tl_missed / coalesce((w->>'tl_per')::numeric, 1)) * (w->>'tl_fail')::numeric
+    + greatest(fouls - coalesce((w->>'foul_free')::numeric, 0), 0) * (w->>'foul')::numeric
     + case when fouls >= 5 then (w->>'fouled_out')::numeric else 0 end
     + case when plus_minus is null then 0
-           else round(plus_minus / 10.0) * (w->>'pm_per10')::numeric end
+           else least(coalesce((w->>'pm_cap')::numeric, 1e9), greatest(-coalesce((w->>'pm_cap')::numeric, 1e9),
+                  round(plus_minus / 10.0) * (w->>'pm_per10')::numeric)) end
     + (w->>'played')::numeric
     + case when minutes is not null and minutes > 20 then (w->>'min20')::numeric else 0 end
-    + case when win then (w->>'win')::numeric else 0 end
+    + case when not win then 0
+           when minutes is not null and minutes < coalesce((w->>'win_min')::numeric, 0)
+             then coalesce((w->>'win_short')::numeric, (w->>'win')::numeric)
+           else (w->>'win')::numeric end
   end + coalesce(adj, 0)
 $$;
 

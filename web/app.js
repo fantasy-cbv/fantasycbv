@@ -147,14 +147,26 @@
   // ------------------------------------------------------------------
   const W = () => S.settings.weights || {};
   const roundOf = (id) => S.rounds.find((r) => r.id === id);
+  // Las claves nuevas de la fórmula (21/12) son opcionales: sin ellas se calcula como antes
+  const wNum = (v, d) => (v == null ? d : Number(v));
+  const tlPts = (g, w) => Math.floor(g.tl_missed / wNum(w.tl_per, 1)) * w.tl_fail;
+  const freeFouls = (w) => wNum(w.foul_free, 0);
+  const foulPts = (g, w) => Math.max(g.fouls - freeFouls(w), 0) * w.foul;
+  const pmPts = (g, w) => {
+    const p = Math.sign(g.plus_minus) * Math.round(Math.abs(g.plus_minus) / 10) * w.pm_per10;
+    const cap = wNum(w.pm_cap, Infinity);
+    return Math.max(-cap, Math.min(cap, p));
+  };
+  const shortWin = (g, w) => g.minutes != null && w.win_min != null && g.minutes < Number(w.win_min);
+  const winPts = (g, w) => (!g.win ? 0 : shortWin(g, w) ? wNum(w.win_short, w.win) : w.win);
   function calc(g, w) {
     if (!g.played) return 0;
-    let p = g.pts * w.pt + g.triples * w.triple + g.tl_missed * w.tl_fail + g.fouls * w.foul;
+    let p = g.pts * w.pt + g.triples * w.triple + tlPts(g, w) + foulPts(g, w);
     if (g.fouls >= 5) p += w.fouled_out;
-    if (g.plus_minus != null) p += Math.sign(g.plus_minus) * Math.round(Math.abs(g.plus_minus) / 10) * w.pm_per10;
+    if (g.plus_minus != null) p += pmPts(g, w);
     p += w.played;
     if (g.minutes != null && g.minutes > 20) p += w.min20;
-    if (g.win) p += w.win;
+    p += winPts(g, w);
     return p + Number(g.adj || 0);
   }
   const gPoints = (g) => (g.frozen_points != null ? Number(g.frozen_points) : calc(g, W()));
@@ -164,13 +176,13 @@
     if (!g.played) return [['No jugó', 0]];
     L.push([`${g.pts} puntos anotados`, g.pts * w.pt]);
     L.push([`${g.triples} ${g.triples === 1 ? 'triple' : 'triples'}`, g.triples * w.triple]);
-    L.push([`Tiros libres fallados: ${g.tl_missed}`, g.tl_missed * w.tl_fail]);
-    L.push([`${g.fouls} ${g.fouls === 1 ? 'falta personal' : 'faltas personales'}`, g.fouls * w.foul]);
+    L.push([`Tiros libres fallados: ${g.tl_missed}${wNum(w.tl_per, 1) > 1 ? ` (resta cada ${fmtN(w.tl_per)})` : ''}`, tlPts(g, w)]);
+    L.push([`${g.fouls} ${g.fouls === 1 ? 'falta personal' : 'faltas personales'}${freeFouls(w) && g.fouls ? ` (las ${fmtN(freeFouls(w))} primeras no restan)` : ''}`, foulPts(g, w)]);
     if (g.fouls >= 5) L.push(['Eliminado por 5 faltas', w.fouled_out]);
-    if (g.plus_minus != null) L.push([`+/- de ${fmtSigned(g.plus_minus)}`, Math.sign(g.plus_minus) * Math.round(Math.abs(g.plus_minus) / 10) * w.pm_per10]);
+    if (g.plus_minus != null) L.push([`+/- de ${fmtSigned(g.plus_minus)}${w.pm_cap != null ? ` (como mucho ±${fmtN(w.pm_cap)})` : ''}`, pmPts(g, w)]);
     L.push(['Ha jugado', w.played]);
     if (g.minutes != null) L.push([`${g.minutes} minutos${g.minutes > 20 ? ' (más de 20)' : ''}`, g.minutes > 20 ? w.min20 : 0]);
-    L.push([g.win ? 'Victoria' : 'Derrota', g.win ? w.win : 0]);
+    L.push([g.win ? (shortWin(g, w) ? `Victoria (menos de ${fmtN(w.win_min)} minutos)` : 'Victoria') : 'Derrota', winPts(g, w)]);
     if (Number(g.adj)) L.push([`Ajuste del administrador: ${g.adj_reason || 'sin motivo'}`, Number(g.adj), 'adj']);
     return L;
   }
@@ -770,7 +782,7 @@
   // ------------------------------------------------------------------
   function viewReglas() {
     const w = W(), s = S.settings;
-    const row = (l, v) => `<tr><td>${l}</td><td>${esc(v)}</td></tr>`;
+    const row = (l, v) => `<tr><td>${l}</td><td${String(v).length > 8 ? ' class="long"' : ''}>${esc(v)}</td></tr>`;
     return `<h1>Reglas</h1>
       <p class="lead">Cómo funciona el fantasy del CB Vila-seca, para que cualquiera que entre por primera vez sepa jugar.</p>
       <div class="dark"><h2>Nadie puede tenerse a sí mismo</h2>
@@ -795,7 +807,7 @@
         <h3>9. Premio</h3><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p>
         <h3>10. Jugadores es solo para consultar</h3><p>Desde esa pestaña no se ficha ni se vende.</p></div>
       <div class="card"><h2>Cómo se puntúa cada partido</h2><p class="small muted">Los datos salen de Basquet Hero (sénior) y del acta (Júnior, metido a mano). En la ficha de cada jugador puedes ver el desglose de cada partido.</p>
-        <table class="tbl score-tbl">${row('Cada punto anotado', fmtSigned(w.pt))}${row('Cada triple anotado (extra)', fmtSigned(w.triple))}${row('Cada tiro libre fallado', fmtSigned(w.tl_fail))}${row('Cada falta personal', fmtSigned(w.foul))}${row('Eliminado por 5 faltas (extra)', fmtSigned(w.fouled_out))}${row('+/- del jugador (sénior)', `${fmtSigned(w.pm_per10)} por cada 10`)}${row('Haber jugado', fmtSigned(w.played))}${row('Más de 20 minutos (sénior)', fmtSigned(w.min20))}${row('Victoria del equipo', fmtSigned(w.win))}${row('Capitán', '×2')}</table>
+        <table class="tbl score-tbl">${row('Cada punto anotado', fmtSigned(w.pt))}${row('Cada triple anotado (extra)', fmtSigned(w.triple))}${row(wNum(w.tl_per, 1) > 1 ? `Cada ${fmtN(w.tl_per)} tiros libres fallados` : 'Cada tiro libre fallado', fmtSigned(w.tl_fail))}${row(freeFouls(w) ? `Cada falta a partir de la ${fmtN(freeFouls(w) + 1)}.ª` : 'Cada falta personal', fmtSigned(w.foul))}${row('Eliminado por 5 faltas (extra)', fmtSigned(w.fouled_out))}${row('+/- del jugador (sénior)', `${fmtSigned(w.pm_per10)} por cada 10${w.pm_cap != null ? `, como mucho ±${fmtN(w.pm_cap)}` : ''}`)}${row('Haber jugado', fmtSigned(w.played))}${row('Más de 20 minutos (sénior)', fmtSigned(w.min20))}${row('Victoria del equipo', w.win_min != null ? `${fmtSigned(w.win)} con ${fmtN(w.win_min)} minutos o más; ${fmtSigned(wNum(w.win_short, w.win))} con menos` : fmtSigned(w.win))}${row('Capitán', '×2')}</table>
         <p class="small muted" style="margin-top:8px">Si un administrador corrige unos puntos, el ajuste y su motivo se ven en el desglose.</p></div>
       ${S.me ? '' : '<a class="btn primary block" href="#quinteto">Volver</a>'}`;
   }
@@ -1190,7 +1202,7 @@
   }
   function admSettings() {
     const w = W(), s = S.settings;
-    const wf = [['pt', 'Cada punto anotado'], ['triple', 'Cada triple (extra)'], ['tl_fail', 'Cada tiro libre fallado'], ['foul', 'Cada falta'], ['fouled_out', 'Eliminado por 5 faltas'], ['pm_per10', '+/- (por cada 10)'], ['played', 'Haber jugado'], ['min20', 'Más de 20 minutos'], ['win', 'Victoria']];
+    const wf = [['pt', 'Cada punto anotado'], ['triple', 'Cada triple (extra)'], ['tl_fail', 'Tiros libres fallados (resta)'], ['tl_per', '…cada cuántos fallados'], ['foul', 'Cada falta (resta)'], ['foul_free', 'Faltas que no restan'], ['fouled_out', 'Eliminado por 5 faltas'], ['pm_per10', '+/- (por cada 10)'], ['pm_cap', 'Tope del +/- (±)'], ['played', 'Haber jugado'], ['min20', 'Más de 20 minutos'], ['win', 'Victoria'], ['win_min', 'Minutos para la victoria entera'], ['win_short', 'Victoria con menos minutos']];
     const ef = [['start_balance', 'Saldo inicial (M)'], ['prize_per_point', 'Premio por punto (M)'], ['value_base', 'Valor base (M)'], ['value_per_point', 'Valor por punto de media (M)'], ['value_games', 'Partidos que cuentan para el valor'], ['value_min_games', 'Mínimo de partidos para el valor'], ['value_fill', 'Puntos de los partidos que faltan'], ['value_min', 'Valor mínimo (M)'], ['value_max', 'Valor máximo (M)'], ['initial_max_value', 'Tope del quinteto inicial (M)'], ['star_avg', 'Media de estrella'], ['empty_slot', 'Puntos por hueco vacío'], ['market_size', 'Jugadores en el mercado'], ['lock_hours', 'Horas de bloqueo antes del primer partido']];
     return `<h3>Fórmula de puntos</h3><p class="small muted">Los cambios no tocan las jornadas ya puntuadas.</p><div class="grid2">${wf.map(([k, l]) => `<div><label>${l}</label><input type="number" step="0.5" data-w="${k}" value="${esc(w[k])}"></div>`).join('')}</div>
       <div class="row end" style="margin-top:10px"><button class="btn primary small" id="save-w">Guardar fórmula</button></div>

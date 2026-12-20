@@ -50,7 +50,7 @@ Entran en el fantasy los jugadores de 3 equipos del club. Los dos sénior se lee
 Las reglas son las del prototipo de Muse, sin cambios.
 
 1. **Nadie puede tenerse a sí mismo (regla principal).** Un participante que también juega en el club no puede estar en su propio quinteto: no le toca en el reparto inicial ni puede ficharse. Los demás sí pueden ficharle, y él sigue saliendo en el mercado y en Jugadores como cualquiera.
-2. **Al entrar: 5 al azar y 10 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 10 M de saldo. En el reparto nunca salen estrellas (media fantasy de 6,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 25 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
+2. **Al entrar: 5 al azar y 10 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 10 M de saldo. En el reparto nunca salen estrellas (media fantasy de 7,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 25 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
 3. **Quinteto y capitán.** 5 jugadores colocados en la pista por posición. Tocando a dos se intercambian de posición. El capitán suma el doble y tiene que ser uno de tus jugadores; si lo vendes, eliges otro antes de confirmar. Ningún cambio en el equipo se guarda solo: fichajes, ventas, cambios de posición y de capitán quedan como borrador, con el saldo previsto a la vista, hasta pulsar «Guardar plantilla». Si sales sin guardar, la app avisa y el borrador se descarta. Al cerrarse la jornada cuenta la última plantilla guardada.
 4. **Posiciones vacías.** Cada hueco sin jugador resta 4 puntos en la jornada, también con el quinteto vacío (5 huecos = −20).
 5. **Mercado diario de 7.** Cada día salen 7 jugadores al azar de los 3 equipos, los mismos para todos. Se renueva a las 12:00 (hora de España). Solo se puede fichar a esos 7.
@@ -70,15 +70,16 @@ Cada partido se convierte en puntos fantasy con una fórmula propia, igual para 
 | --- | --- | --- | --- |
 | Cada punto anotado | +0,5 | Sí | Sí |
 | Cada triple anotado (extra) | +0,5 | Sí | Sí |
-| Cada tiro libre fallado | −0,5 | Sí | Sí |
-| Cada falta personal | −0,5 | Sí | Sí |
+| Cada 2 tiros libres fallados | −0,5 (1 fallado no resta; 3, −0,5; 4, −1) | Sí | Sí |
+| Cada falta personal a partir de la 3.ª | −0,5 (las 2 primeras no restan) | Sí | Sí |
 | Eliminado por 5 faltas (extra) | −2 | Sí | Sí |
-| +/- del jugador | +1 por cada 10, redondeado | Sí | No |
+| +/- del jugador | +1 por cada 10, redondeado, como mucho +2 o −2 | Sí | No |
 | Haber jugado | +1 | Sí | Sí |
 | Más de 20 minutos | +1 | Sí | No |
-| Victoria del equipo | +2 | Sí | Sí |
+| Victoria del equipo | +2 con 10 minutos o más; +1 con menos | Sí | Sí (siempre +2: no hay minutos) |
 | Capitán | ×2 sobre el total | Sí | Sí |
 
+- **Puntuación nueva (21/12):** sale del estudio de Marc (`docs/ESTUDIO_PUNTUACION.md`) con dos cambios de Quintana y Pol: la eliminación por 5 faltas sigue restando 2, porque es difícil llegar y merece castigo, y los tiros libres fallados restan por parejas (−0,5 cada 2) para no meter cuartos de punto. Así las faltas normales y los tiros libres ya no hunden a nadie, la victoria con pocos minutos vale menos y el +/- deja de decidir tanto. Con los partidos de esta temporada, las medias suben (masculino de 4,7 a 5,6; femenino de 2,4 a 3,5) y los partidos en negativo bajan de 34 a 15.
 - **No jugó:** 0 puntos.
 - **Escala:** entre −2 y unos 15 puntos por partido, parecida a la del prototipo, para que la economía siga funcionando.
 - **Pesos editables:** los administradores pueden cambiar cualquier peso; los puntos ya cerrados no se recalculan salvo que se pida.
@@ -86,8 +87,8 @@ Cada partido se convierte en puntos fantasy con una fórmula propia, igual para 
 
 **Ejemplos reales (David Quintana, sénior masculino):**
 
-- Jornada 3 contra CBAlcanar.com (94–41): 11 puntos, 0 triples, tiros libres 3/3, 1 falta, +33, 23 minutos, victoria → 5,5 + 0 + 0 − 0,5 + 3 + 1 + 1 + 2 = **12 puntos**.
-- Jornada 1 contra El Carme Bàsquet (70–77): 22 puntos, 6 triples, 3 faltas, −7, 34 minutos, derrota → 11 + 3 − 1,5 − 1 + 1 + 1 = **13,5 puntos**.
+- Jornada 3 contra CBAlcanar.com (94–41): 11 puntos, 0 triples, tiros libres 3/3, 1 falta, +33, 23 minutos, victoria → 5,5 + 0 + 0 + 0 + 2 (tope) + 1 + 1 + 2 = **11,5 puntos**.
+- Jornada 1 contra El Carme Bàsquet (70–77): 22 puntos, 6 triples, 3 faltas, −7, 34 minutos, derrota → 11 + 3 − 0,5 − 1 + 1 + 1 = **14,5 puntos**.
 
 ## Economía: saldo, premios y valor de mercado
 
@@ -99,7 +100,7 @@ Cada punto fantasy del quinteto en una jornada da 60.000 € de saldo, y el valo
 - **Puntos negativos:** restan 60.000 € por punto, pero el saldo nunca baja de 0.
 - **Cuándo se cobra:** se suma al saldo al puntuarse la jornada y se ve en Mi quinteto con su desglose: puntos de los jugadores, resta por huecos vacíos y total.
 - **Valor de mercado (economía nueva, aprobada el 21/12):** 1 M + 0,8 M por cada punto de media en los últimos 5 partidos jugados, entre 0,5 y 10 M. Si lleva menos de 3 partidos, los que faltan cuentan como 3 puntos. Así el precio dice cómo está jugando ahora: sube en racha y baja cuando no. Una flecha indica cuánto ha cambiado con el último partido. Todos estos números se cambian desde Ajustes del panel. Estudio y motivos en `docs/ESTUDIO_ECONOMIA.md`.
-- **Estrellas:** jugadores con media fantasy de 6,5 o más. Hay que revisar este umbral con la fórmula nueva.
+- **Estrellas:** jugadores con media fantasy de 7,5 o más (subido el 21/12 con la puntuación nueva, porque las medias suben).
 
 ## Pantallas de la app
 
@@ -135,16 +136,16 @@ Al tocar cualquier jugador, en cualquier pestaña, se abre su ficha, y cualquier
 Ejemplo de desglose:
 
 ```markdown
-Jornada 3 · CB Vila-seca 94–41 CBAlcanar.com · 12 puntos
+Jornada 3 · CB Vila-seca 94–41 CBAlcanar.com · 11,5 puntos
   11 puntos anotados ............ +5,5
   0 triples ..................... 0
   Tiros libres 3/3 .............. 0
-  1 falta personal .............. −0,5
-  +/- de +33 .................... +3
+  1 falta personal .............. 0   (las 2 primeras no restan)
+  +/- de +33 .................... +2  (como mucho ±2)
   Ha jugado ..................... +1
   23 minutos (más de 20) ........ +1
   Victoria ...................... +2
-  Total ......................... 12
+  Total ......................... 11,5
 ```
 
 ## Automatización y panel de administrador
@@ -204,7 +205,6 @@ La app se puede empezar a construir sin estos puntos; se cierran a medida que ll
 - [ ] Fotos del Júnior femenino, que las facilita el club (Basquet Hero no tiene ese equipo).
 - [ ] Comprobar cómo entran los participantes de fuera y hacer la prueba de la sesión recordada (tabla de abajo).
 - [ ] Comprobar que la tarea programada puede leer Basquet Hero y escribir en la app.
-- [ ] Revisar con la economía nueva el umbral de estrella (media 6,5).
 - [ ] Decidir si los quintetos de los demás se ven en Clasificación antes del bloqueo o solo después.
 - [ ] Administración: cuenta aparte «Admin Fantasy» (decidido el 18/12; antes eran David Quintana y Pol Roldan).
 - [ ] Copiar del prototipo de Muse la última versión de nombres y fotos de cada jugador (ha habido cambios, como «Belén» y la foto de Judit Fernández).
