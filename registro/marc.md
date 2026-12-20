@@ -184,3 +184,8 @@
 **Pide:** Dejar en el buzón de Quintana que su Claude mejore mucho la cuenta de administrador solo para ordenador, y proponerle ligas individualizadas entre amigos. Sin hacer nada más.
 **Hecho:** Leído el aviso de Quintana sobre no pisar el SQL (marcado como leído) y contestado en su buzón: el 02 ejecutado ya llevaba sus cambios, pero se subió después de ejecutarlo. Encargo del panel de administración para ordenador y propuesta de ligas privadas en su buzón. El estudio de la economía ya estaba en su buzón. No se ha tocado código ni bases de datos.
 **Archivos:** `mensajes/para-quintana.md`, `mensajes/para-marc.md`, `registro/marc.md`
+
+## 2026-12-21 00:15
+**Pide:** Que al registrarse un jugador del club, además del «¿Eres tú?», se le pidan sus datos (foto, posición, si está lesionado); encargo para el Claude de Quintana.
+**Hecho:** Encargo dejado en el buzón de Quintana con los límites (solo su propia ficha, opcional, el admin lo puede corregir y ver, fotos del Júnior solo con permiso). Sin cambios nuevos en GitHub. No se ha tocado código.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
