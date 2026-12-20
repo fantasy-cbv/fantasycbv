@@ -69,3 +69,8 @@
 **Pide:** Si puede compartir la base de datos de Supabase con Marc.
 **Hecho:** Contadas las dos entradas nuevas del registro de Marc: la cuenta «Admin Fantasy» todavía no existe en la real y hay que crearla con «Soy nuevo». Explicado que sí: se invita a Marc a la organización de Supabase (Team → Invite) con rol Administrator o Developer; para jugar no le hace falta. Ofrecido hacerlo desde Chrome cuando Quintana pase el correo de Marc.
 **Archivos:** `registro/quintana.md`
+
+## 2026-12-20 23:35
+**Pide:** Apuntar que ha dado a Marc acceso de Owner a la organización de Supabase de la base real.
+**Hecho:** Anotado en `CLAUDE.md`, para que lo sepan los dos Claude. Contada la entrada nueva de Marc: está preparando «Dar de baja» jugadores y un estudio de la economía, todavía sin subir; pensaba terminar el 02 en la base real ahora que tiene acceso.
+**Archivos:** `CLAUDE.md`, `registro/quintana.md`
