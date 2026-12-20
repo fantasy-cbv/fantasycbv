@@ -225,3 +225,8 @@
 **Pide:** Añadir a los mensajes de Quintana, sin quitar la propuesta de ligas privadas, la idea de que en una misma liga se pueda pujar por un jugador (la puja más alta se lo lleva), en vez de un mercado aleatorio para cada uno.
 **Hecho:** Propuesta dejada en el buzón de Quintana, unida a la de las ligas privadas, con lo que hay que decidir. Lo principal: si el jugador es de un solo dueño, con 28 jugadores una liga solo da para 5 participantes, así que necesita las ligas privadas. Sin cambios nuevos en GitHub. No se ha tocado código.
 **Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21
+**Pide:** Que los jugadores se puedan repetir: aunque alguien tenga a Paula, puede volver a salir en el mercado, para que haya jugadores para todos.
+**Hecho:** Aclaración dejada en el buzón de Quintana: la puja es por cada vez que una jugadora sale en el mercado, no por tenerla en exclusiva, así que vale para la liga de todo el club y se cae la pega de los 5 participantes por liga. Sin cambios nuevos en GitHub. No se ha tocado código.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
