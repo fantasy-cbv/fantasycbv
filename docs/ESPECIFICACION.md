@@ -17,6 +17,7 @@ La app es una web que se abre desde un enlace en el navegador del móvil o del o
 - **Instalable:** se puede añadir a la pantalla de inicio del móvil y abrir a pantalla completa, como una app.
 - **Datos en el servidor:** quintetos, saldos, fichajes, puntos y clasificación se guardan en una base de datos común. Cada participante recupera su equipo desde cualquier dispositivo.
 - **Registro:** solo la primera vez. Se pide nombre y primer apellido de verdad (por ejemplo, Pol Roldan) y un PIN de 4 cifras que elige el participante. Solo con el nombre no se puede entrar. El nombre sirve para identificar al participante y para aplicar la regla «nadie puede tenerse a sí mismo».
+- **Datos del jugador (21/12):** si quien se registra es jugador del club y confirma «¿Eres tú?», pasa por tres pantallas separadas, en este orden: su posición, su estado (disponible, en duda, lesionado o sancionado) y su foto. Cada una tiene su «Ahora no», así que puede poner la posición y el estado y saltarse la foto. Las jugadoras del Júnior no tienen el paso de la foto: la sube el club con el permiso de las familias. Después lo puede cambiar desde «Cambiar mis datos» en Mi quinteto. Solo puede tocar su propia ficha; el administrador ve cada cambio y lo puede corregir.
 - **Sesión recordada:** después de registrarse, el dispositivo recuerda la cuenta y al abrir el enlace se va directo a Mi quinteto, sin volver a escribir el nombre. En otro móvil u ordenador se entra con nombre y PIN. El PIN impide que alguien entre con el nombre de otro.
 - **Recuperar el PIN:** si alguien lo olvida, un administrador se lo restablece desde su panel.
 - **Navegadores de WhatsApp e Instagram:** al tocar un enlace dentro de estas apps se abre su navegador interno, que puede olvidar la sesión al cerrarse. El equipo no se pierde porque está en el servidor; como mucho hay que volver a poner nombre y PIN. Si la app detecta que está en uno de esos navegadores, muestra un aviso con los pasos para abrirla en Chrome o Safari.
@@ -49,7 +50,7 @@ Entran en el fantasy los jugadores de 3 equipos del club. Los dos sénior se lee
 Las reglas son las del prototipo de Muse, sin cambios.
 
 1. **Nadie puede tenerse a sí mismo (regla principal).** Un participante que también juega en el club no puede estar en su propio quinteto: no le toca en el reparto inicial ni puede ficharse. Los demás sí pueden ficharle, y él sigue saliendo en el mercado y en Jugadores como cualquiera.
-2. **Al entrar: 5 al azar y 20 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 20 M de saldo. En el reparto nunca salen estrellas (media fantasy de 6,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 60 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
+2. **Al entrar: 5 al azar y 10 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 10 M de saldo. En el reparto nunca salen estrellas (media fantasy de 6,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 25 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
 3. **Quinteto y capitán.** 5 jugadores colocados en la pista por posición. Tocando a dos se intercambian de posición. El capitán suma el doble y tiene que ser uno de tus jugadores; si lo vendes, eliges otro antes de confirmar. Ningún cambio en el equipo se guarda solo: fichajes, ventas, cambios de posición y de capitán quedan como borrador, con el saldo previsto a la vista, hasta pulsar «Guardar plantilla». Si sales sin guardar, la app avisa y el borrador se descarta. Al cerrarse la jornada cuenta la última plantilla guardada.
 4. **Posiciones vacías.** Cada hueco sin jugador resta 4 puntos en la jornada, también con el quinteto vacío (5 huecos = −20).
 5. **Mercado diario de 7.** Cada día salen 7 jugadores al azar de los 3 equipos, los mismos para todos. Se renueva a las 12:00 (hora de España). Solo se puede fichar a esos 7.
@@ -92,12 +93,12 @@ Cada partido se convierte en puntos fantasy con una fórmula propia, igual para 
 
 Cada punto fantasy del quinteto en una jornada da 60.000 € de saldo, y el valor de cada jugador depende de los puntos que lleva.
 
-- **Saldo inicial:** 20 M.
+- **Saldo inicial:** 10 M (economía nueva, aprobada el 21/12; antes 20 M).
 - **Premio por jornada:** 60.000 € por punto del quinteto, con el capitán doble y los −4 de cada hueco vacío incluidos. Ejemplo: 30 puntos = 1,8 M; 30 puntos con un hueco vacío = 26 puntos = 1,56 M.
 - **Solo cuentan los puntos hechos estando en tu quinteto:** los anteriores al fichaje no se cobran, y si vendes a alguien antes de que se puntúe la jornada, sus puntos ya no son tuyos.
 - **Puntos negativos:** restan 60.000 € por punto, pero el saldo nunca baja de 0.
 - **Cuándo se cobra:** se suma al saldo al puntuarse la jornada y se ve en Mi quinteto con su desglose: puntos de los jugadores, resta por huecos vacíos y total.
-- **Valor de mercado:** 3,5 M + 0,14 M por cada punto fantasy total del jugador (con 39 puntos vale unos 9 M). La media solo desempata. Sube si el jugador suma en una jornada y baja si resta, con una flecha que indica cuánto ha cambiado en la última jornada.
+- **Valor de mercado (economía nueva, aprobada el 21/12):** 1 M + 0,8 M por cada punto de media en los últimos 5 partidos jugados, entre 0,5 y 10 M. Si lleva menos de 3 partidos, los que faltan cuentan como 3 puntos. Así el precio dice cómo está jugando ahora: sube en racha y baja cuando no. Una flecha indica cuánto ha cambiado con el último partido. Todos estos números se cambian desde Ajustes del panel. Estudio y motivos en `docs/ESTUDIO_ECONOMIA.md`.
 - **Estrellas:** jugadores con media fantasy de 6,5 o más. Hay que revisar este umbral con la fórmula nueva.
 
 ## Pantallas de la app
@@ -163,6 +164,9 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 
 **Panel de administrador (solo organizadores):**
 
+Se usa solo desde el ordenador (Marc, 21/12): menú lateral con las secciones, tablas grandes que se ordenan pulsando la cabecera, y la ficha de cada participante o jornada al lado de la lista. Al entrar, un **Resumen** enseña lo que hay que revisar: participantes con avisos, jornadas por puntuar, jugadores sin posición o sin foto y los últimos cambios que han hecho los jugadores en su ficha.
+
+
 - **Puntos de la jornada:** ver los puntos calculados de cada jugador con su desglose, corregirlos con un motivo y confirmar la jornada.
 - **Júnior:** formulario por partido con el resultado una vez y, por jugadora, puntos anotados, triples anotados, tiros libres fallados, faltas y si jugó.
 - **Jugadores:** dar de alta, editar nombre visible, foto, dorsal, posición, equipo y estado. **Baja de quien deja el club (Marc, 20/12):** botón «Dar de baja» con doble confirmación. No se borra nada: deja de salir en el mercado, en Jugadores y en el reparto inicial, sale sola de los quintetos donde esté (se paga su valor y queda el movimiento «Baja del club») y quien la tenía ve un aviso en «Mi quinteto» durante dos semanas. Sus partidos y puntos pasados se mantienen y se puede recuperar.
@@ -173,6 +177,7 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
   - **Avisos automáticos:** tiene más dinero del que sale de sus movimientos; se tiene a sí mismo o tiene un jugador repetido; ha fichado a alguien que no estaba en el mercado de ese día; ha vendido a alguien fichado ese mismo día; ha fallado el PIN 3 veces o más; ha entrado desde 4 sesiones distintas o más en una semana; ha guardado 15 veces o más en 24 horas. Un aviso no prueba nada por sí solo: indica a quién mirar.
   - **Ficha de cada uno:** alineación actual, con el valor de cada jugador y desde cuándo lo tiene; el dinero desglosado (inicial, ventas, fichajes y premios), comparando lo que debería tener con lo que tiene; todos sus movimientos; el historial de alineaciones, con lo que cambió cada vez (entra, sale, capitán) y el saldo de ese momento; el quinteto que puntuó en cada jornada; y sus sesiones (cuándo entró y la última vez). No se muestra ningún token ni PIN.
   - **Gestión:** desde la ficha se vincula al participante con su ficha de jugador y se le cambia el PIN.
+- **Cambios de los jugadores (21/12):** tabla con cada cambio de posición, estado o foto que ha hecho un jugador desde su cuenta, con la fecha, el valor anterior y el nuevo. Los cambios a «en duda», «lesionado» o «sancionado» se resaltan.
 
 ## Diseño visual
 
@@ -199,7 +204,7 @@ La app se puede empezar a construir sin estos puntos; se cierran a medida que ll
 - [ ] Fotos del Júnior femenino, que las facilita el club (Basquet Hero no tiene ese equipo).
 - [ ] Comprobar cómo entran los participantes de fuera y hacer la prueba de la sesión recordada (tabla de abajo).
 - [ ] Comprobar que la tarea programada puede leer Basquet Hero y escribir en la app.
-- [ ] Revisar con la fórmula nueva el umbral de estrella (media 6,5) y el valor de mercado (3,5 M + 0,14 M por punto).
+- [ ] Revisar con la economía nueva el umbral de estrella (media 6,5).
 - [ ] Decidir si los quintetos de los demás se ven en Clasificación antes del bloqueo o solo después.
 - [ ] Administración: cuenta aparte «Admin Fantasy» (decidido el 18/12; antes eran David Quintana y Pol Roldan).
 - [ ] Copiar del prototipo de Muse la última versión de nombres y fotos de cada jugador (ha habido cambios, como «Belén» y la foto de Judit Fernández).

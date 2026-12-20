@@ -1,7 +1,7 @@
 # Estudio de la economía (Marc, 20/12/2026)
 
 Hecho con los datos reales de la liga a 20/12: 28 jugadores sénior y sus partidos de Basquet Hero.
-**Es una propuesta: no cambia nada hasta que lo decidamos los tres.**
+**Aplicada el 21/12/2026 (aprobada por Quintana y Pol), sin la venta al 90 %.** Ojo: los precios de ejemplo de abajo salen de la media de toda la temporada; la app usa los últimos 5 partidos, como dice la propuesta, así que hoy da Álvaro 9,1 M, Paula 7,8 M, Laia 7,3 M y Pol 6,8 M.
 
 ## Cómo funciona ahora
 
