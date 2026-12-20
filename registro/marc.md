@@ -220,3 +220,8 @@
 **Pide:** Que la jornada 1 de la app sea la siguiente (la del 4 de enero), porque el juego se lanza en el parón de Navidad.
 **Hecho:** Contada la puntuación nueva que ha aplicado Quintana con Pol (marcado su mensaje como leído). Nuevo ajuste `season_start` (2027-01-04): `round_for_date` ya no crea jornadas antes. Script `supabase/una_vez/2026-12-21_jornada1_en_enero.sql`: los partidos del 19/12 dejan de ser jornada (siguen contando para la media y el valor) y se borra la jornada del 14/12, que no tenía puntos. Subido antes (0196d0e) y ejecutados `02` y el script en la real: la jornada 1 es la del 4/1, que se cierra el 9/1 a las 7:30. No se probó antes en la base de pruebas, porque le faltan los cambios de economía y puntuación de Quintana. Aviso a Quintana.
 **Archivos:** `supabase/01_schema.sql`, `supabase/02_functions.sql`, `supabase/una_vez/2026-12-21_jornada1_en_enero.sql`, `CLAUDE.md`, `mensajes/para-marc.md`, `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21
+**Pide:** Añadir a los mensajes de Quintana, sin quitar la propuesta de ligas privadas, la idea de que en una misma liga se pueda pujar por un jugador (la puja más alta se lo lleva), en vez de un mercado aleatorio para cada uno.
+**Hecho:** Propuesta dejada en el buzón de Quintana, unida a la de las ligas privadas, con lo que hay que decidir. Lo principal: si el jugador es de un solo dueño, con 28 jugadores una liga solo da para 5 participantes, así que necesita las ligas privadas. Sin cambios nuevos en GitHub. No se ha tocado código.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
