@@ -215,3 +215,8 @@
 **Pide:** Un estudio de la puntuación, como el de la economía.
 **Hecho:** Contados los cambios de Quintana: economía nueva aplicada en la real (con los ejemplos de mi estudio corregidos), panel de administrador para ordenador, datos del jugador al registrarse y un SQL para reiniciar su propia cuenta. Estudio en `docs/ESTUDIO_PUNTUACION.md` con los 164 partidos reales: qué aporta cada concepto, qué falla (faltas, tiros libres fallados, victoria con pocos minutos, +/- de suerte, negativos) y una propuesta simulada con los mismos partidos. Sin aplicar. Mensaje a Quintana.
 **Archivos:** `docs/ESTUDIO_PUNTUACION.md`, `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21
+**Pide:** Que la jornada 1 de la app sea la siguiente (la del 4 de enero), porque el juego se lanza en el parón de Navidad.
+**Hecho:** Contada la puntuación nueva que ha aplicado Quintana con Pol (marcado su mensaje como leído). Nuevo ajuste `season_start` (2027-01-04): `round_for_date` ya no crea jornadas antes. Script `supabase/una_vez/2026-12-21_jornada1_en_enero.sql`: los partidos del 19/12 dejan de ser jornada (siguen contando para la media y el valor) y se borra la jornada del 14/12, que no tenía puntos. Subido antes (0196d0e) y ejecutados `02` y el script en la real: la jornada 1 es la del 4/1, que se cierra el 9/1 a las 7:30. No se probó antes en la base de pruebas, porque le faltan los cambios de economía y puntuación de Quintana. Aviso a Quintana.
+**Archivos:** `supabase/01_schema.sql`, `supabase/02_functions.sql`, `supabase/una_vez/2026-12-21_jornada1_en_enero.sql`, `CLAUDE.md`, `mensajes/para-marc.md`, `mensajes/para-quintana.md`, `registro/marc.md`
