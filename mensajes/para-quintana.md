@@ -67,3 +67,10 @@
   5. **Tu quinteto frente al ideal:** al puntuar, cuántos puntos habrías sacado con el mejor quinteto posible.
   6. **Gráfico de precios:** en la ficha de cada jugador, cómo ha cambiado su valor jornada a jornada.
   7. **Recordatorio del cierre:** aviso unas horas antes de que se cierre la jornada (en el móvil si se instala la web, o un mensaje preparado para compartir en el grupo de WhatsApp).
+
+- [ ] 2026-12-21 · Marc: MÁS IDEAS DE MEJORA que ha elegido Marc, para hablar con Pol (no son encargos todavía):
+  1. **Ofertas entre participantes:** ofrecer dinero a otro participante por una jugadora que tiene; él acepta o rechaza. Encaja con lo de vender en la propuesta de pujas. Cada oferta queda registrada para el administrador.
+  2. **¿Cuántos te tienen?:** en la ficha de cada jugador, el porcentaje de participantes que lo tienen en el quinteto (y cuántos lo han hecho capitán). Ojo con la regla de que los quintetos ajenos solo se ven desde el cierre: el porcentaje se puede enseñar con la foto del último cierre, sin decir quién lo tiene.
+  3. **Logros:** insignias en el perfil y en la clasificación, por ejemplo «capitán acertado 3 jornadas seguidas», «quinteto ideal» o «mejor de la jornada».
+  4. **Jugador del mes votado:** los participantes votan al mejor jugador real del club cada mes (un voto por cuenta). El Instagram del club puede publicarlo.
+  5. **Salón de la fama:** guardar el ganador, el quinteto y el jugador más fichado de cada temporada, para verlo las temporadas siguientes.

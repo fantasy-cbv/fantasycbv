@@ -240,3 +240,8 @@
 **Pide:** Que Claude proponga ideas de mejora y pasar a Quintana las que le gusten.
 **Hecho:** Propuestas 8 ideas. Marc ha elegido 7: banquillo solo para los últimos de la clasificación, «Este finde no juego», porra del partido, resumen de la jornada para compartir, quinteto frente al ideal, gráfico de precios y recordatorio del cierre (descartada la clasificación por meses). Dejadas en el buzón de Quintana para hablarlas con Pol. Sin cambios nuevos en GitHub. No se ha tocado código.
 **Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21
+**Pide:** Más ideas de mejora.
+**Hecho:** Propuestas 8 ideas más. Marc ha elegido 5: ofertas entre participantes, «¿Cuántos te tienen?», logros, jugador del mes votado y salón de la fama (descartados el vicecapitán, el cartel con QR y el premio de verdad). Dejadas en el buzón de Quintana para hablarlas con Pol. Sin cambios nuevos en GitHub. No se ha tocado código.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
