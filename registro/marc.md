@@ -210,3 +210,8 @@
 **Pide:** Si el jefe del club reenvía automáticamente las actas que le llegan por correo, ¿puede Claude extraer los datos y calcular los puntos?
 **Hecho:** Sí: es una vía con permiso (son las actas del propio club). Propuesta: un correo propio del fantasy que reciba los reenvíos y un lector automático (sin IA, como la importación de Basquet Hero) que lea el PDF y cargue los datos en Supabase; mientras tanto, Claude puede hacerlo a mano. Antes hace falta un acta de ejemplo para ver qué recoge (+/- y minutos). Pendiente de que el jefe del club acepte. No se ha tocado código.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-21 00:40
+**Pide:** Un estudio de la puntuación, como el de la economía.
+**Hecho:** Contados los cambios de Quintana: economía nueva aplicada en la real (con los ejemplos de mi estudio corregidos), panel de administrador para ordenador, datos del jugador al registrarse y un SQL para reiniciar su propia cuenta. Estudio en `docs/ESTUDIO_PUNTUACION.md` con los 164 partidos reales: qué aporta cada concepto, qué falla (faltas, tiros libres fallados, victoria con pocos minutos, +/- de suerte, negativos) y una propuesta simulada con los mismos partidos. Sin aplicar. Mensaje a Quintana.
+**Archivos:** `docs/ESTUDIO_PUNTUACION.md`, `mensajes/para-quintana.md`, `registro/marc.md`
