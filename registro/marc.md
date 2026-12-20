@@ -164,3 +164,8 @@
 **Pide:** Cómo era la cuenta de administrador.
 **Hecho:** Explicado: se entra con el nombre «Admin Fantasy» y su PIN. En la base de pruebas ya existe (el PIN está en `CLAUDE.local.md`, no se repite aquí); en la real todavía no está creada. Contados los cambios de Quintana: panel «Control de participantes», SQL aplicado en la real, Pages activado y secretos aplazados.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-20 23:08
+**Pide:** (Captura) Al entrar como «Admin Fantasy» en la web real con «Ya tengo cuenta» sale «No hay nadie apuntado con ese nombre».
+**Hecho:** Explicado que es normal: la cuenta aún no existe en la real y hay que crearla con «Soy nuevo», con el PIN que elijan los organizadores. Sin cambios nuevos en GitHub.
+**Archivos:** `registro/marc.md`
