@@ -84,3 +84,8 @@
 **Pide:** Si la norma del SQL impide probar en local.
 **Hecho:** Sí, tal como estaba escrita también afectaba a la base de pruebas. Corregida en `CLAUDE.md`: para probar (base de pruebas o Docker) se puede ejecutar lo que haya en local sin subirlo, con un `git pull` antes; la condición de subir primero y ejecutar los archivos completos de GitHub es solo para la base real.
 **Archivos:** `CLAUDE.md`, `registro/quintana.md`
+
+## 2026-12-21 00:25
+**Pide:** Que le explique lo que ha hecho Marc.
+**Hecho:** Explicados los 3 commits de Marc: «Dar de baja» jugadores (en el panel, ya aplicado en la real), estudio de la economía (`docs/ESTUDIO_ECONOMIA.md`, propuesta sin aplicar), y en el buzón dos encargos (panel de administrador para ordenador; datos del jugador al registrarse) y una propuesta de ligas privadas. Comprobado en la real que `admin_participant_detail` sigue existiendo y que el `02` de Marc lleva el panel de control. Marcados como leídos los 5 mensajes.
+**Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
