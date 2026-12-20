@@ -99,3 +99,8 @@
 **Pide:** Reiniciar su cuenta de la base real, que se creó con la economía antigua.
 **Hecho:** Contado el commit nuevo de Marc (11874b3: su Claude no entró en las actas de la FCBQ, porque las normas lo prohíben, y marcó leído el mensaje de Quintana). Escrito `supabase/una_vez/2026-12-21_reiniciar_cuenta_quintana.sql`: conserva nombre, PIN, sesión y enlace con su ficha; borra quinteto, movimientos e historial de alineaciones; pone 10 M y reparte un quinteto nuevo con el tope de 25 M. Subido (e3fe9e4) y ejecutado en la real sin errores. Comprobado: saldo 10 M, 0 movimientos, quinteto de 21,2 M (Judit Fernández, Gemma Martinez, Pau Barba (C), Noa Verdejo, Paula Ruiz). No estaba en la foto de la jornada 1, así que no pierde puntos.
 **Archivos:** `supabase/una_vez/2026-12-21_reiniciar_cuenta_quintana.sql`, `registro/quintana.md`
+
+## 2026-12-21 01:50
+**Pide:** Que le explique lo que le ha dicho Marc.
+**Hecho:** Explicado el mensaje y el estudio de la puntuación de Marc (`docs/ESTUDIO_PUNTUACION.md`, commit e2c113e): la fórmula coincide en un 92 % con la nota de Basquet Hero, pero las faltas, los tiros libres fallados, la victoria con pocos minutos y el +/- pesan demasiado. Propone que las faltas solo resten a partir de la 3.ª, que la eliminación reste −1, el tiro libre fallado −0,25, la victoria +2 con 10 minutos o más (+1 con menos), poner un tope de ±2 al +/- y subir el umbral de estrella a 7,5. Hay que decidirlo antes de puntuar la jornada 1 (en la real aún no está puntuada). Pendiente de que Quintana lo hable con Pol. Mensaje marcado como leído.
+**Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
