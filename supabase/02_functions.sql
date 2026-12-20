@@ -35,6 +35,8 @@ language plpgsql security definer set search_path = public as $$
 declare v_week date; v_id int;
 begin
   if d is null then return null; end if;
+  -- Antes del inicio de la liga fantasy no hay jornada (los partidos cuentan solo para las estadísticas)
+  if d < coalesce((setting_json('season_start') #>> '{}')::date, d) then return null; end if;
   v_week := d - (extract(isodow from d)::int - 1);
   insert into rounds (week_start) values (v_week) on conflict (week_start) do nothing;
   select id into v_id from rounds where week_start = v_week;

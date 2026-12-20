@@ -34,6 +34,10 @@ insert into settings (key, value) values
   ('admins', '["admin fantasy"]')   -- cuenta solo de administración: no juega ni puntúa
 on conflict (key) do nothing;
 
+-- Primera semana de la liga fantasy (Marc, 21/12): los partidos de antes no son jornada fantasy,
+-- pero cuentan para la media y el valor de los jugadores.
+insert into settings (key, value) values ('season_start', '"2027-01-04"') on conflict (key) do nothing;
+
 create or replace function setting_num(k text) returns numeric
 language sql stable as $$ select (value #>> '{}')::numeric from settings where key = k $$;
 

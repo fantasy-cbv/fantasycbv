@@ -135,8 +135,8 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - `supabase/02_functions.sql`: RPC `register`, `login` (devuelve `{error}` en vez de lanzar una excepción, para conservar el contador de intentos), `me`, `save_team` (valida todo en el servidor), `get_ranking`, `get_participant`, `admin_*` e `import_bh` (solo `service_role`). Control de participantes (Quintana, 19/12): la tabla `lineup_log` (en `01`) guarda cada alineación con su saldo, escrita por `log_lineup` desde `register`, `save_team` y `admin_link_player`; `participant_flags` calcula los avisos; `admin_list_participants` y `admin_participant_detail` alimentan la sección «Control de participantes» del panel. `lineup_log`, `log_lineup` y `participant_flags` no son accesibles con la clave anon. Datos del jugador (Quintana, 21/12): tabla `player_edits`, `set_my_player_info` y `admin_player_edits`.
 - `supabase/05_economia.sql` y `supabase/06_puntuacion.sql`: ponen los ajustes de la economía y la puntuación nuevas en una base ya creada (`01` no cambia ajustes que ya existen). `supabase/una_vez/`: arreglos de datos que se ejecutan una sola vez en la base real.
 - **Panel de administrador (Quintana, 21/12):** pensado solo para el ordenador. Menú lateral (Resumen, Participantes, Jornadas, Jugadores, Cambios de los jugadores, Calendario, Júnior, Ajustes), tablas ordenables y la ficha al lado de la lista. Se prueba a 1280 y 1440 px. Lo que ven los participantes sigue siendo móvil primero.
-- `supabase/03_seed.sql`: generado con `python3 scraper/make_seed.py` a partir de `scraper/bh_seed.json`. Contiene los 28 jugadores sénior, 164 partidos y el calendario futuro. La jornada 1 tiene el bloqueo fijado a mano para el 18/12 a las 22:45.
-- **Jornadas fantasy:** una por semana (lunes a domingo). `round_for_date` asigna cada partido a su semana.
+- `supabase/03_seed.sql`: generado con `python3 scraper/make_seed.py` a partir de `scraper/bh_seed.json`. Contiene los 28 jugadores sénior, 164 partidos y el calendario futuro. La semana del 14/12 tenía el bloqueo fijado a mano para el 18/12 a las 22:45; desde el 21/12 ya no es jornada fantasy (ver Jornadas fantasy).
+- **Jornadas fantasy:** una por semana (lunes a domingo). `round_for_date` asigna cada partido a su semana. **La liga fantasy empieza la semana del 4/1/2027 (Marc, 21/12):** esa es la jornada 1. `settings.season_start` hace que los partidos anteriores no tengan jornada (cuentan solo para la media y el valor). Aplicado en la real con `supabase/una_vez/2026-12-21_jornada1_en_enero.sql`.
 - `web/`: HTML, CSS y JS sin herramienta de compilación. `app.js` lleva toda la interfaz. supabase-js v2.45.4 en versión UMD desde jsDelivr. `config.js` lleva la URL y la clave anon.
 - `scraper/import.mjs` + `.github/workflows/importar-estadisticas.yml`: lunes y martes a las 07:00 UTC. Usa node-html-parser y llama a la RPC `import_bh` con la clave de servicio. `node scraper/import.mjs --dry` prueba la lectura sin escribir nada.
 - `LEEME.md`: guía de instalación para ellos (también en PDF).
@@ -160,7 +160,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
    **Estudio de la economía:** `docs/ESTUDIO_ECONOMIA.md` (Marc, 20/12). Propuesta pendiente de decidir entre los tres.
 5. Prueba de la sesión recordada en móviles: Safari, Chrome, WhatsApp, Instagram y el atajo en pantalla de inicio (tabla en `LEEME.md`).
 6. Revisar con datos reales el umbral de estrella y la fórmula del valor de mercado.
-7. Resultados de la jornada 1 (19/12): SM vs CB Constantí Black a las 17:45 en casa; SF en Cunit a las 16:30. El Júnior juega el sábado a las 10:45 (sin datos todavía).
+7. Partidos del 19/12 (antes de la liga fantasy, solo cuentan para las estadísticas): SM vs CB Constantí Black a las 17:45 en casa; SF en Cunit a las 16:30. El Júnior juega el sábado a las 10:45 (sin datos todavía).
 
 ## Convenciones
 
