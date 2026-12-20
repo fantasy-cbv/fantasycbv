@@ -132,7 +132,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 ## Pendiente
 
 1. ~~Ejecutar `01`, `02` y `03` en Supabase~~ (hecho el 18/12, sin errores). Falta probar el flujo completo en la web desplegada: registro, guardar plantilla, mercado, bloqueo, puntuar jornada y desglose.
-2. El repositorio es público y desde el 18/12 está en la organización de GitHub `fantasy-cbv`: https://github.com/fantasy-cbv/fantasycbv. Marc y Quintana son Owners, así que cualquiera de los dos puede activar Pages y poner los secretos. Faltan los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`, y activar Pages (Settings → Pages → Source: GitHub Actions). La web quedará en https://fantasy-cbv.github.io/fantasycbv/.
+2. El repositorio es público y desde el 18/12 está en la organización de GitHub `fantasy-cbv`: https://github.com/fantasy-cbv/fantasycbv. Marc y Quintana son Owners, así que cualquiera de los dos puede activar Pages y poner los secretos. Pages está activado desde el 20/12 (Source: GitHub Actions) y la web está publicada en https://fantasy-cbv.github.io/fantasycbv/, conectada a la base real. La base real tiene el SQL al día desde el 20/12 (commit ed60a0e). Faltan los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`.
 3. **Júnior femenino** (equipo `JF`, «CB Vila-seca Blau 2010»): la plantilla y el calendario los meterán ellos más adelante. Decidir si se compensa que no tenga +/- ni minutos.
 4. Las posiciones de los jugadores las ponen ellos a mano en el panel.
 5. Prueba de la sesión recordada en móviles: Safari, Chrome, WhatsApp, Instagram y el atajo en pantalla de inicio (tabla en `LEEME.md`).

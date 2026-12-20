@@ -54,3 +54,8 @@
 **Pide:** Aplicar el SQL nuevo en la base real.
 **Hecho:** Ejecutados `01_schema.sql`, `02_functions.sql` y `04_admin_aparte.sql` (versión del commit ed60a0e, leída de GitHub y comprobada contra los archivos locales) en el editor SQL de Supabase del proyecto real, sin errores. Comprobado con la clave pública: `find_players_for_name` ya existe (encuentra a David Quintana), así que el registro vuelve a funcionar; `admin_participant_detail` responde y pide sesión de administrador; `lineup_log` y `participant_flags` están cerradas a la clave pública; siguen los 28 jugadores; la clasificación está vacía porque aún no hay nadie apuntado. No se ha creado ninguna cuenta de prueba en la base real. Marc tendrá que ejecutar también `01` y `02` en su base de pruebas para ver el panel nuevo en local.
 **Archivos:** `registro/quintana.md`
+
+## 2026-12-20 00:45
+**Pide:** Activar GitHub Pages.
+**Hecho:** Activado Pages en el repositorio con origen «GitHub Actions» y lanzada a mano la Action «Publicar web», que ha terminado bien en todos sus pasos. La web está en https://fantasy-cbv.github.io/fantasycbv/: carga sin errores, usa la base real (sin el aviso de modo pruebas) y lee los 28 jugadores. Faltan los secretos para la importación del lunes y registrar «Admin Fantasy».
+**Archivos:** `CLAUDE.md`, `registro/quintana.md`
