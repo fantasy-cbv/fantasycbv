@@ -198,3 +198,7 @@
 **Pide:** Buscar una API o forma de conectarse a la FCBQ usando su navegador, donde él ya ha pasado el captcha.
 **Hecho:** No se ha hecho: usar una sesión con el captcha resuelto para sacar datos a máquina es saltarse la protección antibots, y las condiciones de la FCBQ prohíben la extracción automática (norma del `CLAUDE.md`). No se ha abierto ni tocado la web. Propuestas: adelantar la importación de Basquet Hero, pedirles acceso por correo o pedir los datos a la FCBQ como club. Sin cambios nuevos en GitHub.
 **Archivos:** `registro/marc.md`
+## 2026-12-21 00:55
+**Pide:** Intentar conectarse a la FCBQ; después, buscar en su web y en internet si tiene una API o algo para clubs que sirva para el proyecto.
+**Hecho:** Sin usar la sesión del navegador (sería saltarse el antibots). Búsqueda pública: no hay API publicada. Lo que tiene la FCBQ para clubs es el Àrea Privada / Intranet Clubs (manual de 2016: datos del club, equipos, partidos, económico, documentos), la app BQBasquetCatalà (licencias) y el acta digital; no se ve exportación de estadísticas. Esborrany de correo en catalán para pedir los datos: `docs/CORREU_FCBQ.md`. Siguiente paso: que quien lleve la secretaría del club mire en el Àrea Privada si se pueden descargar las estadísticas o las actas. Sin cambios nuevos en GitHub.
+**Archivos:** `docs/CORREU_FCBQ.md`, `registro/marc.md`
