@@ -230,3 +230,8 @@
 **Pide:** Que los jugadores se puedan repetir: aunque alguien tenga a Paula, puede volver a salir en el mercado, para que haya jugadores para todos.
 **Hecho:** Aclaración dejada en el buzón de Quintana: la puja es por cada vez que una jugadora sale en el mercado, no por tenerla en exclusiva, así que vale para la liga de todo el club y se cae la pega de los 5 participantes por liga. Sin cambios nuevos en GitHub. No se ha tocado código.
 **Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21
+**Pide:** Que quien ya tiene a una jugadora no pueda volver a ficharla (no se puede tener a la misma dos veces).
+**Hecho:** Añadido al buzón de Quintana como parte de la propuesta de pujas: quien ya la tiene no puede pujar; los demás sí. Hoy ya se impide al guardar la plantilla. Sin cambios nuevos en GitHub. No se ha tocado código.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
