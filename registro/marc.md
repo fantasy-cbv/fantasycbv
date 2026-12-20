@@ -235,3 +235,8 @@
 **Pide:** Que quien ya tiene a una jugadora no pueda volver a ficharla (no se puede tener a la misma dos veces).
 **Hecho:** Añadido al buzón de Quintana como parte de la propuesta de pujas: quien ya la tiene no puede pujar; los demás sí. Hoy ya se impide al guardar la plantilla. Sin cambios nuevos en GitHub. No se ha tocado código.
 **Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21
+**Pide:** Que Claude proponga ideas de mejora y pasar a Quintana las que le gusten.
+**Hecho:** Propuestas 8 ideas. Marc ha elegido 7: banquillo solo para los últimos de la clasificación, «Este finde no juego», porra del partido, resumen de la jornada para compartir, quinteto frente al ideal, gráfico de precios y recordatorio del cierre (descartada la clasificación por meses). Dejadas en el buzón de Quintana para hablarlas con Pol. Sin cambios nuevos en GitHub. No se ha tocado código.
+**Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
