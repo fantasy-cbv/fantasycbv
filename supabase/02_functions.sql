@@ -280,6 +280,10 @@ begin
     'locked_lineup', coalesce((
       select json_agg(json_build_object('slot', rl.slot, 'player_id', rl.player_id, 'captain', rl.captain) order by rl.slot)
         from round_lineups rl where rl.participant_id = p.id and rl.round_id = current_locked_round()), '[]'::json),
+    -- Jugadores que tenía y que han dejado el club en las últimas 2 semanas (se le vendieron solos)
+    'retired_sales', coalesce((
+      select json_agg(json_build_object('player_id', t.player_id, 'amount', t.amount, 'at', t.at) order by t.at desc)
+        from transactions t where t.participant_id = p.id and t.kind = 'baja' and t.at > now() - interval '14 days'), '[]'::json),
     'server_time', now()
   );
 end $$;
@@ -424,6 +428,37 @@ begin
                      status = coalesce(nullif(p_status, ''), status),
                      active = coalesce(p_active, active)
    where id = p_id;
+end $$;
+
+-- Dar de baja a un jugador que ha dejado el club (o recuperarlo).
+-- No se borra: sus partidos y los puntos ya repartidos se quedan. Deja de salir en el mercado,
+-- en Jugadores y en el reparto inicial, y quien lo tenga en el quinteto lo vende solo a su valor.
+create or replace function admin_retire_player(p_token uuid, p_id int, p_retire boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare r record; v_val numeric; v_n int := 0;
+begin
+  perform require_admin(p_token);
+  perform ensure_snapshots();   -- la jornada en juego puntúa con la foto hecha al cerrarse
+  if not exists (select 1 from players where id = p_id) then raise exception 'Ese jugador no existe.'; end if;
+  if not coalesce(p_retire, false) then
+    update players set active = true where id = p_id;
+    return json_build_object('sold', 0);
+  end if;
+  update players set active = false where id = p_id;
+  v_val := player_value(p_id);
+  for r in select participant_id, captain from lineup where player_id = p_id loop
+    delete from lineup where participant_id = r.participant_id and player_id = p_id;
+    update participants set balance = balance + v_val where id = r.participant_id;
+    insert into transactions (participant_id, kind, player_id, amount) values (r.participant_id, 'baja', p_id, v_val);
+    if r.captain then   -- el capitán pasa al de mejor media
+      update lineup set captain = true where participant_id = r.participant_id and slot = (
+        select l.slot from lineup l join player_stats s on s.id = l.player_id
+         where l.participant_id = r.participant_id order by s.avg_points desc limit 1);
+    end if;
+    perform log_lineup(r.participant_id, 'baja');
+    v_n := v_n + 1;
+  end loop;
+  return json_build_object('sold', v_n, 'value', v_val);
 end $$;
 
 create or replace function admin_set_photo(p_token uuid, p_id int, p_photo text) returns void
@@ -658,7 +693,8 @@ begin
   -- Fichajes de jugadores que no estaban en el mercado de ese día
   select count(*) into v_n from transactions t
    where t.participant_id = p_id and t.kind = 'compra'
-     and not (t.player_id in (select market_players(market_day(t.at))));
+     and not (t.player_id in (select market_players(market_day(t.at))))
+     and exists (select 1 from players pl where pl.id = t.player_id and pl.active);  -- una baja posterior cambia el mercado de días pasados
   if v_n > 0 then
     v_flags := v_flags || jsonb_build_object('code', 'fuera_mercado', 'text',
       format('%s fichaje(s) de jugadores que no salen en el mercado de ese día. Puede deberse a que después se activó o desactivó algún jugador; compruébalo.', v_n));
@@ -730,7 +766,7 @@ begin
     'money', (select json_build_object(
         'start', v_start,
         'bought', coalesce(-sum(amount) filter (where kind = 'compra'), 0),
-        'sold', coalesce(sum(amount) filter (where kind = 'venta'), 0),
+        'sold', coalesce(sum(amount) filter (where kind in ('venta','baja')), 0),
         'prizes', coalesce(sum(amount) filter (where kind = 'premio'), 0),
         'expected', v_start + coalesce(sum(amount), 0))
       from transactions where participant_id = p_id),
@@ -845,7 +881,7 @@ grant execute on function register(text, text, int), find_players_for_name(text)
   login(text, text), logout(uuid), me(uuid),
   save_team(uuid, jsonb), get_ranking(), get_participant(uuid),
   admin_save_player(uuid, int, text, text, text, boolean), admin_set_photo(uuid, int, text),
-  admin_add_player(uuid, text, text, text, text),
+  admin_add_player(uuid, text, text, text, text), admin_retire_player(uuid, int, boolean),
   admin_save_match(uuid, int, text, int, date, time, boolean, text, text, text, boolean),
   admin_delete_match(uuid, int), admin_save_manual_stats(uuid, text, int, boolean, jsonb),
   admin_adjust_game(uuid, int, numeric, text), admin_set_lock(uuid, int, timestamptz),

@@ -165,7 +165,7 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 
 - **Puntos de la jornada:** ver los puntos calculados de cada jugador con su desglose, corregirlos con un motivo y confirmar la jornada.
 - **Júnior:** formulario por partido con el resultado una vez y, por jugadora, puntos anotados, triples anotados, tiros libres fallados, faltas y si jugó.
-- **Jugadores:** dar de alta y de baja, editar nombre visible, foto, dorsal, posición, equipo y estado.
+- **Jugadores:** dar de alta, editar nombre visible, foto, dorsal, posición, equipo y estado. **Baja de quien deja el club (Marc, 20/12):** botón «Dar de baja» con doble confirmación. No se borra nada: deja de salir en el mercado, en Jugadores y en el reparto inicial, sale sola de los quintetos donde esté (se paga su valor y queda el movimiento «Baja del club») y quien la tenía ve un aviso en «Mi quinteto» durante dos semanas. Sus partidos y puntos pasados se mantienen y se puede recuperar.
 - **Calendario:** revisar los partidos y meter los del Júnior.
 - **Configuración:** pesos de la fórmula, horas de mercado y bloqueo, saldo inicial y premio por punto.
 - **Control de participantes (encargo de Marc, 19/12):** es la primera sección del panel. Sirve para detectar trampas y llevar el control de las alineaciones.

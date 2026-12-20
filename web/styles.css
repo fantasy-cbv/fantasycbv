@@ -328,3 +328,5 @@ details.adm > div { padding: 0 16px 16px; }
 .neg-t { color: var(--red-t); }
 .pos-t { color: var(--green-t); }
 .tbl td.n { white-space: nowrap; }
+
+input[type=file] { max-width: 100%; }

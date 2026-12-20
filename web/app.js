@@ -218,6 +218,13 @@
     return `<details class="clock"><summary><span>La jornada ${esc(r.number)} se cierra en</span><b>${esc(countdown(r.lock_at))}</b></summary>
       <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>, 12 horas antes del primer partido. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p></details>`;
   }
+  // Jugadores del quinteto que han dejado el club: se vendieron solos
+  function retiredNotice() {
+    const r = (S.me && S.me.retired_sales) || [];
+    if (!r.length) return '';
+    return `<div class="notice warn">${r.map((t) => `<b>${esc(pName(t.player_id))}</b> ha dejado el club: sale de tu quinteto y te hemos devuelto su valor, ${esc(fmtM(t.amount))}.`).join('<br>')}
+      ${(S.me.lineup || []).length < 5 ? ' Tienes un hueco libre: si no lo llenas, cada hueco vacío resta 4 puntos.' : ''}</div>`;
+  }
   // La jornada con partidos que viene después de r
   const roundAfter = (r) => S.rounds.find((x) => r && x.week_start > r.week_start && x.status === 'pending' && x.lock_at) || null;
 
@@ -493,7 +500,7 @@
         <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>Valor del equipo</span></div>
         <div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
       </div>
-      ${lockNotice()}
+      ${retiredNotice()}${lockNotice()}
       ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
         <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
         <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
@@ -832,8 +839,13 @@
     if (m.id) $('#m-del').onclick = () => { if ($('#m-del').dataset.sure) adminCall('admin_delete_match', { p_token: S.token, p_id: m.id }, 'Partido borrado.'); else { $('#m-del').dataset.sure = 1; $('#m-del').textContent = 'Pulsa otra vez para borrar'; } };
   }
   function admPlayers() {
+    const row = (p) => `<div class="match row" style="justify-content:space-between">${avatar(p, 'sm')}<span style="flex:1"><b>${esc(p.display_name)}</b><br><span class="small muted">#${esc(p.dorsal)} · ${p.active ? `${esc(p.position ? POS_LABEL[p.position] : 'sin posición')} · ${esc(STATUS_LABEL[p.status])}${p.photo ? '' : ' · sin foto'}` : 'De baja: ha dejado el club'}</span></span><button class="btn ghost small" data-edit-player="${p.id}">Editar</button></div>`;
+    const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'es');
+    const all = [...S.players.values()];
+    const gone = all.filter((p) => !p.active).sort(byName);
     return `<div class="row end"><button class="btn primary small" id="pl-add">Añadir jugador</button></div>
-      ${[...S.teams.values()].map((t) => `<h3 style="margin-top:12px">${esc(t.short)}</h3>${[...S.players.values()].filter((p) => p.team === t.id).sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')).map((p) => `<div class="match row" style="justify-content:space-between">${avatar(p, 'sm')}<span style="flex:1"><b>${esc(p.display_name)}</b>${p.active ? '' : ' (inactivo)'}<br><span class="small muted">#${esc(p.dorsal)} · ${esc(p.position ? POS_LABEL[p.position] : 'sin posición')} · ${esc(STATUS_LABEL[p.status])}${p.photo ? '' : ' · sin foto'}</span></span><button class="btn ghost small" data-edit-player="${p.id}">Editar</button></div>`).join('') || '<p class="small muted">Sin jugadores todavía.</p>'}`).join('')}`;
+      ${[...S.teams.values()].map((t) => `<h3 style="margin-top:12px">${esc(t.short)}</h3>${all.filter((p) => p.team === t.id && p.active).sort(byName).map(row).join('') || '<p class="small muted">Sin jugadores todavía.</p>'}`).join('')}
+      ${gone.length ? `<h3 style="margin-top:16px">De baja</h3><p class="small muted">Han dejado el club. No salen en el mercado ni en Jugadores, pero sus partidos y puntos pasados se mantienen.</p>${gone.map(row).join('')}` : ''}`;
   }
   function playerForm(pid) {
     const p = pid ? S.players.get(pid) : null;
@@ -845,16 +857,26 @@
       ${p && p.bh_name && p.bh_name !== p.display_name ? `<p class="small muted">En Basquet Hero: ${esc(p.bh_name)}</p>` : ''}
       <div class="grid2"><div><label>Posición</label><select id="p-pos"><option value="">Sin posición</option>${POS.map((x) => `<option value="${x}" ${p && p.position === x ? 'selected' : ''}>${POS_LABEL[x]}</option>`).join('')}</select></div>
       ${p ? `<div><label>Estado</label><select id="p-status">${Object.entries(STATUS_LABEL).map(([k, l]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}</div>
-      ${p ? `<label class="row"><input id="p-active" type="checkbox" ${p.active ? 'checked' : ''} style="width:auto;min-height:auto"> Activo (sale en el mercado y en Jugadores)</label>` : ''}
-      <div class="row end" style="margin-top:12px"><button class="btn primary" id="p-save">Guardar</button></div>`);
+      <div class="row end" style="margin-top:12px"><button class="btn primary" id="p-save">Guardar</button></div>
+      ${p ? (p.active ? `<hr class="hr"><h3>¿Ha dejado el club?</h3>
+        <p class="small muted">Deja de salir en el mercado y en Jugadores. Sale sola de los quintetos donde esté: a cada participante se le paga su valor actual (${esc(fmtM(value(p.id)))}) y se le avisa. Sus partidos y los puntos ya repartidos no se tocan, y se puede recuperar.</p>
+        <button class="btn line" id="p-retire">Dar de baja</button>` : `<hr class="hr"><h3>Está de baja</h3>
+        <p class="small muted">No sale en el mercado ni en Jugadores. Si vuelve al club, recupera su ficha.</p>
+        <button class="btn line" id="p-unretire">Recuperar</button>`) : ''}`);
     $('#p-save').onclick = () => (p
-      ? adminCall('admin_save_player', { p_token: S.token, p_id: p.id, p_display: $('#p-name').value, p_position: $('#p-pos').value, p_status: $('#p-status').value, p_active: $('#p-active').checked }, 'Jugador guardado.')
+      ? adminCall('admin_save_player', { p_token: S.token, p_id: p.id, p_display: $('#p-name').value, p_position: $('#p-pos').value, p_status: $('#p-status').value, p_active: null }, 'Jugador guardado.')
       : adminCall('admin_add_player', { p_token: S.token, p_team: $('#p-team').value, p_dorsal: $('#p-dorsal').value, p_name: $('#p-name').value, p_position: $('#p-pos').value }, 'Jugador añadido.'));
     if (p) {
       $('#p-photo').onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
         try { await adminCall('admin_set_photo', { p_token: S.token, p_id: p.id, p_photo: await shrink(f) }, 'Foto guardada.', true); playerForm(p.id); } catch (er) { toast(er.message); }
       };
+      const ret = $('#p-retire');
+      if (ret) ret.onclick = async () => {
+        if (!ret.dataset.sure) { ret.dataset.sure = 1; ret.textContent = `Pulsa otra vez para confirmar la baja de ${p.display_name}`; return; }
+        try { const r = await rpc('admin_retire_player', { p_token: S.token, p_id: p.id, p_retire: true }); S.admin.participants = null; await adminCall('me', { p_token: S.token }, r.sold ? `Baja hecha. Ha salido de ${r.sold} quinteto${r.sold > 1 ? 's' : ''}.` : 'Baja hecha. No estaba en ningún quinteto.'); } catch (er) { toast(er.message); }
+      };
+      if ($('#p-unretire')) $('#p-unretire').onclick = () => adminCall('admin_retire_player', { p_token: S.token, p_id: p.id, p_retire: false }, 'Ficha recuperada: vuelve a salir en el mercado.');
       if ($('#p-nophoto')) $('#p-nophoto').onclick = () => adminCall('admin_set_photo', { p_token: S.token, p_id: p.id, p_photo: null }, 'Foto quitada.');
     }
   }
@@ -870,7 +892,7 @@
     if (!ts) return '—';
     return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', '');
   };
-  const KIND_LABEL = { compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada' };
+  const KIND_LABEL = { compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada', baja: 'Baja del club (venta automática)' };
   const SOURCE_LABEL = { registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador' };
   const flagBadge = (flags) => (flags && flags.length ? `<span class="badge alert">${flags.length} ${flags.length === 1 ? 'aviso' : 'avisos'}</span>` : '');
   const pLabel = (pid) => (pid ? `${esc(pName(pid))} <span class="small muted">${esc(teamShort((S.players.get(pid) || {}).team))}</span>` : '<span class="muted">Vacío</span>');

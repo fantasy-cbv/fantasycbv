@@ -174,3 +174,8 @@
 **Pide:** Estudiar la economía (cree que los precios no tienen sentido) y poder eliminar jugadoras que han dejado el club.
 **Hecho:** Sacados los valores reales de la base (de 2,8 a 12,7 M). Preparada la baja de jugadores en el ordenador de Marc, **sin subir**: botón «Dar de baja» en el panel, que vende sola a la jugadora de los quintetos y avisa a quien la tenía; sus partidos se conservan. En la base de pruebas se ha ejecutado el 01 nuevo; el 02 se ha quedado a medias porque Marc ha parado: Quintana le compartirá la base del proyecto para hacerlo allí. El estudio de la economía, pendiente de escribir.
 **Archivos:** `registro/marc.md` (`supabase/02_functions.sql` y `web/app.js`, sin subir)
+
+## 2026-12-20 23:55
+**Pide:** Subir la baja de jugadoras a la base real (no a la de pruebas) y el estudio de la economía.
+**Hecho:** Probada la baja en la base de pruebas (solo el admin puede, se vende sola a su valor, el capitán pasa al siguiente, sale del mercado, aviso en Mi quinteto, recuperar) y aplicado `02_functions.sql` en la base real (comprobado: la función existe y siguen 28 jugadores activos). Textos neutros. Estudio en `docs/ESTUDIO_ECONOMIA.md` con propuesta (precio por media de los últimos 5 partidos, 10 M de saldo inicial, tope inicial de 25 M), sin aplicar. Mensaje a Quintana.
+**Archivos:** `supabase/02_functions.sql`, `web/app.js`, `web/styles.css`, `docs/ESTUDIO_ECONOMIA.md`, `docs/ESPECIFICACION.md`, `CLAUDE.md`, `mensajes/para-quintana.md`, `registro/marc.md`
