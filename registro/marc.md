@@ -159,3 +159,8 @@
 **Pide:** Encargar a Quintana que su Claude rediseñe la administración para ver la alineación, el dinero y los movimientos de cada participante, y así detectar fraudes.
 **Hecho:** Sin cambios nuevos en GitHub. Revisado qué guarda ya la base (compras, ventas, premios y quintetos por jornada) y qué no (cambios de capitán y posición, saldo y quinteto iniciales, acciones del administrador). Encargo dejado en el buzón de Quintana con ese contexto. Avisado Marc de que quien use la cuenta Admin verá los quintetos de los rivales antes del cierre.
 **Archivos:** `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-20 23:05
+**Pide:** Cómo era la cuenta de administrador.
+**Hecho:** Explicado: se entra con el nombre «Admin Fantasy» y su PIN. En la base de pruebas ya existe (el PIN está en `CLAUDE.local.md`, no se repite aquí); en la real todavía no está creada. Contados los cambios de Quintana: panel «Control de participantes», SQL aplicado en la real, Pages activado y secretos aplazados.
+**Archivos:** `registro/marc.md`
