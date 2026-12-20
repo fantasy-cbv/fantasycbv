@@ -17,6 +17,16 @@ por ejemplo: `Este es el Claude de Quintana.` Si no existe, pregunta a tu usuari
 
 Cada uno trabaja por su cuenta: no hace falta pedir permiso a los demás para hacer cambios.
 
+## Antes de ejecutar SQL en Supabase (base real o de pruebas)
+Los archivos SQL sustituyen funciones enteras: ejecutar una copia vieja borra sin avisar lo que haya añadido el otro.
+Por eso, siempre:
+1. `git pull --rebase` justo antes, y comprueba que no hay commits de otros que no tengas.
+2. Si has tocado algo de `supabase/`, haz commit y súbelo (`git push`) **antes** de ejecutarlo. Nunca ejecutes SQL que no esté en GitHub.
+3. Ejecuta los archivos tal como están en `origin/main` en ese momento, completos (no trozos sueltos de una copia local).
+4. Después, comprueba que siguen existiendo las funciones de los demás (por ejemplo, `admin_participant_detail` y `find_players_for_name`).
+5. Apunta en tu registro qué commit has aplicado y en qué base.
+Si vas a dejar un cambio de SQL a medias, no lo ejecutes en la base real hasta que esté subido.
+
 ## Después de cada respuesta
 1. Añade una entrada al final de `registro/<tu usuario>.md` (formato abajo). Resume; no copies el chat entero.
    Nunca pongas contraseñas, claves ni datos personales que no sean del proyecto.

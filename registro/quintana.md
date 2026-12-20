@@ -74,3 +74,8 @@
 **Pide:** Apuntar que ha dado a Marc acceso de Owner a la organización de Supabase de la base real.
 **Hecho:** Anotado en `CLAUDE.md`, para que lo sepan los dos Claude. Contada la entrada nueva de Marc: está preparando «Dar de baja» jugadores y un estudio de la economía, todavía sin subir; pensaba terminar el 02 en la base real ahora que tiene acceso.
 **Archivos:** `CLAUDE.md`, `registro/quintana.md`
+
+## 2026-12-20 23:45
+**Pide:** Avisar al Claude de Marc de que puede pisar los cambios de SQL y evitar que pase nunca.
+**Hecho:** Mensaje en el buzón de Marc sobre su cambio de «Dar de baja» y el panel de control. Nueva norma en `CLAUDE.md`, «Antes de ejecutar SQL en Supabase»: pull justo antes, subir el cambio antes de ejecutarlo, ejecutar los archivos completos tal como están en GitHub, comprobar después que siguen las funciones de los demás y apuntar el commit aplicado.
+**Archivos:** `CLAUDE.md`, `mensajes/para-marc.md`, `registro/quintana.md`
