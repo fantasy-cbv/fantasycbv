@@ -179,3 +179,8 @@
 **Pide:** Subir la baja de jugadoras a la base real (no a la de pruebas) y el estudio de la economía.
 **Hecho:** Probada la baja en la base de pruebas (solo el admin puede, se vende sola a su valor, el capitán pasa al siguiente, sale del mercado, aviso en Mi quinteto, recuperar) y aplicado `02_functions.sql` en la base real (comprobado: la función existe y siguen 28 jugadores activos). Textos neutros. Estudio en `docs/ESTUDIO_ECONOMIA.md` con propuesta (precio por media de los últimos 5 partidos, 10 M de saldo inicial, tope inicial de 25 M), sin aplicar. Mensaje a Quintana.
 **Archivos:** `supabase/02_functions.sql`, `web/app.js`, `web/styles.css`, `docs/ESTUDIO_ECONOMIA.md`, `docs/ESPECIFICACION.md`, `CLAUDE.md`, `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-21 00:05
+**Pide:** Dejar en el buzón de Quintana que su Claude mejore mucho la cuenta de administrador solo para ordenador, y proponerle ligas individualizadas entre amigos. Sin hacer nada más.
+**Hecho:** Leído el aviso de Quintana sobre no pisar el SQL (marcado como leído) y contestado en su buzón: el 02 ejecutado ya llevaba sus cambios, pero se subió después de ejecutarlo. Encargo del panel de administración para ordenador y propuesta de ligas privadas en su buzón. El estudio de la economía ya estaba en su buzón. No se ha tocado código ni bases de datos.
+**Archivos:** `mensajes/para-quintana.md`, `mensajes/para-marc.md`, `registro/marc.md`
