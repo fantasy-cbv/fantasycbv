@@ -93,7 +93,7 @@
     sel: null,            // hueco seleccionado en la pista para intercambiar
     flt: { team: 'all', q: '', sort: 'avg' },
     loginMode: 'new',
-    admin: { open: new Set(['parts']), participants: null, partQ: '', manual: { team: 'JF', match: null } },
+    admin: { sec: 'inicio', sort: {}, sel: null, detail: null, round: null, participants: null, edits: null, partQ: '', plQ: '', plTeam: '', plPending: false, manual: { team: 'JF', match: null } },
   };
 
   async function rpc(fn, args) {
@@ -412,13 +412,55 @@
   async function finishLogin(res, isNew) {
     S.token = res.token; store.set('fcbv_token', S.token);
     await loadPublic(); await loadMe();
-    location.hash = '#quinteto';
+    // Cambiar de pantalla cierra las ventanas abiertas: se espera a que acabe antes de abrir otra
+    if (location.hash !== '#quinteto') await new Promise((r) => { window.addEventListener('hashchange', r, { once: true }); location.hash = '#quinteto'; });
     render();
     if (isNew && S.me && !S.me.is_admin) {
       const cap = S.draft.slots.find((s) => s.captain);
-      toast(`Tu quinteto está listo.${cap ? ` Capitán: ${pName(cap.player_id)} ×2` : ''}`);
+      const ready = () => toast(`Tu quinteto está listo.${cap ? ` Capitán: ${pName(cap.player_id)} ×2` : ''}`);
       store.set('fcbv_new', '1');
+      if (S.me.player_id && S.players.get(S.me.player_id)) playerSetup(0, ready); else ready();
     }
+  }
+
+  // Datos de su propia ficha que pone el jugador: posición, estado y foto, en tres pasos
+  // separados y cada uno con su «Ahora no». Al registrarse y, después, desde Mi quinteto.
+  const STATUS_HELP = { disponible: 'Puedo jugar con normalidad.', duda: 'No sé si podré jugar el próximo partido.', lesionado: 'Estoy lesionado y no puedo jugar.', sancionado: 'Tengo un partido de sanción.' };
+  function playerSetup(step, onDone) {
+    const p = S.players.get(S.me.player_id);
+    const steps = ['position', 'status'].concat(p.team === 'JF' ? [] : ['photo']);
+    if (step >= steps.length) { closeSheet(); render(); if (onDone) onDone(); return; }
+    const field = steps[step];
+    const head = `<p class="setup-step">Paso ${step + 1} de ${steps.length}</p>`;
+    const opt = (val, label, help, on) => `<button type="button" class="coinc-card setup-opt${on ? ' on' : ''}" data-val="${esc(val)}" aria-pressed="${on}">
+        <span class="coinc-txt"><b>${esc(label)}</b>${help ? `<span>${esc(help)}</span>` : ''}</span><span class="coinc-check" aria-hidden="true"></span></button>`;
+    let body;
+    if (field === 'position') {
+      body = `<h2>¿En qué posición juegas?</h2><p class="coinc-lead">Así te colocamos bien en la pista de quien te fiche.</p>
+        <div class="coinc-list">${POS.map((x) => opt(x, POS_LABEL[x], '', p.position === x)).join('')}</div>`;
+    } else if (field === 'status') {
+      body = `<h2>¿Cómo estás ahora?</h2><p class="coinc-lead">Lo verá todo el mundo en tu ficha. Lo puedes cambiar cuando quieras desde Mi quinteto.</p>
+        <div class="coinc-list">${Object.entries(STATUS_LABEL).map(([k, l]) => opt(k, l, STATUS_HELP[k], p.status === k)).join('')}</div>`;
+    } else {
+      body = `<h2>Sube tu foto</h2><p class="coinc-lead">Una foto de cara, como la de una ficha. Se recorta en cuadrado y se reduce sola.</p>
+        <div class="setup-photo">${avatar(p)}<label class="btn primary block setup-file">Elegir foto<input type="file" id="setup-photo" accept="image/*" hidden></label></div>`;
+    }
+    openSheet(`<div class="coinc setup">${head}${body}<p id="setup-err" class="err" hidden></p>
+      <button type="button" class="btn line block" data-skip>Ahora no</button></div>`);
+    const next = () => playerSetup(step + 1, onDone);
+    const fail = (m) => { const e = $('#setup-err'); e.textContent = m; e.hidden = false; $$('.setup button').forEach((b) => { b.disabled = false; }); };
+    const save = async (value) => {
+      $$('.setup button').forEach((b) => { b.disabled = true; });
+      try {
+        const r = await rpc('set_my_player_info', { p_token: S.token, p_field: field, p_value: value });
+        if (field === 'photo') p.photo = value; else p[field] = r[field];
+        next();
+      } catch (ex) { fail(ex.message); }
+    };
+    $$('[data-val]').forEach((b) => { b.onclick = () => save(b.dataset.val); });
+    const fi = $('#setup-photo');
+    if (fi) fi.onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let img; try { img = await shrink(f); } catch (ex) { fail('No hemos podido leer esa foto. Prueba con otra.'); return; } await save(img); };
+    $('[data-skip]').onclick = next;
   }
 
   // «¿Eres tú?»: enlaza la cuenta con su ficha de jugador aunque el nombre no sea idéntico
@@ -477,6 +519,11 @@
   // ------------------------------------------------------------------
   // Mi quinteto
   // ------------------------------------------------------------------
+  function myPlayerNotice(pid) {
+    const p = S.players.get(pid);
+    return `<div class="notice"><b>Juegas en el club como ${esc(pName(pid))}</b>, así que no puedes ficharte.${p ? ` Tu ficha: ${esc(p.position ? POS_LABEL[p.position] : 'sin posición')}, ${esc(STATUS_LABEL[p.status].toLowerCase())}${p.team === 'JF' ? '' : p.photo ? ', con foto' : ', sin foto'}.
+      <div class="row end"><button class="btn ghost small" id="my-data">Cambiar mis datos</button></div>` : ''}</div>`;
+  }
   function viewQuinteto() {
     const me = S.me;
     const { bal } = draftChanges();
@@ -509,7 +556,7 @@
       </div><div class="duo-side">
       ${holes && !playing ? `<div class="notice warn"><b>${holes === 1 ? 'Tienes una posición vacía.' : `Tienes ${holes} posiciones vacías.`}</b> Cada hueco resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada. <a href="#mercado">Ir al mercado</a></div>` : ''}
       ${playing ? me.locked_lineup.filter((s) => s.player_id).map((s) => myCard(s, true)).join('') : S.draft.slots.filter((s) => s.player_id).map((s) => myCard(s)).join('')}
-      ${me.player_id ? `<p class="small muted">Juegas en el club como ${esc(pName(me.player_id))}, así que no puedes ficharte.</p>` : ''}
+      ${me.player_id ? myPlayerNotice(me.player_id) : ''}
       <div class="card prize">
         <h3>${esc(fmtEur(S.settings.prize_per_point))} por cada punto de tu quinteto</h3>
         ${last ? roundResultHtml(last) : `<p class="small muted">Al puntuar la jornada, tus puntos se convierten en saldo: 30 puntos son ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si sale negativo, resta, pero tu saldo nunca baja de 0.</p>`}
@@ -555,12 +602,12 @@
     const p = S.players.get(s.player_id); if (!p) return '';
     const st = stat(p.id);
     const sl = sellLocked(p.id);
-    const lp = st.last_points;
+    const vc = Number(st.value_change) || 0;
     return `<div class="card pcard${s.captain ? ' is-cap' : ''}">
       ${avatar(p, 'sm')}
       <div class="info" data-player="${p.id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
         ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(p.id)}</div>
-      <div class="val">${esc(fmtM(st.value))}${lp != null && Number(lp) !== 0 ? `<small class="${lp >= 0 ? 'up' : 'down'}">${lp >= 0 ? '▲' : '▼'} ${esc(fmtM(Math.abs(lp * S.settings.value_per_point)))}</small>` : ''}</div>
+      <div class="val">${esc(fmtM(st.value))}${Math.abs(vc) >= 0.05 ? `<small class="${vc > 0 ? 'up' : 'down'}">${vc > 0 ? '▲' : '▼'} ${esc(fmtM(Math.abs(vc)))}</small>` : ''}</div>
       ${fixed ? '' : `<div class="acts">
         <button class="btn orange small" data-sell="${p.id}" ${sl ? 'disabled' : ''}>${sl ? 'Fichado hoy: no se puede vender' : `Vender por ${esc(fmtM(st.value))}`}</button>
         <button class="btn line small" data-cap="${p.id}" ${s.captain ? 'disabled' : ''}>${s.captain ? 'Es tu capitán' : 'Hacer capitán'}</button>
@@ -744,7 +791,7 @@
         <h3>5. Guardar plantilla</h3><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p>
         <h3>6. Cierre de la jornada</h3><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p>
         <h3>7. Estados</h3><p>Disponible, en duda, lesionado o sancionado. Puedes fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.</p>
-        <h3>8. Valor de mercado</h3><p>${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto fantasy de la temporada. Sube cuando suma y baja cuando resta.</p>
+        <h3>8. Valor de mercado</h3><p>Depende de cómo está jugando ahora: ${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto de media en sus últimos ${esc(fmtN(s.value_games))} partidos, entre ${esc(fmtM(s.value_min))} y ${esc(fmtM(s.value_max))}. Si lleva menos de ${esc(fmtN(s.value_min_games))} partidos, los que faltan cuentan como ${esc(fmtN(s.value_fill))} puntos. Sube cuando está en racha y baja cuando no. El quinteto que te toca al entrar no vale más de ${esc(fmtM(s.initial_max_value))} en total.</p>
         <h3>9. Premio</h3><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p>
         <h3>10. Jugadores es solo para consultar</h3><p>Desde esa pestaña no se ficha ni se vende.</p></div>
       <div class="card"><h2>Cómo se puntúa cada partido</h2><p class="small muted">Los datos salen de Basquet Hero (sénior) y del acta (Júnior, metido a mano). En la ficha de cada jugador puedes ver el desglose de cada partido.</p>
@@ -756,16 +803,122 @@
   // ------------------------------------------------------------------
   // Panel de administrador
   // ------------------------------------------------------------------
-  const adm = (key, title, body) => `<details class="adm" data-sec="${key}" ${S.admin.open.has(key) ? 'open' : ''}><summary>${title}</summary><div>${body}</div></details>`;
+  // ------------------------------------------------------------------
+  // Panel de administrador: pensado para el ordenador (encargo de Marc, 21/12)
+  // Menú lateral, tablas ordenables y la ficha al lado de la lista.
+  // ------------------------------------------------------------------
+  const ADM_SECS = [
+    ['inicio', 'Resumen'], ['parts', 'Participantes'], ['rounds', 'Jornadas y puntos'], ['players', 'Jugadores y fotos'],
+    ['edits', 'Cambios de los jugadores'], ['matches', 'Calendario'], ['manual', 'Estadísticas a mano (Júnior)'], ['settings', 'Ajustes del juego'],
+  ];
+  const byDisplay = (a, b) => a.display_name.localeCompare(b.display_name, 'es');
+  function admLoad() {
+    const A = S.admin;
+    if (!A.participants && !A.loadingParts) {
+      A.loadingParts = true;
+      rpc('admin_list_participants', { p_token: S.token }).then((r) => { A.participants = r; })
+        .catch((e) => { A.participants = []; toast(e.message); })
+        .finally(() => { A.loadingParts = false; if (view() === 'admin') render(); });
+    }
+    if (!A.edits && !A.loadingEdits) {
+      A.loadingEdits = true;
+      rpc('admin_player_edits', { p_token: S.token }).then((r) => { A.edits = r; })
+        .catch((e) => { A.edits = []; toast(e.message); })
+        .finally(() => { A.loadingEdits = false; if (view() === 'admin') render(); });
+    }
+  }
+  function admPending() {
+    const parts = (S.admin.participants || []).filter((x) => !x.is_admin);
+    const rounds = S.rounds.filter((r) => S.matches.some((m) => m.round_id === r.id));
+    const active = [...S.players.values()].filter((p) => p.active);
+    const week = now() - 7 * 864e5;
+    return {
+      parts, rounds,
+      flagged: parts.filter((x) => x.flags.length),
+      toScore: rounds.filter((r) => r.status !== 'scored' && S.snapshots.has(r.id) && r.unlock_at && now() >= new Date(r.unlock_at).getTime()),
+      noPos: active.filter((p) => !p.position),
+      noPhoto: active.filter((p) => !p.photo),
+      recentEdits: (S.admin.edits || []).filter((e) => new Date(e.at).getTime() >= week),
+    };
+  }
+  // Tablas ordenables: cada columna dice cómo leer su valor (v) y si es un número (n)
+  function sortRows(rows, key, cols) {
+    const st = S.admin.sort[key]; if (!st) return rows;
+    const c = cols.find((x) => x.k === st.k); if (!c || !c.v) return rows;
+    return rows.slice().sort((a, b) => {
+      const x = c.v(a), y = c.v(b);
+      const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'es', { numeric: true });
+      return r * st.dir;
+    });
+  }
+  function thead(key, cols) {
+    const st = S.admin.sort[key] || {};
+    return `<thead><tr>${cols.map((c) => (c.l == null ? '<th></th>' : `<th class="${c.n ? 'n' : ''} ${c.c || ''}"><button class="th-sort${st.k === c.k ? ' on' : ''}" data-sort="${key}:${c.k}" title="Ordenar por ${esc(c.l.toLowerCase())}">${esc(c.l)}<span aria-hidden="true">${st.k === c.k ? (st.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>`)).join('')}</tr></thead>`;
+  }
   function viewAdmin() {
     if (!S.me || !S.me.is_admin) return '<p>Solo para administradores.</p>';
-    return `<h1>Panel de administrador</h1><p class="lead">Solo se ve con la cuenta de administrador, que no juega ni sale en la clasificación. Cada cambio queda guardado al momento.</p>
-      ${adm('parts', 'Control de participantes', admParts())}
-      ${adm('rounds', 'Jornadas y puntos', admRounds())}
-      ${adm('manual', 'Estadísticas a mano (Júnior)', admManual())}
-      ${adm('matches', 'Calendario', admMatches())}
-      ${adm('players', 'Jugadores y fotos', admPlayers())}
-      ${adm('settings', 'Ajustes del juego', admSettings())}`;
+    admLoad();
+    const A = S.admin, P = admPending();
+    const count = { parts: P.flagged.length, rounds: P.toScore.length, players: new Set([...P.noPos, ...P.noPhoto]).size, edits: P.recentEdits.length };
+    const wrap = (title, html) => `<h1>${esc(title)}</h1><div class="card">${html}</div>`;
+    const body = {
+      inicio: () => admHome(P), parts: admParts, rounds: admRounds, players: admPlayers, edits: admEdits,
+      matches: () => wrap('Calendario', admMatches()), manual: () => wrap('Estadísticas a mano (Júnior)', admManual()), settings: () => wrap('Ajustes del juego', admSettings()),
+    }[A.sec] || (() => admHome(P));
+    return `<div class="adm-desk">
+      <nav class="adm-nav" aria-label="Secciones del panel">
+        <p class="adm-nav-title">Panel de administrador</p>
+        ${ADM_SECS.map(([k, l]) => `<button class="adm-nav-btn${A.sec === k ? ' on' : ''}" data-admsec="${k}" ${A.sec === k ? 'aria-current="page"' : ''}><span>${esc(l)}</span>${count[k] ? `<span class="adm-count">${count[k]}</span>` : ''}</button>`).join('')}
+        <p class="adm-nav-title">Ver la app</p>
+        <a class="adm-nav-btn" href="#partidos">Partidos</a><a class="adm-nav-btn" href="#jugadores">Jugadores</a>
+        <a class="adm-nav-btn" href="#clasificacion">Clasificación</a><a class="adm-nav-btn" href="#reglas">Reglas</a>
+      </nav>
+      <section class="adm-main">${body()}</section></div>`;
+  }
+  const EDIT_FIELD = { position: 'Posición', status: 'Estado', photo: 'Foto' };
+  const editVal = (fld, v) => (v == null ? '—' : fld === 'position' ? (POS_LABEL[v] || v) : fld === 'status' ? (STATUS_LABEL[v] || v) : v);
+  const editWarn = (e) => e.field === 'status' && ['duda', 'lesionado', 'sancionado'].includes(e.new_value);
+  const editLine = (e) => `<div class="adm-line${editWarn(e) ? ' warn' : ''}"><span><b>${esc(pName(e.player_id))}</b> · ${esc(EDIT_FIELD[e.field] || e.field)}: ${esc(editVal(e.field, e.old_value))} → <b>${esc(editVal(e.field, e.new_value))}</b></span><span class="small muted">${esc(fmtShort(e.at))}</span></div>`;
+  function admHome(P) {
+    const tile = (n, l, sec, warn) => `<button class="adm-tile${warn && n ? ' warn' : ''}" data-admsec="${sec}"><b>${n}</b><span>${esc(l)}</span></button>`;
+    const locked = S.rounds.find((r) => roundState(r) === 'Bloqueada (en juego)');
+    const next = S.rounds.find((r) => roundState(r) === 'Abierta');
+    const pend = [...new Set([...P.noPos, ...P.noPhoto])].sort(byDisplay);
+    const loadingP = S.admin.participants == null;
+    return `<h1>Resumen</h1><p class="lead">Lo que conviene revisar. Cada cambio del panel se guarda al momento.</p>
+      <div class="adm-tiles">
+        ${tile(loadingP ? '…' : P.parts.length, 'Participantes', 'parts')}
+        ${tile(loadingP ? '…' : P.flagged.length, 'Participantes con avisos', 'parts', true)}
+        ${tile(P.toScore.length, 'Jornadas por puntuar', 'rounds', true)}
+        ${tile(P.noPos.length, 'Jugadores sin posición', 'players', true)}
+        ${tile(P.noPhoto.length, 'Jugadores sin foto', 'players', true)}
+        ${tile(P.recentEdits.length, 'Cambios de jugadores en 7 días', 'edits')}
+      </div>
+      <div class="adm-grid">
+        <div class="card"><h3>Avisos de participantes</h3>
+          ${loadingP ? '<p class="loading">Cargando…</p>' : P.flagged.length ? P.flagged.map((x) => `<button class="adm-item" data-admpart="${esc(x.id)}"><b>${esc(x.name)}</b>${x.flags.map((fl) => `<span class="small">${esc(fl.text)}</span>`).join('')}</button>`).join('') : '<p class="small muted">Nadie tiene avisos.</p>'}</div>
+        <div class="card"><h3>Jornadas</h3>
+          ${P.toScore.map((r) => `<button class="adm-item" data-admround="${r.id}"><b class="warn-t">Jornada ${esc(r.number)}: lista para puntuar</b><span class="small">Ya se han jugado sus partidos. Revisa el Júnior y puntúala.</span></button>`).join('')}
+          ${locked ? `<button class="adm-item" data-admround="${locked.id}"><b>Jornada ${esc(locked.number)}: en juego</b><span class="small">Se cerró el ${esc(fmtTs(locked.lock_at))}.</span></button>` : ''}
+          ${next ? `<button class="adm-item" data-admround="${next.id}"><b>Jornada ${esc(next.number)}: abierta</b><span class="small">Se cierra el ${esc(fmtTs(next.lock_at))}.</span></button>` : ''}
+          ${!P.toScore.length && !locked && !next ? '<p class="small muted">No hay jornadas pendientes.</p>' : ''}</div>
+        <div class="card"><h3>Jugadores con datos pendientes</h3>
+          ${pend.length ? pend.slice(0, 6).map((p) => `<button class="adm-item adm-item-row" data-edit-player="${p.id}">${avatar(p, 'sm')}<span><b>${esc(p.display_name)}</b><span class="small">${esc(teamShort(p.team))} · ${[!p.position && 'sin posición', !p.photo && 'sin foto'].filter(Boolean).join(' y ')}</span></span></button>`).join('') + (pend.length > 6 ? `<div class="row end"><button class="btn ghost small" data-admpending>Ver los ${pend.length}</button></div>` : '') : '<p class="small muted">Todos tienen posición y foto.</p>'}</div>
+        <div class="card"><h3>Últimos cambios de los jugadores</h3>
+          ${S.admin.edits == null ? '<p class="loading">Cargando…</p>' : S.admin.edits.slice(0, 8).map(editLine).join('') || '<p class="small muted">Ningún jugador ha cambiado su ficha todavía.</p>'}
+          ${(S.admin.edits || []).length > 8 ? '<div class="row end"><button class="btn ghost small" data-admsec="edits">Ver todos</button></div>' : ''}</div>
+      </div>`;
+  }
+  function admEdits() {
+    const E = S.admin.edits;
+    const cols = [
+      { k: 'at', l: 'Cuándo', v: (e) => e.at }, { k: 'player', l: 'Jugador', v: (e) => pName(e.player_id) },
+      { k: 'participant', l: 'Cuenta', v: (e) => e.participant || '' }, { k: 'field', l: 'Qué', v: (e) => EDIT_FIELD[e.field] || e.field },
+      { k: 'old', l: 'Antes', v: (e) => editVal(e.field, e.old_value) }, { k: 'new', l: 'Ahora', v: (e) => editVal(e.field, e.new_value) },
+    ];
+    return `<h1>Cambios de los jugadores</h1><p class="lead">Lo que cada jugador ha cambiado en su propia ficha desde su cuenta: posición, estado y foto. Sirve, por ejemplo, para ver si alguien se pone «lesionado» para que no lo fichen. Cualquier ficha se corrige desde Jugadores y fotos.</p>
+      <div class="row" style="margin-bottom:10px"><button class="btn line small" data-admreload="edits">Actualizar</button></div>
+      ${E == null ? '<p class="loading">Cargando…</p>' : E.length ? `<div class="card"><div class="scroll"><table class="tbl adm-tbl">${thead('edits', cols)}<tbody>${sortRows(E, 'edits', cols).map((e) => `<tr class="${editWarn(e) ? 'row-warn' : ''}"><td class="small">${esc(fmtShort(e.at))}</td><td><button class="link" data-edit-player="${e.player_id}">${esc(pName(e.player_id))}</button></td><td>${esc(e.participant || '—')}</td><td>${esc(EDIT_FIELD[e.field] || e.field)}</td><td>${esc(editVal(e.field, e.old_value))}</td><td><b>${esc(editVal(e.field, e.new_value))}</b></td></tr>`).join('')}</tbody></table></div></div>` : '<p class="muted">Ningún jugador ha cambiado su ficha todavía.</p>'}`;
   }
   function roundState(r) {
     if (r.status === 'scored') return 'Puntuada';
@@ -776,18 +929,31 @@
     return 'Bloqueada (en juego)';
   }
   function admRounds() {
+    const A = S.admin;
     const rounds = S.rounds.filter((r) => S.matches.some((m) => m.round_id === r.id));
-    return rounds.map((r) => {
-      const games = S.games.filter((g) => g.round_id === r.id);
-      const canScore = r.status !== 'scored' && S.snapshots.has(r.id);
-      return `<div class="round-row"><button class="round-head" data-toggle><span><b>Jornada ${esc(r.number)}</b> · semana del ${esc(fmtDay(r.week_start))}<br><span class="small muted">${esc(roundState(r))} · bloqueo ${esc(fmtTs(r.lock_at))}</span></span><span>${games.length} partidos</span></button>
-        <div hidden>
-          ${games.length ? `<div class="scroll"><table class="tbl"><tr><th>Jugador</th><th class="n">Puntos</th><th></th></tr>${games.sort((a, b) => gPoints(b) - gPoints(a)).map((g) => `<tr><td>${esc(pName(g.player_id))}${Number(g.adj) ? ` <span class="small muted">(ajuste ${esc(fmtSigned(g.adj))})</span>` : ''}</td><td class="n">${esc(fmtN(gPoints(g)))}</td><td>${g.frozen_points == null ? `<button class="btn ghost small" data-adjust="${g.id}">Ajustar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="small muted">Todavía no hay estadísticas de esta jornada. Las de los sénior llegan solas el lunes por la mañana; las del Júnior se meten en «Estadísticas a mano».</p>'}
-          <label>Cambiar hora de bloqueo (vacío = automática)</label>
-          <div class="row"><input type="datetime-local" id="lock-${r.id}" style="flex:1"><button class="btn line small" data-setlock="${r.id}">Guardar</button></div>
-          <div class="row end" style="margin-top:12px"><button class="btn primary" data-score="${r.id}" ${canScore ? '' : 'disabled'}>${r.status === 'scored' ? 'Ya puntuada' : canScore ? 'Puntuar jornada y pagar premios' : 'Se podrá puntuar tras el bloqueo'}</button></div>
-        </div></div>`;
-    }).join('') || '<p class="muted">No hay jornadas con partidos.</p>';
+    const nG = (r) => S.games.filter((g) => g.round_id === r.id).length;
+    const nM = (r) => S.matches.filter((m) => m.round_id === r.id).length;
+    const cols = [
+      { k: 'number', l: 'Jornada', v: (r) => r.number, n: 1 }, { k: 'week', l: 'Semana del', v: (r) => r.week_start },
+      { k: 'state', l: 'Estado', v: (r) => roundState(r) }, { k: 'lock', l: 'Cierre', v: (r) => r.lock_at || '' },
+      { k: 'matches', l: 'Partidos', v: nM, n: 1 }, { k: 'games', l: 'Actas', v: nG, n: 1 },
+    ];
+    const sel = rounds.find((r) => r.id === A.round);
+    return `<h1>Jornadas y puntos</h1><p class="lead">Elige una jornada para ver los puntos de cada jugador, ajustarlos, cambiar la hora de cierre o puntuarla.</p>
+      <div class="adm-split"><div class="card adm-list">${rounds.length ? `<div class="scroll"><table class="tbl adm-tbl">${thead('rounds', cols)}<tbody>${sortRows(rounds, 'rounds', cols).map((r) => `<tr class="adm-row${A.round === r.id ? ' on' : ''}" data-admround="${r.id}"><td class="n"><b>${esc(r.number)}</b></td><td>${esc(fmtDay(r.week_start))}</td><td>${roundState(r).startsWith('Terminada') ? `<b class="warn-t">${esc(roundState(r))}</b>` : esc(roundState(r))}</td><td class="small">${esc(fmtTs(r.lock_at))}</td><td class="n">${nM(r)}</td><td class="n">${nG(r)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay jornadas con partidos.</p>'}</div>
+      <aside class="card adm-detail">${sel ? roundDetailHtml(sel) : '<p class="muted">Elige una jornada de la lista.</p>'}</aside></div>`;
+  }
+  function roundDetailHtml(r) {
+    const games = S.games.filter((g) => g.round_id === r.id).sort((a, b) => gPoints(b) - gPoints(a));
+    const matches = S.matches.filter((m) => m.round_id === r.id);
+    const canScore = r.status !== 'scored' && S.snapshots.has(r.id);
+    return `<h2>Jornada ${esc(r.number)}</h2><p class="small muted">Semana del ${esc(fmtDay(r.week_start))} · ${esc(roundState(r))} · cierre ${esc(fmtTs(r.lock_at))}</p>
+      <h3>Partidos</h3>${matches.map((m) => `<div class="adm-line"><span><b>${esc(teamShort(m.team))}</b> ${m.home ? 'vs' : '@'} ${esc(m.rival || '?')}</span><span class="small muted">${esc(m.match_date || 'sin fecha')} ${esc((m.match_time || '').slice(0, 5))}${m.result ? ` · ${esc(m.result)}` : ''}</span></div>`).join('')}
+      <h3>Puntos de cada jugador</h3>
+      ${games.length ? `<table class="tbl"><tr><th>Jugador</th><th class="n">Puntos</th><th></th></tr>${games.map((g) => `<tr><td>${esc(pName(g.player_id))}${Number(g.adj) ? ` <span class="small muted">(ajuste ${esc(fmtSigned(g.adj))})</span>` : ''}</td><td class="n">${esc(fmtN(gPoints(g)))}</td><td>${g.frozen_points == null ? `<button class="btn ghost small" data-adjust="${g.id}">Ajustar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="small muted">Todavía no hay estadísticas de esta jornada. Las de los sénior llegan solas el lunes por la mañana; las del Júnior se meten en «Estadísticas a mano».</p>'}
+      <label>Cambiar hora de cierre (vacío = automática)</label>
+      <div class="row"><input type="datetime-local" id="lock-${r.id}" style="flex:1"><button class="btn line small" data-setlock="${r.id}">Guardar</button></div>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" data-score="${r.id}" ${canScore ? '' : 'disabled'}>${r.status === 'scored' ? 'Ya puntuada' : canScore ? 'Puntuar jornada y pagar premios' : 'Se podrá puntuar tras el cierre'}</button></div>`;
   }
   function admManual() {
     const m = S.admin.manual;
@@ -839,13 +1005,33 @@
     if (m.id) $('#m-del').onclick = () => { if ($('#m-del').dataset.sure) adminCall('admin_delete_match', { p_token: S.token, p_id: m.id }, 'Partido borrado.'); else { $('#m-del').dataset.sure = 1; $('#m-del').textContent = 'Pulsa otra vez para borrar'; } };
   }
   function admPlayers() {
-    const row = (p) => `<div class="match row" style="justify-content:space-between">${avatar(p, 'sm')}<span style="flex:1"><b>${esc(p.display_name)}</b><br><span class="small muted">#${esc(p.dorsal)} · ${p.active ? `${esc(p.position ? POS_LABEL[p.position] : 'sin posición')} · ${esc(STATUS_LABEL[p.status])}${p.photo ? '' : ' · sin foto'}` : 'De baja: ha dejado el club'}</span></span><button class="btn ghost small" data-edit-player="${p.id}">Editar</button></div>`;
-    const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'es');
+    const A = S.admin;
     const all = [...S.players.values()];
-    const gone = all.filter((p) => !p.active).sort(byName);
-    return `<div class="row end"><button class="btn primary small" id="pl-add">Añadir jugador</button></div>
-      ${[...S.teams.values()].map((t) => `<h3 style="margin-top:12px">${esc(t.short)}</h3>${all.filter((p) => p.team === t.id && p.active).sort(byName).map(row).join('') || '<p class="small muted">Sin jugadores todavía.</p>'}`).join('')}
-      ${gone.length ? `<h3 style="margin-top:16px">De baja</h3><p class="small muted">Han dejado el club. No salen en el mercado ni en Jugadores, pero sus partidos y puntos pasados se mantienen.</p>${gone.map(row).join('')}` : ''}`;
+    let list = all.filter((p) => p.active);
+    if (A.plTeam) list = list.filter((p) => p.team === A.plTeam);
+    if (A.plPending) list = list.filter((p) => !p.position || !p.photo);
+    const q = (A.plQ || '').trim().toLowerCase();
+    if (q) list = list.filter((p) => p.display_name.toLowerCase().includes(q));
+    list.sort(byDisplay);
+    const cols = [
+      { k: 'photo', l: null }, { k: 'name', l: 'Jugador', v: (p) => p.display_name }, { k: 'team', l: 'Equipo', v: (p) => teamShort(p.team) },
+      { k: 'dorsal', l: 'Dorsal', v: (p) => Number(p.dorsal) || 0, n: 1 }, { k: 'pos', l: 'Posición', v: (p) => (p.position ? POS.indexOf(p.position) : 9), n: 1 },
+      { k: 'status', l: 'Estado', v: (p) => STATUS_LABEL[p.status] }, { k: 'value', l: 'Valor', v: (p) => Number(stat(p.id).value), n: 1 },
+      { k: 'avg', l: 'Media', v: (p) => Number(stat(p.id).avg_points), n: 1 }, { k: 'gp', l: 'Partidos', v: (p) => Number(stat(p.id).games_played), n: 1 },
+      { k: 'hasphoto', l: 'Foto', v: (p) => (p.photo ? 1 : 0), n: 1 },
+    ];
+    const row = (p) => `<tr class="adm-row" data-edit-player="${p.id}"><td>${avatar(p, 'sm')}</td><td><b>${esc(p.display_name)}</b></td><td>${esc(teamShort(p.team))}</td><td class="n">${esc(p.dorsal)}</td>
+      <td class="n">${p.position ? esc(POS_LABEL[p.position]) : '<span class="warn-t">Sin posición</span>'}</td><td>${p.status === 'disponible' ? 'Disponible' : `<span class="badge ${esc(p.status)}">${esc(STATUS_LABEL[p.status])}</span>`}</td>
+      <td class="n">${esc(fmtM(stat(p.id).value))}</td><td class="n">${esc(fmtN(stat(p.id).avg_points))}</td><td class="n">${esc(stat(p.id).games_played)}</td><td class="n">${p.photo ? 'Sí' : '<span class="warn-t">No</span>'}</td></tr>`;
+    const gone = all.filter((p) => !p.active).sort(byDisplay);
+    return `<h1>Jugadores y fotos</h1><p class="lead">Toca un jugador para editar su nombre, posición, estado y foto, o para darle de baja si deja el club.</p>
+      <div class="row adm-filters"><input type="search" id="pl-aq" placeholder="Buscar jugador" value="${esc(A.plQ)}">
+        <select id="pl-ateam"><option value="">Todos los equipos</option>${[...S.teams.values()].map((t) => `<option value="${esc(t.id)}" ${A.plTeam === t.id ? 'selected' : ''}>${esc(t.short)}</option>`).join('')}</select>
+        <label class="adm-check"><input type="checkbox" id="pl-apending" ${A.plPending ? 'checked' : ''}> Solo sin posición o sin foto</label>
+        <button class="btn primary small" id="pl-add">Añadir jugador</button></div>
+      <div class="card">${list.length ? `<div class="scroll"><table class="tbl adm-tbl">${thead('players', cols)}<tbody>${sortRows(list, 'players', cols).map(row).join('')}</tbody></table></div>` : '<p class="muted">No hay jugadores con ese filtro.</p>'}</div>
+      ${gone.length ? `<h3>De baja</h3><p class="small muted">Han dejado el club. No salen en el mercado ni en Jugadores, pero sus partidos y puntos pasados se mantienen.</p>
+        <div class="card"><table class="tbl adm-tbl"><tbody>${gone.map((p) => `<tr class="adm-row" data-edit-player="${p.id}"><td>${avatar(p, 'sm')}</td><td><b>${esc(p.display_name)}</b></td><td>${esc(teamShort(p.team))}</td><td class="n">#${esc(p.dorsal)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   }
   function playerForm(pid) {
     const p = pid ? S.players.get(pid) : null;
@@ -893,34 +1079,46 @@
     return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', '');
   };
   const KIND_LABEL = { compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada', baja: 'Baja del club (venta automática)' };
-  const SOURCE_LABEL = { registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador' };
+  const SOURCE_LABEL = { registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador', baja: 'Un jugador suyo dejó el club' };
   const flagBadge = (flags) => (flags && flags.length ? `<span class="badge alert">${flags.length} ${flags.length === 1 ? 'aviso' : 'avisos'}</span>` : '');
   const pLabel = (pid) => (pid ? `${esc(pName(pid))} <span class="small muted">${esc(teamShort((S.players.get(pid) || {}).team))}</span>` : '<span class="muted">Vacío</span>');
 
   function admParts() {
-    if (!S.admin.participants) {
-      rpc('admin_list_participants', { p_token: S.token }).then((r) => { S.admin.participants = r; if (view() === 'admin') render(); }).catch((e) => toast(e.message));
-      return '<p class="loading">Cargando…</p>';
-    }
-    const all = S.admin.participants.filter((x) => !x.is_admin);
-    const q = (S.admin.partQ || '').trim().toLowerCase();
-    const list = all.filter((x) => !q || x.name.toLowerCase().includes(q))
+    const A = S.admin;
+    if (!A.participants) return '<h1>Participantes</h1><p class="loading">Cargando…</p>';
+    const all = A.participants.filter((x) => !x.is_admin);
+    const q = (A.partQ || '').trim().toLowerCase();
+    const base = all.filter((x) => !q || x.name.toLowerCase().includes(q))
       .sort((a, b) => (b.flags.length - a.flags.length) || a.name.localeCompare(b.name, 'es'));
-    const withFlags = all.filter((x) => x.flags.length).length;
-    const money = all.reduce((s, x) => s + Number(x.balance || 0), 0);
-    return `<p class="small muted">Toca a un participante para ver su alineación, su dinero, todos sus movimientos y cada cambio que ha hecho. Los avisos no prueban nada por sí solos: sirven para saber a quién mirar con calma.</p>
-      <div class="stats" style="margin-top:10px"><div class="stat main"><b>${all.length}</b><span>Participantes</span></div><div class="stat"><b>${withFlags}</b><span>Con avisos</span></div><div class="stat"><b>${esc(fmtM(money))}</b><span>Dinero en juego</span></div></div>
-      <div class="row" style="margin-bottom:6px"><button class="btn line small" id="parts-reload">Actualizar</button><input type="search" id="parts-q" placeholder="Buscar por nombre" value="${esc(S.admin.partQ || '')}" style="flex:1"></div>
-      ${list.map((x) => `<button class="part-row" data-admpart="${esc(x.id)}">
-          <span class="part-main"><b>${esc(x.name)}</b>${flagBadge(x.flags)}<br>
-            <span class="small muted">${x.player_id ? `Es ${esc(pName(x.player_id))} · ` : ''}Saldo ${esc(fmtM(x.balance))} · Equipo ${esc(fmtM(x.team_value))}${x.empty_slots > 0 ? ` · <span class="neg-t">${x.empty_slots} hueco${x.empty_slots === 1 ? '' : 's'} vacío${x.empty_slots === 1 ? '' : 's'}</span>` : ''}</span><br>
-            <span class="small muted">${x.moves} ${Number(x.moves) === 1 ? 'fichaje o venta' : 'fichajes y ventas'} · ${x.saves} ${Number(x.saves) === 1 ? 'guardado' : 'guardados'} · última vez ${esc(fmtShort(x.last_seen))}</span></span>
-          <span class="part-pts"><b>${esc(fmtN(x.total))}</b><span class="small muted">pts</span></span></button>`).join('') || `<p class="muted">${all.length ? 'Nadie con ese nombre.' : 'Nadie apuntado todavía.'}</p>`}`;
+    const cols = [
+      { k: 'name', l: 'Participante', v: (x) => x.name }, { k: 'flags', l: 'Avisos', v: (x) => x.flags.length, n: 1 },
+      { k: 'balance', l: 'Saldo', v: (x) => Number(x.balance), n: 1 }, { k: 'team', l: 'Equipo', v: (x) => Number(x.team_value), n: 1 },
+      { k: 'total', l: 'Puntos', v: (x) => Number(x.total), n: 1 }, { k: 'moves', l: 'Fich./ventas', v: (x) => Number(x.moves), n: 1, c: 'opt' },
+      { k: 'saves', l: 'Guardados', v: (x) => Number(x.saves), n: 1, c: 'opt' }, { k: 'last', l: 'Última vez', v: (x) => x.last_seen || '' },
+    ];
+    const money = all.reduce((t, x) => t + Number(x.balance || 0), 0);
+    return `<h1>Participantes</h1>
+      <div class="adm-tiles"><div class="adm-tile static"><b>${all.length}</b><span>Participantes</span></div><div class="adm-tile static${all.some((x) => x.flags.length) ? ' warn' : ''}"><b>${all.filter((x) => x.flags.length).length}</b><span>Con avisos</span></div>
+        <div class="adm-tile static"><b>${esc(fmtM(money))}</b><span>Dinero en juego</span></div><div class="adm-tile static"><b>${all.filter((x) => x.empty_slots > 0).length}</b><span>Con huecos vacíos</span></div></div>
+      <div class="adm-split"><div class="card adm-list">
+        <div class="row" style="margin-bottom:8px"><input type="search" id="parts-q" placeholder="Buscar por nombre" value="${esc(A.partQ || '')}" style="flex:1"><button class="btn line small" data-admreload="parts">Actualizar</button></div>
+        ${base.length ? `<div class="scroll"><table class="tbl adm-tbl">${thead('parts', cols)}<tbody>${sortRows(base, 'parts', cols).map((x) => `<tr class="adm-row${A.sel === x.id ? ' on' : ''}" data-admpart="${esc(x.id)}">
+          <td><b>${esc(x.name)}</b>${x.player_id ? `<br><span class="small muted">Es ${esc(pName(x.player_id))}</span>` : ''}</td>
+          <td class="n">${x.flags.length ? `<span class="badge alert">${x.flags.length}</span>` : '<span class="muted">—</span>'}</td>
+          <td class="n">${esc(fmtM(x.balance))}</td><td class="n">${esc(fmtM(x.team_value))}${x.empty_slots > 0 ? `<br><span class="small neg-t">${x.empty_slots} vacío${x.empty_slots === 1 ? '' : 's'}</span>` : ''}</td>
+          <td class="n">${esc(fmtN(x.total))}</td><td class="n opt">${esc(x.moves)}</td><td class="n opt">${esc(x.saves)}</td><td class="small">${esc(fmtShort(x.last_seen))}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${all.length ? 'Nadie con ese nombre.' : 'Nadie apuntado todavía.'}</p>`}
+      </div>
+      <aside class="card adm-detail">${A.sel ? (A.detail && A.detail.id === A.sel ? partDetailHtml(A.detail) : '<p class="loading">Cargando…</p>') : '<p class="muted">Elige un participante de la lista para ver su alineación, su dinero, sus movimientos y cada cambio que ha hecho. Los avisos no prueban nada por sí solos: sirven para saber a quién mirar con calma.</p>'}</aside></div>`;
   }
 
   async function openAdminParticipant(id) {
-    let d;
-    try { d = await rpc('admin_participant_detail', { p_token: S.token, p_id: id }); } catch (e) { toast(e.message); return; }
+    const A = S.admin;
+    A.sec = 'parts'; A.sel = id; A.detail = null;
+    if (view() === 'admin') render(); else location.hash = '#admin';
+    try { A.detail = await rpc('admin_participant_detail', { p_token: S.token, p_id: id }); } catch (e) { toast(e.message); A.sel = null; }
+    if (view() === 'admin') render();
+  }
+  function partDetailHtml(d) {
     const m = d.money || {};
     const diff = Number(d.balance) - Number(m.expected);
     const lineup = [1, 2, 3, 4, 5].map((slot) => d.lineup.find((l) => l.slot === slot) || { slot });
@@ -943,7 +1141,7 @@
         <div class="small muted">${e.slots.map((s) => `${ins.includes(s.player_id) ? '<b class="pos-t">' : ''}${esc(pName(s.player_id))}${s.captain ? ' (C)' : ''}${ins.includes(s.player_id) ? '</b>' : ''}`).join(' · ') || 'Quinteto vacío'}</div></div>`;
     }).join('');
     const opts = `<option value="">No juega en el club</option>${[...S.players.values()].sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')).map((p) => `<option value="${p.id}" ${p.id === d.player_id ? 'selected' : ''}>${esc(p.display_name)} (${esc(teamShort(p.team))})</option>`).join('')}`;
-    openSheet(`<h2>${esc(d.name)}</h2>
+    return `<h2>${esc(d.name)}</h2>
       <p class="small muted">${d.player_id ? `Es ${esc(pName(d.player_id))} (${esc(teamShort((S.players.get(d.player_id) || {}).team))}) · ` : 'No es jugador del club · '}apuntado el ${esc(fmtShort(d.created_at))}</p>
       ${d.flags.length ? `<div class="notice warn"><b>Avisos</b><ul style="margin:6px 0 0;padding-left:18px">${d.flags.map((f) => `<li>${esc(f.text)}</li>`).join('')}</ul></div>` : '<div class="notice">Sin avisos: su dinero cuadra con sus movimientos y no hay nada raro en su quinteto.</div>'}
       <div class="stats stats4"><div class="stat main"><b>${esc(fmtM(d.balance))}</b><span>Saldo</span></div><div class="stat"><b>${esc(fmtM(lineup.reduce((s, l) => s + Number(l.value || 0), 0)))}</b><span>Valor del equipo</span></div><div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div><div class="stat"><b>${d.sessions.length}</b><span>Sesiones</span></div></div>
@@ -975,18 +1173,25 @@
         <p class="small muted">Cada vez que entra con su nombre y su PIN en un móvil o navegador se abre una sesión. Muchas sesiones a la vez pueden indicar que comparte la cuenta.${d.failed_logins ? ` Lleva ${esc(d.failed_logins)} ${d.failed_logins === 1 ? 'intento' : 'intentos seguidos'} con el PIN incorrecto.` : ''}</p>
         ${d.sessions.length ? `<table class="tbl"><tr><th>Entró</th><th>Última vez</th></tr>${d.sessions.map((s) => `<tr><td class="small">${esc(fmtShort(s.created_at))}</td><td class="small">${esc(fmtShort(s.last_seen))}</td></tr>`).join('')}</table>` : ''}</div></div>
 
+      <div class="round-row"><button class="round-head" data-toggle><b>Cambios en su ficha de jugador</b><span>${(d.player_edits || []).length}</span></button><div hidden>
+        ${(d.player_edits || []).length ? (d.player_edits || []).map((e) => editLine({ ...e, player_id: d.player_id })).join('') : '<p class="small muted">No ha cambiado su posición, su estado ni su foto.</p>'}</div></div>
+
       <h3>Gestionar</h3>
       <label>Es el jugador…</label><select id="ap-link">${opts}</select>
-      <div class="row" style="margin-top:8px"><input type="text" inputmode="numeric" maxlength="4" placeholder="Nuevo PIN" id="ap-pin" style="flex:1"><button class="btn line small" id="ap-resetpin">Cambiar PIN</button></div>`);
-    $('#ap-link').onchange = (e) => adminCall('admin_link_player', { p_token: S.token, p_id: id, p_player: e.target.value ? Number(e.target.value) : null }, 'Vinculado.', true)
-      .then(() => { S.admin.participants = null; render(); openAdminParticipant(id); }).catch(() => {});
+      <div class="row" style="margin-top:8px"><input type="text" inputmode="numeric" maxlength="4" placeholder="Nuevo PIN" id="ap-pin" style="flex:1"><button class="btn line small" id="ap-resetpin">Cambiar PIN</button></div>`;
+  }
+  function bindPartDetail() {
+    const id = S.admin.sel;
+    const link = $('#ap-link'); if (!link || !id) return;
+    link.onchange = (e) => adminCall('admin_link_player', { p_token: S.token, p_id: id, p_player: e.target.value ? Number(e.target.value) : null }, 'Vinculado.', true)
+      .then(() => { S.admin.participants = null; openAdminParticipant(id); }).catch(() => {});
     $('#ap-resetpin').onclick = () => adminCall('admin_reset_pin', { p_token: S.token, p_id: id, p_pin: $('#ap-pin').value.trim() }, 'PIN cambiado. Díselo a esa persona.', true)
-      .then(() => openAdminParticipant(id)).catch(() => {});
+      .then(() => { $('#ap-pin').value = ''; }).catch(() => {});
   }
   function admSettings() {
     const w = W(), s = S.settings;
     const wf = [['pt', 'Cada punto anotado'], ['triple', 'Cada triple (extra)'], ['tl_fail', 'Cada tiro libre fallado'], ['foul', 'Cada falta'], ['fouled_out', 'Eliminado por 5 faltas'], ['pm_per10', '+/- (por cada 10)'], ['played', 'Haber jugado'], ['min20', 'Más de 20 minutos'], ['win', 'Victoria']];
-    const ef = [['start_balance', 'Saldo inicial (M)'], ['prize_per_point', 'Premio por punto (M)'], ['value_base', 'Valor base (M)'], ['value_per_point', 'Valor por punto (M)'], ['star_avg', 'Media de estrella'], ['empty_slot', 'Puntos por hueco vacío'], ['market_size', 'Jugadores en el mercado'], ['lock_hours', 'Horas de bloqueo antes del primer partido']];
+    const ef = [['start_balance', 'Saldo inicial (M)'], ['prize_per_point', 'Premio por punto (M)'], ['value_base', 'Valor base (M)'], ['value_per_point', 'Valor por punto de media (M)'], ['value_games', 'Partidos que cuentan para el valor'], ['value_min_games', 'Mínimo de partidos para el valor'], ['value_fill', 'Puntos de los partidos que faltan'], ['value_min', 'Valor mínimo (M)'], ['value_max', 'Valor máximo (M)'], ['initial_max_value', 'Tope del quinteto inicial (M)'], ['star_avg', 'Media de estrella'], ['empty_slot', 'Puntos por hueco vacío'], ['market_size', 'Jugadores en el mercado'], ['lock_hours', 'Horas de bloqueo antes del primer partido']];
     return `<h3>Fórmula de puntos</h3><p class="small muted">Los cambios no tocan las jornadas ya puntuadas.</p><div class="grid2">${wf.map(([k, l]) => `<div><label>${l}</label><input type="number" step="0.5" data-w="${k}" value="${esc(w[k])}"></div>`).join('')}</div>
       <div class="row end" style="margin-top:10px"><button class="btn primary small" id="save-w">Guardar fórmula</button></div>
       <hr class="hr"><h3>Economía y horarios</h3><div class="grid2">${ef.map(([k, l]) => `<div><label>${l}</label><input type="number" step="any" data-s="${k}" value="${esc(s[k])}"></div>`).join('')}</div>
@@ -1017,11 +1222,13 @@
       a.hidden = logged && S.me.is_admin && (a.dataset.tab === 'quinteto' || a.dataset.tab === 'mercado');
     });
     if (!logged) {
+      document.body.classList.remove('admin-desk');
       app.innerHTML = v === 'reglas' ? viewReglas() : viewLogin();
       if (v !== 'reglas') bindLogin();
       updateSavebar();
       return;
     }
+    document.body.classList.toggle('admin-desk', v === 'admin' && !!S.me.is_admin);
     const html = { quinteto: viewQuinteto, mercado: viewMercado, partidos: viewPartidos, jugadores: viewJugadores, clasificacion: viewClasificacion, reglas: viewReglas, admin: viewAdmin }[v]();
     app.innerHTML = html;
     bindView(v);
@@ -1033,6 +1240,7 @@
       $$('[data-slot]').forEach((b) => { b.onclick = () => { const s = S.draft.slots.find((x) => x.slot === Number(b.dataset.slot)); if (!s.player_id && S.sel == null) { location.hash = '#mercado'; return; } draftTap(Number(b.dataset.slot)); }; });
       $$('[data-seeing]').forEach((b) => { b.onclick = () => { S.seeing = b.dataset.seeing; S.sel = null; render(); }; });
       const hi = $('#hide-install'); if (hi) hi.onclick = () => { store.set('fcbv_install_hidden', '1'); render(); };
+      const md = $('#my-data'); if (md) md.onclick = () => playerSetup(0, () => toast('Tus datos están al día.'));
     }
     if (v === 'mercado') {
       const q = $('#mk-q'); q.oninput = () => { S.flt.mq = q.value; render(); const n = $('#mk-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
@@ -1047,7 +1255,24 @@
   }
 
   function bindAdmin() {
-    $$('details.adm').forEach((d) => { d.ontoggle = () => { if (d.open) S.admin.open.add(d.dataset.sec); else S.admin.open.delete(d.dataset.sec); }; });
+    const A = S.admin;
+    $$('[data-admsec]').forEach((b) => { b.onclick = () => { A.sec = b.dataset.admsec; render(); window.scrollTo(0, 0); }; });
+    $$('[data-admround]').forEach((b) => { b.onclick = () => { A.sec = 'rounds'; A.round = Number(b.dataset.admround); render(); }; });
+    $$('[data-sort]').forEach((b) => { b.onclick = () => {
+      const [key, k] = b.dataset.sort.split(':'); const cur = A.sort[key];
+      A.sort[key] = { k, dir: cur && cur.k === k ? -cur.dir : (b.closest('th').classList.contains('n') ? -1 : 1) };
+      render();
+    }; });
+    $$('[data-admreload]').forEach((b) => { b.onclick = () => {
+      if (b.dataset.admreload === 'parts') { A.participants = null; if (A.sel) openAdminParticipant(A.sel); } else A.edits = null;
+      render();
+    }; });
+    const keepFocus = (sel) => { const n = $(sel); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    const aq = $('#pl-aq'); if (aq) aq.oninput = () => { A.plQ = aq.value; render(); keepFocus('#pl-aq'); };
+    const at = $('#pl-ateam'); if (at) at.onchange = () => { A.plTeam = at.value; render(); };
+    const ap = $('#pl-apending'); if (ap) ap.onchange = () => { A.plPending = ap.checked; render(); };
+    const pe = $('[data-admpending]'); if (pe) pe.onclick = () => { A.sec = 'players'; A.plPending = true; render(); window.scrollTo(0, 0); };
+    bindPartDetail();
     $$('[data-score]').forEach((b) => { b.onclick = () => {
       const r = roundOf(Number(b.dataset.score));
       openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p><p class="small muted">Comprueba antes que están las estadísticas del Júnior.</p><div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
@@ -1064,7 +1289,6 @@
     $$('[data-match-edit]').forEach((b) => { b.onclick = () => matchForm(b.dataset.matchEdit === 'new' ? null : S.matches.find((m) => m.id === Number(b.dataset.matchEdit))); });
     const pa = $('#pl-add'); if (pa) pa.onclick = () => playerForm(null);
     $$('[data-admpart]').forEach((b) => { b.onclick = () => openAdminParticipant(b.dataset.admpart); });
-    const pr = $('#parts-reload'); if (pr) pr.onclick = () => { S.admin.participants = null; render(); };
     const pq = $('#parts-q'); if (pq) pq.oninput = () => { S.admin.partQ = pq.value; render(); const n = $('#parts-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     const sw = $('#save-w'); if (sw) sw.onclick = () => { const w = {}; $$('[data-w]').forEach((i) => { w[i.dataset.w] = Number(i.value); }); adminCall('admin_set_setting', { p_token: S.token, p_key: 'weights', p_value: w }, 'Fórmula guardada.').catch(() => {}); };
     const ss = $('#save-s'); if (ss) ss.onclick = async () => { try { for (const i of $$('[data-s]')) await rpc('admin_set_setting', { p_token: S.token, p_key: i.dataset.s, p_value: Number(i.value) }); await adminCall('me', { p_token: S.token }, 'Ajustes guardados.'); } catch (e) { toast(e.message); } };

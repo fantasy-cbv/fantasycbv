@@ -16,13 +16,17 @@ create table if not exists settings (
 
 insert into settings (key, value) values
   ('weights', '{"pt":0.5,"triple":0.5,"tl_fail":-0.5,"foul":-0.5,"fouled_out":-2,"pm_per10":1,"played":1,"min20":1,"win":2}'),
-  ('start_balance', '20'),          -- millones
+  ('start_balance', '10'),          -- millones
   ('prize_per_point', '0.06'),      -- millones por punto (60.000 €)
-  ('value_base', '3.5'),            -- millones
-  ('value_per_point', '0.14'),      -- millones por punto total
+  ('value_base', '1'),              -- millones
+  ('value_per_point', '0.8'),       -- millones por punto de media de los últimos partidos
+  ('value_games', '5'),             -- partidos que cuentan para el valor
+  ('value_min_games', '3'),         -- con menos partidos, los que faltan cuentan como...
+  ('value_fill', '3'),              -- ...estos puntos (lo normal en la liga)
   ('value_min', '0.5'),             -- valor mínimo de un jugador
+  ('value_max', '10'),              -- valor máximo de un jugador
   ('star_avg', '6.5'),              -- media a partir de la cual es estrella
-  ('initial_max_value', '60'),      -- valor máximo del quinteto inicial
+  ('initial_max_value', '25'),      -- valor máximo del quinteto inicial
   ('empty_slot', '-4'),             -- puntos por hueco vacío
   ('market_size', '7'),
   ('market_hour', '12'),            -- hora de renovación del mercado (España)
@@ -201,6 +205,19 @@ create table if not exists lineup_log (
 );
 create index if not exists lineup_log_participant on lineup_log (participant_id, at desc);
 
+-- Cambios que cada jugador hace en su propia ficha (posición, estado, foto) desde su cuenta.
+-- Solo lo ve el administrador: por ejemplo, para ver quién se pone «lesionado» y cuándo.
+create table if not exists player_edits (
+  id              bigserial primary key,
+  player_id       int not null references players(id) on delete cascade,
+  participant_id  uuid references participants(id) on delete set null,
+  at              timestamptz not null default now(),
+  field           text not null,            -- position, status, photo
+  old_value       text,                     -- en la foto solo se apunta si había o no
+  new_value       text
+);
+create index if not exists player_edits_player on player_edits (player_id, at desc);
+
 -- ---------------------------------------------------------------------
 -- Cálculos
 -- ---------------------------------------------------------------------
@@ -250,20 +267,46 @@ select r.id, r.week_start, r.status, r.weights, r.scored_at, r.lock_override,
           from matches m where m.round_id = r.id and not m.postponed) as unlock_at
 from rounds r;
 
--- Estadísticas de temporada de cada jugador
-create or replace view player_stats with (security_invoker = on) as
-select p.id,
-       coalesce(sum(game_points(g)) filter (where g.played), 0) as total,
-       count(g.id) filter (where g.played)::int as games_played,
-       round(coalesce(avg(game_points(g)) filter (where g.played), 0), 2) as avg_points,
-       greatest(setting_num('value_min'),
-         round(setting_num('value_base')
-           + setting_num('value_per_point') * coalesce(sum(game_points(g)) filter (where g.played), 0), 1)) as value,
-       (select game_points(g2) from games g2 where g2.player_id = p.id
-         order by g2.league_j desc limit 1) as last_points
-from players p
-left join games g on g.player_id = p.id
-group by p.id;
+-- Valor de mercado (economía de Marc, aprobada el 20/12): sale de la media de los últimos
+-- partidos jugados. Con menos de value_min_games partidos, los que faltan cuentan como value_fill
+-- puntos. Valor = value_base + value_per_point × media, entre value_min y value_max.
+create or replace function value_calc(n int, s numeric) returns numeric
+language sql stable as $$
+  select least(setting_num('value_max'), greatest(setting_num('value_min'),
+    round(setting_num('value_base') + setting_num('value_per_point')
+      * (s + setting_num('value_fill') * greatest(setting_num('value_min_games') - n, 0))
+      / greatest(n, setting_num('value_min_games')), 1)))
+$$;
+
+-- Suma y número de los últimos partidos jugados de un jugador, saltándose los p_skip más recientes
+create or replace function recent_points(pid int, p_skip int default 0) returns table (n int, s numeric)
+language sql stable as $$
+  select count(*)::int, coalesce(sum(x.gp), 0)
+    from (select game_points(g) as gp from games g
+           where g.player_id = pid and g.played
+           order by g.league_j desc
+           limit setting_num('value_games')::int offset p_skip) x
+$$;
+
+-- Estadísticas de temporada de cada jugador. value_change = cuánto ha cambiado su valor con el
+-- último partido (por eso se calcula también sin ese partido).
+drop view if exists player_stats cascade;
+create view player_stats with (security_invoker = on) as
+select a.id, a.total, a.games_played, a.avg_points,
+       value_calc(v.n, v.s) as value,
+       a.last_points,
+       case when a.games_played > 0 then value_calc(v.n, v.s) - value_calc(v0.n, v0.s) else 0 end as value_change
+from (select p.id,
+             coalesce(sum(game_points(g)) filter (where g.played), 0) as total,
+             count(g.id) filter (where g.played)::int as games_played,
+             round(coalesce(avg(game_points(g)) filter (where g.played), 0), 2) as avg_points,
+             (select game_points(g2) from games g2 where g2.player_id = p.id
+               order by g2.league_j desc limit 1) as last_points
+        from players p
+        left join games g on g.player_id = p.id
+       group by p.id) a
+cross join lateral recent_points(a.id) v
+cross join lateral recent_points(a.id, 1) v0;
 
 create or replace function player_value(pid int) returns numeric
 language sql stable as $$ select value from player_stats where id = pid $$;
@@ -339,6 +382,7 @@ alter table round_snapshots enable row level security;
 alter table round_results   enable row level security;
 alter table transactions    enable row level security;
 alter table lineup_log      enable row level security;
+alter table player_edits    enable row level security;
 
 -- Lectura pública de lo que no es privado
 drop policy if exists "lectura" on settings;

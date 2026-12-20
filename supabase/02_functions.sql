@@ -634,11 +634,62 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
   if p_key not in ('weights','start_balance','prize_per_point','value_base','value_per_point',
-                   'value_min','star_avg','initial_max_value','empty_slot','market_size',
+                   'value_min','value_max','value_games','value_min_games','value_fill',
+                   'star_avg','initial_max_value','empty_slot','market_size',
                    'market_hour','lock_hours') then
     raise exception 'Ajuste no permitido.';
   end if;
   update settings set value = p_value where key = p_key;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Datos que pone cada jugador en su propia ficha (encargo de Marc, 20/12)
+-- Solo la ficha enlazada a su cuenta, nunca la de otro. Se apunta cada cambio en player_edits.
+-- p_field: position (BASE, ESCOLTA, ALERO, ALA-PIVOT, PIVOT o null), status (disponible, duda,
+-- lesionado, sancionado) o photo (data URL pequeña, o null para quitarla). El Júnior no sube foto:
+-- son menores y las fotos solo con permiso de las familias.
+-- ---------------------------------------------------------------------
+create or replace function set_my_player_info(p_token uuid, p_field text, p_value text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p participants; pl players; v_old text; v_new text;
+begin
+  p := auth(p_token);
+  if p.player_id is null then raise exception 'Tu cuenta no está enlazada con ninguna ficha de jugador.'; end if;
+  select * into pl from players where id = p.player_id;
+  if not found then raise exception 'No encontramos tu ficha de jugador.'; end if;
+  v_new := nullif(trim(p_value), '');
+
+  if p_field = 'position' then
+    if v_new is not null and v_new not in ('BASE','ESCOLTA','ALERO','ALA-PIVOT','PIVOT') then
+      raise exception 'Esa posición no existe.';
+    end if;
+    v_old := pl.position;
+    update players set position = v_new where id = pl.id;
+  elsif p_field = 'status' then
+    if v_new is null or v_new not in ('disponible','duda','lesionado','sancionado') then
+      raise exception 'Ese estado no existe.';
+    end if;
+    v_old := pl.status;
+    update players set status = v_new where id = pl.id;
+  elsif p_field = 'photo' then
+    if pl.team = 'JF' then
+      raise exception 'Las fotos del Júnior las sube el club, con el permiso de las familias.';
+    end if;
+    if v_new is not null and (length(v_new) > 150000 or v_new !~ '^data:image/(jpeg|png|webp);base64,') then
+      raise exception 'La foto no es válida o es demasiado grande.';
+    end if;
+    v_old := case when pl.photo is null then 'sin foto' else 'con foto' end;
+    update players set photo = v_new where id = pl.id;
+    v_new := case when v_new is null then 'sin foto' else 'foto nueva' end;
+  else
+    raise exception 'Dato no permitido.';
+  end if;
+
+  if v_old is distinct from v_new or p_field = 'photo' then
+    insert into player_edits (player_id, participant_id, field, old_value, new_value)
+    values (pl.id, p.id, p_field, v_old, v_new);
+  end if;
+  return (select row_to_json(x) from (select id, position, status, photo is not null as has_photo from players where id = pl.id) x);
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -787,6 +838,9 @@ begin
         'points', rr.points, 'money', rr.money, 'empty_slots', rr.empty_slots) order by r.week_start desc)
       from rounds r left join round_results rr on rr.round_id = r.id and rr.participant_id = p_id
      where exists (select 1 from round_lineups rl where rl.round_id = r.id and rl.participant_id = p_id)), '[]'::json),
+    'player_edits', coalesce((select json_agg(json_build_object(
+        'at', e.at, 'field', e.field, 'old_value', e.old_value, 'new_value', e.new_value) order by e.at desc)
+      from (select * from player_edits where participant_id = p_id order by at desc limit 50) e), '[]'::json),
     'sessions', coalesce((select json_agg(json_build_object('created_at', s.created_at, 'last_seen', s.last_seen) order by s.last_seen desc)
       from (select * from sessions where participant_id = p_id order by last_seen desc limit 20) s), '[]'::json),
     'flags', participant_flags(p_id)
@@ -868,6 +922,18 @@ begin
   return json_build_object('rows', v_n);
 end $$;
 
+-- Últimos cambios que han hecho los jugadores en su ficha (para el panel)
+create or replace function admin_player_edits(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin(p_token);
+  return coalesce((select json_agg(json_build_object(
+      'at', e.at, 'player_id', e.player_id, 'participant', pa.name,
+      'field', e.field, 'old_value', e.old_value, 'new_value', e.new_value) order by e.at desc)
+    from (select * from player_edits order by at desc limit 100) e
+    left join participants pa on pa.id = e.participant_id), '[]'::json);
+end $$;
+
 -- ---------------------------------------------------------------------
 -- Permisos de ejecución
 -- ---------------------------------------------------------------------
@@ -887,5 +953,5 @@ grant execute on function register(text, text, int), find_players_for_name(text)
   admin_adjust_game(uuid, int, numeric, text), admin_set_lock(uuid, int, timestamptz),
   admin_score_round(uuid, int), admin_set_setting(uuid, text, jsonb),
   admin_list_participants(uuid), admin_participant_detail(uuid, uuid), admin_reset_pin(uuid, uuid, text),
-  admin_link_player(uuid, uuid, int)
+  admin_link_player(uuid, uuid, int), set_my_player_info(uuid, text, text), admin_player_edits(uuid)
   to anon, authenticated;
