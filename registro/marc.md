@@ -365,3 +365,8 @@
 **Pide:** comprobar si Claude tiene acceso a la cuenta de Gmail del proyecto («Fantasy»), desde la que ya se envió el correo a la FCBQ.
 **Hecho:** acceso confirmado: se ve el correo enviado hoy a Activitats con copia a la delegación de Tarragona y a protección de datos. Ese buzón queda como el del proyecto para leer las actas al final de cada jornada.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:40
+**Pide:** qué más falta para lanzar la app.
+**Hecho:** revisada la base real: 28 jugadores activos (15 SF, 13 SM), 27 sin posición; calendario 2027 con 13 partidos del SM y solo 1 del SF; Júnior y cadetes sin plantilla ni calendario; 1 participante. Lista dada a Marc: equipos y calendarios, posiciones, ensayo de una jornada completa en la real, prueba en móviles, mensaje de lanzamiento.
+**Archivos:** ninguno.
