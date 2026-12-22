@@ -265,3 +265,8 @@
 **Pide:** No cambiar por ahora la web en local para que use la base real.
 **Hecho:** Nada que hacer; la web en local sigue con la base de pruebas.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-22
+**Pide:** Rediseñar la cuenta de administrador, porque al mirar Partidos y demás salía con la vista del móvil. Y capturas de todo lo nuevo de Quintana: logros, resumen, quinteto ideal, gráfico de precios…
+**Hecho:** La cuenta de administrador ahora siempre ve el panel: barra superior ancha con la etiqueta «Administración», menú lateral fijo agrupado (Control, Jornadas, El club y «Lo que ven los participantes», con la jornada abierta arriba) y Partidos, Jugadores, Clasificación y Reglas dentro del panel, sin barra de pestañas. Solo toca la interfaz (sin SQL). Probado a 1280 y 1440 px. Capturas de lo nuevo a 375 px con datos inventados en el navegador (copia local que no se sube; la base real no se ha tocado). Mensaje a Quintana.
+**Archivos:** `web/app.js`, `web/styles.css`, `web/index.html`, `CLAUDE.md`, `mensajes/para-quintana.md`, `registro/marc.md`

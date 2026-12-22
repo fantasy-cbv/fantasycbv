@@ -1236,25 +1236,40 @@
     const st = S.admin.sort[key] || {};
     return `<thead><tr>${cols.map((c) => (c.l == null ? '<th></th>' : `<th class="${c.n ? 'n' : ''} ${c.c || ''}"><button class="th-sort${st.k === c.k ? ' on' : ''}" data-sort="${key}:${c.k}" title="Ordenar por ${esc(c.l.toLowerCase())}">${esc(c.l)}<span aria-hidden="true">${st.k === c.k ? (st.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>`)).join('')}</tr></thead>`;
   }
+  // Grupos del menú lateral del panel (rediseño de Marc, 22/12): siempre a la vista en el ordenador
+  const ADM_GROUPS = [
+    ['Control', ['inicio', 'parts', 'market', 'edits']],
+    ['Jornadas', ['rounds', 'avail', 'matches', 'manual']],
+    ['El club', ['players', 'leagues', 'settings']],
+  ];
+  const ADM_PUB = [['partidos', 'Partidos'], ['jugadores', 'Jugadores'], ['clasificacion', 'Clasificación'], ['reglas', 'Reglas']];
   function viewAdmin() {
     if (!S.me || !S.me.is_admin) return '<p>Solo para administradores.</p>';
-    admLoad();
     const A = S.admin, P = admPending();
-    const count = { parts: P.flagged.length, rounds: P.toScore.length, players: new Set([...P.noPos, ...P.noPhoto]).size, edits: P.recentEdits.length };
     const wrap = (title, html) => `<h1>${esc(title)}</h1><div class="card">${html}</div>`;
     const body = {
       inicio: () => admHome(P), parts: admParts, rounds: admRounds, avail: admAvail, market: admMarket, leagues: admLeagues, players: admPlayers, edits: admEdits,
       matches: () => wrap('Calendario', admMatches()), manual: () => wrap('Estadísticas a mano (Júnior)', admManual()), settings: () => wrap('Ajustes del juego', admSettings()),
     }[A.sec] || (() => admHome(P));
+    return body();
+  }
+  // Marco del administrador: menú lateral fijo y, a la derecha, la sección del panel o la app tal como la ven los participantes
+  function adminShell(v, html) {
+    admLoad();
+    const A = S.admin, P = admPending();
+    const count = { parts: P.flagged.length, rounds: P.toScore.length, players: new Set([...P.noPos, ...P.noPhoto]).size, edits: P.recentEdits.length };
+    const label = Object.fromEntries(ADM_SECS);
+    const sec = (k) => { const on = v === 'admin' && A.sec === k;
+      return `<button class="adm-nav-btn${on ? ' on' : ''}" data-admsec="${k}" ${on ? 'aria-current="page"' : ''}><span>${esc(k === 'manual' ? 'Estadísticas del Júnior' : label[k])}</span>${count[k] ? `<span class="adm-count">${count[k]}</span>` : ''}</button>`; };
+    const next = nextRound();
     return `<div class="adm-desk">
-      <nav class="adm-nav" aria-label="Secciones del panel">
-        <p class="adm-nav-title">Panel de administrador</p>
-        ${ADM_SECS.map(([k, l]) => `<button class="adm-nav-btn${A.sec === k ? ' on' : ''}" data-admsec="${k}" ${A.sec === k ? 'aria-current="page"' : ''}><span>${esc(l)}</span>${count[k] ? `<span class="adm-count">${count[k]}</span>` : ''}</button>`).join('')}
-        <p class="adm-nav-title">Ver la app</p>
-        <a class="adm-nav-btn" href="#partidos">Partidos</a><a class="adm-nav-btn" href="#jugadores">Jugadores</a>
-        <a class="adm-nav-btn" href="#clasificacion">Clasificación</a><a class="adm-nav-btn" href="#reglas">Reglas</a>
+      <nav class="adm-nav" aria-label="Panel de administrador">
+        ${next ? `<div class="adm-nav-round"><b>Jornada ${esc(next.number)}</b><span>Se cierra el ${esc(fmtTs(next.lock_at))}</span></div>` : ''}
+        ${ADM_GROUPS.map(([t, ks]) => `<p class="adm-nav-title">${esc(t)}</p>${ks.map(sec).join('')}`).join('')}
+        <p class="adm-nav-title">Lo que ven los participantes</p>
+        ${ADM_PUB.map(([k, l]) => `<a class="adm-nav-btn pub${v === k ? ' on' : ''}" href="#${k}" ${v === k ? 'aria-current="page"' : ''}><span>${esc(l)}</span></a>`).join('')}
       </nav>
-      <section class="adm-main">${body()}</section></div>`;
+      <section class="adm-main${v === 'admin' ? '' : ' pub'}">${v === 'admin' ? '' : '<p class="adm-pub-note">Así lo ve un participante. Desde aquí también puedes editar jugadores y ajustar puntos.</p>'}${html}</section></div>`;
   }
   const EDIT_FIELD = { position: 'Posición', status: 'Estado', photo: 'Foto', away: 'Este finde' };
   const editVal = (fld, v) => (v == null ? '—' : fld === 'position' ? (POS_LABEL[v] || v) : fld === 'status' ? (STATUS_LABEL[v] || v) : v);
@@ -1621,22 +1636,25 @@
     const logged = !!S.me;
     $('#tabs').hidden = !logged;
     $('#btn-logout').hidden = !logged;
-    $('#btn-admin').hidden = !(logged && S.me.is_admin);
+    $('#btn-admin').hidden = true;   // el administrador tiene el menú lateral
+    $('#top-role').hidden = !(logged && S.me.is_admin);
     $$('#tabs a').forEach((a) => {
       a.classList.toggle('on', a.dataset.tab === v);
       a.hidden = logged && S.me.is_admin && (a.dataset.tab === 'quinteto' || a.dataset.tab === 'mercado');
     });
     if (!logged) {
-      document.body.classList.remove('admin-desk');
+      document.body.classList.remove('admin-desk'); $('#top-role').hidden = true;
       app.innerHTML = v === 'reglas' ? viewReglas() : viewLogin();
       if (v !== 'reglas') bindLogin();
       updateSavebar();
       return;
     }
-    document.body.classList.toggle('admin-desk', v === 'admin' && !!S.me.is_admin);
+    const isAdm = !!S.me.is_admin;
+    document.body.classList.toggle('admin-desk', isAdm);
     const html = { quinteto: viewQuinteto, mercado: viewMercado, partidos: viewPartidos, jugadores: viewJugadores, clasificacion: viewClasificacion, reglas: viewReglas, admin: viewAdmin }[v]();
-    app.innerHTML = html;
+    app.innerHTML = isAdm ? adminShell(v, html) : html;
     bindView(v);
+    if (isAdm && v !== 'admin') $$('.adm-nav [data-admsec]').forEach((b) => { b.onclick = () => { S.admin.sec = b.dataset.admsec; location.hash = '#admin'; }; });
     updateSavebar();
   }
 

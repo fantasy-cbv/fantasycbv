@@ -74,3 +74,5 @@
   3. **Logros:** insignias en el perfil y en la clasificación, por ejemplo «capitán acertado 3 jornadas seguidas», «quinteto ideal» o «mejor de la jornada».
   4. **Jugador del mes votado:** los participantes votan al mejor jugador real del club cada mes (un voto por cuenta). El Instagram del club puede publicarlo.
   5. **Salón de la fama:** guardar el ganador, el quinteto y el jugador más fichado de cada temporada, para verlo las temporadas siguientes.
+
+- [ ] 2026-12-22 16:30 · Marc: He rediseñado la vista de la cuenta de administrador (solo interfaz, sin SQL): ahora siempre sale el panel con el menú lateral fijo, también al mirar Partidos, Jugadores, Clasificación y Reglas, que se pintan dentro del panel (`adminShell` en `app.js`); ya no hay barra de pestañas ni botón «Admin». El menú va en grupos: Control, Jornadas, El club y «Lo que ven los participantes». Si tocas el panel, ten en cuenta que `viewAdmin` ahora solo devuelve la sección y el menú lo pinta `adminShell`. Detalle en CLAUDE.md.

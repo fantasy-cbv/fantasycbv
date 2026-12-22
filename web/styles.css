@@ -341,18 +341,30 @@ input[type=file] { max-width: 100%; }
 .setup [data-skip] { margin-top: 12px; }
 
 /* Panel de administrador para ordenador (encargo de Marc, 21/12): menú lateral, tablas y ficha al lado */
-body.admin-desk .wrap { max-width: 1480px; padding-bottom: 60px; }
-body.admin-desk .tabs { display: none; }
-.adm-desk { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
-.adm-nav { position: sticky; top: 84px; display: grid; gap: 3px; }
-.adm-nav-title { margin: 16px 0 6px 14px; font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-.adm-nav-title:first-child { margin-top: 2px; }
-.adm-nav-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 42px; padding: 8px 14px; border: 0; border-radius: var(--ala-s); background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+body.admin-desk .wrap { max-width: none; padding: 0 28px 60px 0; }
+body.admin-desk .tabs, body.admin-desk .savebar { display: none !important; }
+body.admin-desk .top-in { max-width: none; padding: 8px 28px; }
+.top-role { padding: 4px 12px; border-radius: var(--ala-s); background: var(--oro); color: #07164a; font-weight: 700; font-size: 14px; white-space: nowrap; }
+body.admin-desk .top-title { flex: 0 1 auto; }
+body.admin-desk .top-role { margin-right: auto; }
+.adm-desk { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+.adm-nav { position: sticky; top: 61px; height: calc(100vh - 61px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; display: flex; flex-direction: column; gap: 2px; padding: 18px 14px 24px; background: #0a1c57; border-right: 1px solid var(--line); }
+.is-test .adm-nav { top: 87px; height: calc(100vh - 87px); }
+.adm-nav-round { display: grid; margin: 0 0 8px; padding: 12px 14px; border-radius: var(--ala-s); background: var(--panel-2); }
+.adm-nav-round b { color: var(--oro); font-size: 17px; }
+.adm-nav-round span { color: var(--muted); font-size: 14px; }
+.adm-nav-title { margin: 14px 0 2px 14px; font-size: 14px; font-weight: 700; color: var(--hielo); }
+.adm-nav-btn { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 36px; padding: 5px 14px; border: 0; border-radius: var(--ala-s); background: transparent; color: var(--ink); font: inherit; font-size: 15.5px; line-height: 1.25; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
 .adm-nav-btn:hover { background: var(--panel); }
 .adm-nav-btn.on { background: var(--panel-2); color: var(--oro); }
+.adm-nav-btn.on::before { content: ''; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--oro); }
+.adm-nav-btn.pub { color: var(--muted); font-weight: 500; }
+.adm-nav-btn.pub.on { color: var(--oro); font-weight: 600; }
 .adm-count { min-width: 24px; padding: 1px 7px; border-radius: 99px; background: var(--red); color: #fff; font-size: 13px; line-height: 1.5; text-align: center; }
-.adm-main { min-width: 0; }
+.adm-main { min-width: 0; padding-top: 26px; }
 .adm-main > h1 { margin-top: 0; }
+.adm-main.pub { max-width: 1040px; }
+.adm-pub-note { display: inline-block; margin: 0 0 18px; padding: 6px 14px; border-radius: var(--ala-s); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); font-size: 14px; }
 .adm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 0 0 18px; }
 .adm-tile { display: grid; gap: 2px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--ala); background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .adm-tile.static { cursor: default; }
@@ -391,9 +403,9 @@ body.admin-desk .tabs { display: none; }
 .adm-check { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; }
 .adm-check input { width: auto; min-height: auto; }
 button.link { border: 0; background: none; padding: 0; color: var(--hielo); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-@media (max-width: 1400px) { .adm-split { grid-template-columns: minmax(0, 1fr) 400px; } .adm-tbl .opt { display: none; } }
+@media (max-width: 1400px) { .adm-split { grid-template-columns: minmax(0, 1fr) 400px; } .adm-tbl .opt { display: none; } }
 @media (max-width: 1180px) { .adm-tbl .opt { display: table-cell; } .adm-split { grid-template-columns: minmax(0, 1fr); } .adm-detail { position: static; max-height: none; } }
-@media (max-width: 800px) { .adm-desk { grid-template-columns: minmax(0, 1fr); } .adm-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } .adm-nav-title { grid-column: 1 / -1; } .adm-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { body.admin-desk .wrap { padding: 0 16px 60px; } .adm-desk { grid-template-columns: minmax(0, 1fr); gap: 0; } .adm-nav { position: static; height: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 -16px; border-right: 0; border-bottom: 1px solid var(--line); } .adm-nav-title, .adm-nav-round { grid-column: 1 / -1; } .adm-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* Pujas, ofertas, porra, ligas, logros y resumen (22/12) */
 .badge.away { background: var(--red); color: #fff; }
