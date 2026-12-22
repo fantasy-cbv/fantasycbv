@@ -410,3 +410,8 @@
 **Pide:** borrar otra vez su cuenta de prueba para volver a registrarse.
 **Hecho:** ejecutado en la real `supabase/una_vez/2026-12-22_borrar_cuenta_marc_biesa.sql` desde origin/main (commit 1844fdd). Borrada la cuenta «Marc Biesa»; la ficha 12 vuelve a estar sin posición, disponible y sin foto. Quedan Admin Fantasy y David Quintana. `find_players_for_name` sigue funcionando.
 **Archivos:** registro/marc.md
+
+## 2026-12-22 20:50
+**Pide:** no le salía el menú nuevo en el móvil.
+**Hecho:** la web ya estaba publicada; el móvil guardaba la versión vieja (GitHub Pages deja que se guarde 10 minutos). Ahora cada publicación marca su versión: `index.html` pide `app.js?v=...` y `styles.css?v=...`, y la app mira `version.txt` al abrirse y al volver a ella; si hay una más nueva, se recarga sola (no si tienes cambios sin guardar o una ventana abierta).
+**Archivos:** .github/workflows/publicar-web.yml, web/index.html, web/app.js, registro/marc.md

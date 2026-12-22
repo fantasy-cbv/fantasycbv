@@ -27,6 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Cada publicación lleva su versión: los móviles piden los archivos nuevos y la app
+      # se recarga sola si ve que hay una versión más nueva (version.txt)
+      - name: Marcar la versión
+        run: |
+          V="${GITHUB_SHA::7}"
+          sed -i -e "s|src=\"app.js\"|src=\"app.js?v=$V\"|" -e "s|src=\"config.js\"|src=\"config.js?v=$V\"|" -e "s|href=\"styles.css\"|href=\"styles.css?v=$V\"|" -e "s|content=\"dev\"|content=\"$V\"|" web/index.html
+          echo "$V" > web/version.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

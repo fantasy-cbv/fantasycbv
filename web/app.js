@@ -2195,6 +2195,17 @@
   // ------------------------------------------------------------------
   // Arranque
   // ------------------------------------------------------------------
+  // Si se ha publicado una versión nueva, recargar (los navegadores guardan la vieja hasta 10 minutos)
+  async function checkVersion() {
+    const mine = (document.querySelector('meta[name=build]') || {}).content;
+    if (!mine || mine === 'dev' || (S.me && isDirty()) || !$('#sheet').hidden) return;
+    try {
+      const v = (await (await fetch(`version.txt?t=${Date.now()}`, { cache: 'no-store' })).text()).trim();
+      if (/^[0-9a-f]{7}$/.test(v) && v !== mine && sessionStorage.getItem('fcbv_reloaded') !== v) { sessionStorage.setItem('fcbv_reloaded', v); location.reload(); }
+    } catch { /* sin conexión */ }
+  }
+  checkVersion();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   const invite = new URLSearchParams(location.search).get('liga');
   if (invite) { store.set('fcbv_invite', invite.slice(0, 8)); history.replaceState(null, '', location.pathname + location.hash); }
   (async () => {
