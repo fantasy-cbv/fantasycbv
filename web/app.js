@@ -583,8 +583,14 @@
     const row = (l, v, x) => `<li><span>${l}: <b>${esc(v)}</b></span><span>${esc(x)}</span></li>`;
     return `<div class="card"><h2>Resumen de la jornada ${esc(s.number)}</h2>${star ? `<div class="star" data-player="${star.player_id}">${avatar(S.players.get(star.player_id))}<div><span class="small">Jugador de la jornada</span><b>${esc(pName(star.player_id))}</b><span>${esc(fmtN(star.points))} puntos</span></div></div>` : ''}
       <ul class="bd">${s.top ? row('Más puntos', s.top.name, `${fmtN(s.top.points)}`) : ''}${s.up ? row('Quien más sube', s.up.name, `▲ ${s.up.moved}`) : ''}${s.down ? row('Quien más baja', s.down.name, `▼ ${s.down.moved}`) : ''}${s.average != null ? `<li><span>Media de todos</span><span>${esc(fmtN(s.average))}</span></li>` : ''}</ul>
-      <h3>Quinteto ideal: ${esc(fmtN(s.ideal_total))} puntos</h3><ul class="bd">${s.ideal.map((x, i) => `<li><span>${esc(pName(x.player_id))}${i === 0 ? ' (capitán ×2)' : ''}</span><span>${esc(fmtN(x.points * (i === 0 && x.points > 0 ? 2 : 1)))}</span></li>`).join('')}</ul>
+      <h3>Quinteto ideal: ${esc(fmtN(s.ideal_total))} puntos</h3>${idealCourt(s)}
       <button class="btn primary block" id="sum-img">Imagen para WhatsApp o Instagram</button></div>`;
+  }
+  // Los 5 mejores de la jornada sobre la pista; el primero, de capitán
+  const idealPts = (x, i) => Number(x.points) * (i === 0 && Number(x.points) > 0 ? 2 : 1);
+  function idealCourt(s) {
+    const slots = s.ideal.map((x, i) => ({ slot: i + 1, player_id: x.player_id, captain: i === 0, pts: idealPts(x, i) }));
+    return `<div class="ideal-court">${courtHtml(slots, true, (x) => `${fmtN(x.pts)} puntos`)}</div>`;
   }
   // Tu quinteto frente al ideal (en el desglose de tu última jornada)
   function idealHtml(res) {
@@ -623,6 +629,137 @@
       <div class="row end"><button class="btn ${can ? 'line' : 'primary'}" id="img-dl">Descargar</button>${can ? '<button class="btn primary" id="img-sh">Compartir</button>' : ''}</div>`);
     $('#img-dl').onclick = () => download(blob, file.name);
     if (can) $('#img-sh').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+  }
+
+  // ------------------------------------------------------------------
+  // Imágenes para la comunidad de WhatsApp (Marc, 22/12): 1080 × 1350, el formato que mejor se ve en el móvil
+  // ------------------------------------------------------------------
+  const JERSEY_COL = { SM: ['#2d7ff2', '#ffc233', '#fff'], SF: ['#f1f6ff', '#2d7ff2', '#123a9c'], JF: ['#ffc233', '#fff', '#07164a'] };
+  async function poster(draw) {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    const x = c.getContext('2d');
+    try { await Promise.all(['800 60px Saira', '600 36px Saira', '900 90px Saira', '500 30px Saira'].map((f) => document.fonts.load(f))); } catch { /* con la letra del sistema */ }
+    const K = {
+      x,
+      T(t, px, py, size, w = 600, col = '#fff', al = 'left', max = 940) { t = String(t ?? ''); x.font = `${w} ${size}px Saira, sans-serif`; x.fillStyle = col; x.textAlign = al; let z = size; while (x.measureText(t).width > max && z > 18) { z -= 2; x.font = `${w} ${z}px Saira, sans-serif`; } x.fillText(t, px, py); },
+      box(px, py, w, h, col, r = [40, 12, 40, 12]) { x.fillStyle = col; x.beginPath(); x.roundRect(px, py, w, h, r); x.fill(); },
+      async img(src) { const i = new Image(); i.src = src; await i.decode(); return i; },
+      // Ficha redonda: la foto si la hay; si no, el color de la camiseta del equipo y el dorsal
+      async face(p, cx, cy, r, ring = '#ffc233') {
+        const [tela, borde, num] = JERSEY_COL[(p || {}).team] || JERSEY_COL.SM;
+        x.save(); x.beginPath(); x.arc(cx, cy, r + 7, 0, 7); x.fillStyle = ring; x.fill(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = tela; x.fill(); x.clip();
+        let ok = false;
+        if (p && p.photo && p.photo.startsWith('data:image/')) { try { const i = await K.img(p.photo); x.drawImage(i, cx - r, cy - r, 2 * r, 2 * r); ok = true; } catch { /* sin foto */ } }
+        if (!ok) { x.strokeStyle = borde; x.lineWidth = r * 0.12; x.beginPath(); x.arc(cx, cy, r * 0.94, 0, 7); x.stroke(); K.T((p && p.dorsal) ?? '', cx, cy + r * 0.32, r * 0.95, 900, num, 'center', r * 1.6); }
+        x.restore();
+      },
+    };
+    // Fondo de pabellón, rayas del escudo y escudo
+    const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0b226b'); g.addColorStop(1, '#07164a'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    x.lineCap = 'round'; for (let i = 0; i < 7; i++) { x.strokeStyle = i % 2 ? '#ffc233' : '#2f86ff'; x.globalAlpha = 0.9 - i * 0.1; x.lineWidth = i % 2 ? 6 : 12; x.beginPath(); x.moveTo(-20, 40 + i * 24); x.quadraticCurveTo(420, 50 + i * 22, 800 - i * 70, 10 + i * 30); x.stroke(); } x.globalAlpha = 1;
+    try { const i = await K.img('escudo.png'); x.fillStyle = '#fff'; x.beginPath(); x.arc(930, 130, 88, 0, 7); x.fill(); x.save(); x.beginPath(); x.arc(930, 130, 82, 0, 7); x.clip(); x.drawImage(i, 848, 48, 164, 164); x.restore(); } catch { /* sin escudo */ }
+    K.T('Fantasy CB Vila-seca', 70, 262, 38, 600, '#a9c1f5');
+    await draw(K);
+    K.T(appUrl().replace(/^https?:\/\/|\/$/g, ''), 540, 1312, 30, 600, '#a9c1f5', 'center');
+    return new Promise((r) => { c.toBlob(r, 'image/png'); });
+  }
+  // Quinteto ideal sobre una pista en perspectiva
+  const imgIdeal = (s) => poster(async (K) => {
+    const { x, T } = K;
+    T('Quinteto ideal', 66, 350, 96, 900); T(`Jornada ${s.number}  ·  ${fmtN(s.ideal_total)} puntos`, 70, 410, 40, 700, '#ffc233');
+    const fl = x.createLinearGradient(0, 450, 0, 1250); fl.addColorStop(0, '#0c2f8c'); fl.addColorStop(1, '#1b57c4');
+    x.fillStyle = fl; x.beginPath(); x.moveTo(190, 450); x.lineTo(890, 450); x.lineTo(1040, 1250); x.lineTo(40, 1250); x.closePath(); x.fill();
+    x.fillStyle = '#ffc2338c'; x.beginPath(); x.moveTo(420, 450); x.lineTo(660, 450); x.lineTo(690, 760); x.lineTo(390, 760); x.closePath(); x.fill();
+    x.strokeStyle = '#ffffffb0'; x.lineWidth = 5; x.beginPath(); x.moveTo(190, 450); x.lineTo(890, 450); x.lineTo(1040, 1250); x.lineTo(40, 1250); x.closePath(); x.stroke();
+    x.beginPath(); x.moveTo(420, 450); x.lineTo(390, 760); x.lineTo(690, 760); x.lineTo(660, 450); x.stroke();
+    x.beginPath(); x.ellipse(540, 760, 150, 70, 0, 0, Math.PI); x.stroke();
+    x.beginPath(); x.moveTo(170, 450); x.bezierCurveTo(150, 1000, 930, 1000, 910, 450); x.stroke();
+    const spots = [[540, 640], [230, 760], [850, 760], [330, 1060], [750, 1060]];
+    for (let i = 0; i < s.ideal.length && i < 5; i++) {
+      const it = s.ideal[i], p = S.players.get(it.player_id) || {}, [cx, cy] = spots[i], cap = i === 0;
+      await K.face(p, cx, cy, cap ? 92 : 80, cap ? '#ffc233' : '#fff');
+      if (cap) { K.box(cx - 74, cy - 160, 148, 46, '#ffc233', [14, 4, 14, 4]); T('Capitán ×2', cx, cy - 127, 28, 800, '#07164a', 'center'); }
+      const by = cy + (cap ? 108 : 96);
+      K.box(cx - 150, by, 300, 104, '#07164ae6', [22, 6, 22, 6]);
+      T(pubName(it.player_id), cx, by + 46, 36, 800, '#fff', 'center', 270);
+      T(`${fmtN(idealPts(it, i))} puntos`, cx, by + 88, 30, 700, '#8fd6ff', 'center', 270);
+    }
+  });
+  // Recordatorio del cierre de la jornada
+  const imgLock = (r) => poster(async (K) => {
+    const { T } = K;
+    T('Se cierra la', 70, 350, 64, 800); T(`jornada ${r.number}`, 66, 440, 96, 900, '#ffc233');
+    K.box(70, 480, 940, 170, '#ffc233'); T('Cierre del quinteto', 112, 540, 32, 600, '#07164a');
+    T(fmtTs(r.lock_at).replace(/^./, (c) => c.toUpperCase()), 112, 612, 52, 900, '#07164a', 'left', 860);
+    const ms = S.matches.filter((m) => m.round_id === r.id && !m.postponed).sort((a, b) => `${a.match_date}${a.match_time}`.localeCompare(`${b.match_date}${b.match_time}`)).slice(0, 4);
+    const out = [...S.players.values()].filter((p) => p.active && (isAway(p) || ['lesionado', 'sancionado'].includes(p.status))).map((p) => pubName(p.id));
+    const bottom = out.length ? 1040 : 1150, h = Math.min(170, Math.floor((bottom - 760) / Math.max(1, ms.length)) - 18);
+    T('Partidos que puntúan', 70, 730, 40, 800);
+    ms.forEach((m, i) => { const y = 760 + i * (h + 18), big = h >= 140; K.box(70, y, 940, h, '#143083');
+      T(`${teamShort(m.team)}  ·  ${m.home ? 'en casa' : 'fuera'}`, 110, y + (big ? 52 : 40), big ? 32 : 28, 600, '#a9c1f5', 'left', 560);
+      T(m.rival || 'Rival por confirmar', 110, y + (big ? 112 : 82), big ? 48 : 36, 800, '#fff', 'left', 600);
+      T(m.match_date ? fmtDay(m.match_date) : 'Fecha por confirmar', 970, y + (big ? 52 : 40), big ? 32 : 28, 600, '#a9c1f5', 'right', 300);
+      T(m.match_time ? m.match_time.slice(0, 5) : '', 970, y + (big ? 118 : 84), big ? 64 : 40, 900, '#ffc233', 'right'); });
+    if (out.length) { K.box(70, 1062, 940, 110, '#4a1d2a'); T('No juegan', 110, 1104, 30, 800, '#ff9c9c'); T(out.join(', '), 110, 1150, 32, 600, '#fff', 'left', 860); }
+    K.x.strokeStyle = '#ffc233'; K.x.lineWidth = 4; K.x.beginPath(); K.x.roundRect(70, 1194, 940, 76, [30, 10, 30, 10]); K.x.stroke();
+    T('Guarda tu quinteto, elige capitán y haz la porra', 540, 1244, 34, 700, '#fff', 'center', 880);
+  });
+  // Jugador del mes (el más votado)
+  const imgMonth = (m) => poster(async (K) => {
+    const { T } = K, p = S.players.get(m.player_id) || {};
+    T('Jugador de', 70, 350, 64, 800); T(monthName(m.month), 66, 440, 96, 900, '#ffc233');
+    await K.face(p, 540, 700, 190);
+    K.box(140, 930, 800, 230, '#143083');
+    T(pubName(m.player_id), 540, 1020, 72, 900, '#fff', 'center', 740); T(teamShort(p.team), 540, 1070, 34, 600, '#a9c1f5', 'center');
+    T(`${m.votes} de ${plural(m.total, 'voto', 'votos')}`, 540, 1130, 42, 800, '#ffc233', 'center');
+  });
+  // Salón de la fama de una temporada
+  const imgHall = (h) => poster(async (K) => {
+    const { T } = K, d = h.data || {}, pod = d.podium || [], w = pod[0] || {};
+    T('Salón de la fama', 66, 350, 90, 900); T(`Temporada ${h.season}`, 70, 410, 40, 700, '#ffc233');
+    K.box(70, 450, 940, 230, '#ffc233'); T('Campeón', 112, 512, 34, 600, '#07164a'); T(w.name, 112, 600, 72, 900, '#07164a', 'left', 620);
+    T(fmtN(w.points), 970, 590, 96, 900, '#07164a', 'right', 260); T('puntos', 970, 640, 30, 600, '#07164a', 'right');
+    pod.slice(1, 3).forEach((z, i) => { const px = 70 + i * 480; K.box(px, 710, 460, 150, '#143083'); T(`${i + 2}.º`, px + 30, 768, 34, 800, '#ffc233'); T(z.name, px + 30, 822, 40, 800, '#fff', 'left', 260); T(fmtN(z.points), px + 430, 822, 40, 800, '#a9c1f5', 'right', 120); });
+    K.box(70, 890, 940, 330, '#143083'); T('Su quinteto', 112, 950, 40, 800);
+    (d.lineup || []).slice(0, 5).forEach((z, i) => T(`${z.name}${z.captain ? '  (capitán)' : ''}`, 112, 1006 + i * 46, 34, 600, '#fff', 'left', 840));
+    if (d.most_signed) T(`El más fichado: ${d.most_signed.name} (${plural(d.most_signed.times, 'vez', 'veces')})`, 540, 1262, 32, 700, '#ffc233', 'center');
+  });
+  // Lo que se puede crear ahora mismo y, si no, por qué
+  function shareItems() {
+    const r = lastScored(), s = r ? summaryOf(r.id) : null, nr = nextRound(), h = S.hall || { seasons: [], months: [] };
+    return [
+      { k: 'resumen', title: 'Resumen de la jornada', desc: 'Jugador de la jornada, quinteto ideal, quien más puntos ha hecho y quien más sube y baja.', key: s && `r${s.round_id}`, make: () => summaryImage(s), none: r ? 'Cargando el resumen…' : 'Se podrá crear cuando se puntúe la primera jornada.' },
+      { k: 'ideal', title: 'Quinteto ideal', desc: 'Los 5 mejores de la última jornada sobre la pista, con sus puntos.', key: s && s.ideal.length && `i${s.round_id}`, make: () => imgIdeal(s), none: r ? 'Cargando el resumen…' : 'Se podrá crear cuando se puntúe la primera jornada.' },
+      { k: 'cierre', title: 'Recordatorio del cierre', desc: 'Cuándo se cierra la jornada, qué partidos puntúan y quién no juega.', key: nr && `c${nr.id}${nr.lock_at}${[...S.players.values()].filter(isAway).length}`, make: () => imgLock(nr), none: 'No hay ninguna jornada abierta.' },
+      { k: 'mes', title: 'Jugador del mes', desc: 'El más votado por los participantes.', key: h.months[0] && `m${h.months[0].month}${h.months[0].votes}`, make: () => imgMonth(h.months[0]), none: 'Saldrá cuando se vote el primero, el de enero (se vota del 1 al 7 de febrero).' },
+      { k: 'fama', title: 'Salón de la fama', desc: 'El campeón de la temporada, el podio, su quinteto y el jugador más fichado.', key: h.seasons[0] && `f${h.seasons[0].season}`, make: () => imgHall(h.seasons[0]), none: 'Se crea al cerrar la temporada desde «Ligas y temporada».' },
+    ];
+  }
+  function admShare() {
+    const A = S.admin; A.imgs = A.imgs || {};
+    const items = shareItems();
+    items.forEach((it) => {
+      const cur = A.imgs[it.k];
+      if (!it.key || (cur && cur.key === it.key)) return;
+      A.imgs[it.k] = { key: it.key, loading: true };
+      it.make().then((blob) => { A.imgs[it.k] = { key: it.key, blob, url: URL.createObjectURL(blob) }; })
+        .catch(() => { A.imgs[it.k] = { key: it.key, error: true }; })
+        .finally(() => { if (view() === 'admin' && A.sec === 'share') render(); });
+    });
+    const card = (it) => { const im = it.key && A.imgs[it.k];
+      return `<div class="card share-card"><h3>${esc(it.title)}</h3><p class="small muted">${esc(it.desc)}</p>
+        <div class="share-prev">${!it.key ? `<p class="muted">${esc(it.none)}</p>` : !im || im.loading ? '<p class="loading">Creando la imagen…</p>' : im.error ? '<p class="muted">No se ha podido crear.</p>' : `<img src="${im.url}" alt="${esc(it.title)}">`}</div>
+        ${im && im.blob ? `<div class="row"><button class="btn primary small" data-img-copy="${it.k}">Copiar</button><button class="btn line small" data-img-dl="${it.k}">Descargar</button></div>` : ''}</div>`; };
+    return `<h1>Imágenes para WhatsApp</h1><p class="lead">Para la comunidad del Fantasy. «Copiar» y pégala en WhatsApp Web con Ctrl+V, o descárgala y mándala desde el móvil. Se rehacen solas cuando cambian los datos.</p>
+      <div class="share-grid">${items.map(card).join('')}</div>`;
+  }
+  function bindShare() {
+    const A = S.admin, im = (k) => (A.imgs || {})[k];
+    $$('[data-img-dl]').forEach((b) => { b.onclick = () => { const k = b.dataset.imgDl; download(im(k).blob, `fantasy-${k}.png`); }; });
+    $$('[data-img-copy]').forEach((b) => { b.onclick = async () => {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': im(b.dataset.imgCopy).blob })]); toast('Imagen copiada. Pégala en WhatsApp con Ctrl+V.'); }
+      catch { toast('Este navegador no deja copiar imágenes: usa «Descargar».'); }
+    }; });
   }
 
   // ------------------------------------------------------------------
@@ -932,7 +1069,7 @@
       <ul class="bd">${rows}<li class="tot"><span>Total</span><span>${esc(fmtN(r.points))}</span></li></ul>`;
   }
   let courtSeen = false; // la entrada de la pista solo se anima la primera vez
-  function courtHtml(slots, fixed = false) {
+  function courtHtml(slots, fixed = false, sub = null) {
     const L = COURT_LINES;
     const intro = !courtSeen; courtSeen = true;
     const spots = slots.map((s, i) => {
@@ -942,7 +1079,7 @@
       const on = !fixed && S.sel === s.slot ? ' sel' : '';
       const act = fixed ? (p ? `data-player="${p.id}"` : 'disabled') : `data-slot="${s.slot}"`;
       if (!p) return `<button class="spot empty${on}" style="${st}" ${act}>${avatar(null)}<span class="nm">Vacío</span><span class="ps">${esc(POS_LABEL[POS[i]])}</span></button>`;
-      return `<button class="spot${on}${s.captain ? ' is-cap' : ''}" style="${st}" ${act}>${avatar(p)}${s.captain ? '<span class="cap">Capitán ×2</span>' : ''}<span class="nm">${esc(p.display_name)}</span><span class="ps">${esc(POS_LABEL[POS[i]])}, ${esc(fmtM(value(p.id)))}</span></button>`;
+      return `<button class="spot${on}${s.captain ? ' is-cap' : ''}" style="${st}" ${act}>${avatar(p)}${s.captain ? '<span class="cap">Capitán ×2</span>' : ''}<span class="nm">${esc(p.display_name)}</span><span class="ps">${sub ? esc(sub(s, p)) : `${esc(POS_LABEL[POS[i]])}, ${esc(fmtM(value(p.id)))}`}</span></button>`;
     }).join('');
     return `<div class="court${intro ? ' intro' : ''}">
       <svg viewBox="0 0 100 120" aria-hidden="true">
@@ -1182,7 +1319,7 @@
   // Menú lateral, tablas ordenables y la ficha al lado de la lista.
   // ------------------------------------------------------------------
   const ADM_SECS = [
-    ['inicio', 'Resumen'], ['parts', 'Participantes'], ['rounds', 'Jornadas y puntos'], ['players', 'Jugadores y fotos'],
+    ['inicio', 'Resumen'], ['share', 'Imágenes para WhatsApp'], ['parts', 'Participantes'], ['rounds', 'Jornadas y puntos'], ['players', 'Jugadores y fotos'],
     ['avail', 'Disponibilidad'], ['market', 'Pujas y ofertas'], ['leagues', 'Ligas y temporada'], ['edits', 'Cambios de los jugadores'], ['matches', 'Calendario'], ['manual', 'Estadísticas a mano (Júnior)'], ['settings', 'Ajustes del juego'],
   ];
   const byDisplay = (a, b) => a.display_name.localeCompare(b.display_name, 'es');
@@ -1238,7 +1375,7 @@
   }
   // Grupos del menú lateral del panel (rediseño de Marc, 22/12): siempre a la vista en el ordenador
   const ADM_GROUPS = [
-    ['Control', ['inicio', 'parts', 'market', 'edits']],
+    ['Control', ['inicio', 'share', 'parts', 'market', 'edits']],
     ['Jornadas', ['rounds', 'avail', 'matches', 'manual']],
     ['El club', ['players', 'leagues', 'settings']],
   ];
@@ -1248,7 +1385,7 @@
     const A = S.admin, P = admPending();
     const wrap = (title, html) => `<h1>${esc(title)}</h1><div class="card">${html}</div>`;
     const body = {
-      inicio: () => admHome(P), parts: admParts, rounds: admRounds, avail: admAvail, market: admMarket, leagues: admLeagues, players: admPlayers, edits: admEdits,
+      inicio: () => admHome(P), share: admShare, parts: admParts, rounds: admRounds, avail: admAvail, market: admMarket, leagues: admLeagues, players: admPlayers, edits: admEdits,
       matches: () => wrap('Calendario', admMatches()), manual: () => wrap('Estadísticas a mano (Júnior)', admManual()), settings: () => wrap('Ajustes del juego', admSettings()),
     }[A.sec] || (() => admHome(P));
     return body();
@@ -1709,6 +1846,7 @@
     const ap = $('#pl-apending'); if (ap) ap.onchange = () => { A.plPending = ap.checked; render(); };
     const pe = $('[data-admpending]'); if (pe) pe.onclick = () => { A.sec = 'players'; A.plPending = true; render(); window.scrollTo(0, 0); };
     bindPartDetail();
+    bindShare();
     const avail = (id, st, away) => adminCall('admin_set_availability', { p_token: S.token, p_player: id, p_status: st, p_away: away }, `${pName(id)}: guardado.`).then(() => { A.edits = null; }).catch(() => {});
     $$('[data-av-status]').forEach((s) => { s.onchange = () => avail(Number(s.dataset.avStatus), s.value, null); });
     $$('[data-av-away]').forEach((b) => { b.onclick = () => avail(Number(b.dataset.avAway), null, !isAway(S.players.get(Number(b.dataset.avAway)))); });

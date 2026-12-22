@@ -455,3 +455,13 @@ button.link { border: 0; background: none; padding: 0; color: var(--hielo); font
 .code { font-size: 22px; letter-spacing: .12em; color: var(--oro); }
 .adm-avail select { min-height: 40px; padding: 4px 10px; width: auto; }
 .adm-avail .btn.small { min-height: 40px; min-width: 92px; }
+
+/* Imágenes para WhatsApp (panel) y quinteto ideal en la pista (Marc, 22/12) */
+.share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+.share-card { margin: 0; display: grid; gap: 10px; }
+.share-card h3, .share-card p { margin: 0; }
+.share-prev { aspect-ratio: 1080 / 1350; display: grid; place-items: center; padding: 16px; border-radius: var(--ala-s); background: #091b57; text-align: center; overflow: hidden; }
+.share-prev img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.share-card .row .btn { flex: 1; }
+.ideal-court { margin: 4px -8px 14px; }
+.ideal-court .court { max-width: 460px; }
