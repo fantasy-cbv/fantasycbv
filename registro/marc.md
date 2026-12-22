@@ -385,3 +385,8 @@
 **Pide:** si, después de registrarse desde su móvil para probar, Claude puede borrarle la cuenta para que vuelva a empezar.
 **Hecho:** sí. Cuando Marc avise, se hará con un script en `supabase/una_vez/` (subido antes a GitHub) que borra solo su cuenta y lo que cuelga de ella, y deja como estaba la ficha de jugador si se enlazó (posición, estado y foto).
 **Archivos:** ninguno.
+
+## 2026-12-22 20:20
+**Pide:** Marc se registró como «Marc Bi», no le preguntó «¿Eres tú?» y el reparto le dio su propia ficha; que si no encuentra a nadie pregunte igualmente, con la opción «no juego en el club». Además, al pujar con el quinteto lleno el botón no hacía nada ni decía por qué y el móvil hacía zoom.
+**Hecho:** `name_score` acepta el apellido a medias si el nombre coincide (`09_nombre_a_medias.sql`, también en `02`). Si no hay coincidencias, la web pregunta «¿Juegas en el CB Vila-seca?»: «No» registra sin ficha; «Sí» abre «Busca tu ficha», con buscador y todos los jugadores del club. Al pujar, el botón ya no se apaga por no haber elegido a quién vendes: avisa «Elige a quién vendes…», marca el desplegable y el texto lo explica; `touch-action: manipulation` evita el zoom por doble toque. Probado a 375 y 320 px; capturas enviadas. `09` ejecutado en la real desde origin/main.
+**Archivos:** web/app.js, web/styles.css, supabase/02_functions.sql, supabase/09_nombre_a_medias.sql.

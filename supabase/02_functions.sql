@@ -130,7 +130,8 @@ $$;
 
 -- Parecido entre un nombre escrito (w) y el de un jugador (a), ya normalizados y en palabras:
 -- 4 = idéntico; 3 = mismo nombre y algún apellido (con una letra de margen);
--- 2 = ha escrito una sola palabra y es uno de sus apellidos («Quintana», «Barba»); 0 = no es él.
+-- 2 = ha escrito una sola palabra y es uno de sus apellidos («Quintana», «Barba»);
+-- 1 = mismo nombre y el apellido escrito a medias («Marc Bi» → Marc Biesa; Marc, 22/12); 0 = no es él.
 -- Si escribe nombre y apellido, coincidir solo en uno de los dos no cuenta (Pau Garcia ≠ Laia Garcia).
 create or replace function name_score(a text[], w text[]) returns int
 language sql immutable set search_path = public, extensions as $$
@@ -140,6 +141,9 @@ language sql immutable set search_path = public, extensions as $$
          and exists (select 1 from unnest(a[2:]) x, unnest(w[2:]) y where word_close(x, y)) then 3
     when cardinality(a) > 1 and cardinality(w) = 1 and length(w[1]) >= 3
          and exists (select 1 from unnest(a[2:]) x where word_close(x, w[1])) then 2
+    when cardinality(a) > 1 and cardinality(w) > 1 and word_close(a[1], w[1])
+         and exists (select 1 from unnest(a[2:]) x, unnest(w[2:]) y
+                      where length(y) >= 2 and left(x, length(y)) = y) then 1
     else 0 end
 $$;
 

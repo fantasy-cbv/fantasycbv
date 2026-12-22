@@ -395,7 +395,7 @@
       <div class="bid-steps" role="group" aria-label="Subir o bajar la cantidad">
         ${[-1, -0.5, -0.1].map((x) => `<button type="button" class="btn ghost minus" data-add="${x}" aria-label="Restar ${esc(nf2.format(-x))} M">−${esc(nf2.format(-x))}</button>`).join('')}
         ${[0.1, 0.5, 1].map((x) => `<button type="button" class="btn ghost plus" data-add="${x}" aria-label="Sumar ${esc(nf2.format(x))} M">+${esc(nf2.format(x))}</button>`).join('')}</div>
-      <label for="bid-d">Si te lo llevas, ¿a quién vendes?</label>
+      <label for="bid-d">${holes > 0 ? 'Si te lo llevas, ¿a quién vendes?' : 'Tienes el quinteto lleno: si te lo llevas, ¿a quién vendes?'}</label>
       <select id="bid-d">${sel === null ? '<option value="none" selected>Elige a alguien…</option>' : ''}${holes > 0 ? `<option value="" ${sel === '' ? 'selected' : ''}>A nadie: tengo hueco</option>` : ''}
         ${drops.map((l) => `<option value="${l.player_id}" ${sel === l.player_id ? 'selected' : ''}>${esc(pName(l.player_id))} (cobras ${esc(fmtM(value(l.player_id)))})</option>`).join('')}</select>
       <p class="small" id="bid-t"></p><p class="err" id="bid-e" hidden></p>
@@ -410,8 +410,11 @@
       else if (a > max + 1e-9) e = `Lo máximo que se puede ofrecer es ${fmtM(max)}.`;
       else if (d != null && Math.max(0, a - got) > free + 1e-9) e = `No te llega: como mucho puedes poner ${fmtM2(free + got)}.`;
       $('#bid-e').textContent = e; $('#bid-e').hidden = !e;
-      $('#bid-t').textContent = e || d == null ? '' : `Si sale bien, tu saldo pasa de ${fmtM2(me.balance)} a ${fmtM2(Number(me.balance) + got - a)}${open.length ? ', sin contar tus otras pujas y ofertas' : ''}.`;
-      ok.disabled = !!e || d == null;
+      $('#bid-t').textContent = e ? '' : d == null ? 'Elige a quién vendes para poder pujar.' : `Si sale bien, tu saldo pasa de ${fmtM2(me.balance)} a ${fmtM2(Number(me.balance) + got - a)}${open.length ? ', sin contar tus otras pujas y ofertas' : ''}.`;
+      // Sin elegir a quién vende el botón no se apaga: al tocarlo se le dice qué falta (en el móvil,
+      // tocar un botón apagado no hacía nada y el doble toque acababa en zoom)
+      ok.disabled = !!e;
+      dr.classList.toggle('need', d == null);
       // No se puede bajar de su valor ni pasar del máximo de una oferta
       $$('[data-add]').forEach((b) => { const x = Number(b.dataset.add); b.disabled = a != null && (x < 0 ? a <= v + 1e-9 : a >= max - 1e-9); });
       return { a, d };
@@ -422,6 +425,7 @@
       inp.value = nf2.format(n).replace(/\./g, ''); check(); }; });
     const send = async (fn) => { $$('#sheet-body button').forEach((b) => { b.disabled = true; }); try { await fn(); } catch (x) { if (!$('#bid-e')) return; $('#bid-e').textContent = x.message; $('#bid-e').hidden = false; $$('#sheet-body button').forEach((b) => { b.disabled = false; }); } };
     ok.onclick = () => { const { a, d } = check(); if (ok.disabled) return;
+      if (d == null) { $('#bid-e').textContent = 'Elige a quién vendes si te lo llevas: tienes el quinteto lleno.'; $('#bid-e').hidden = false; dr.focus(); return; }
       send(() => (seller ? act('make_offer', { p_seller: seller.id, p_player: pid, p_amount: a, p_drop: d || null }, `Oferta enviada a ${seller.name}.`)
         : act('place_bid', { p_player: pid, p_amount: a, p_drop: d || null }, `Puja por ${p.display_name}: ${fmtM2(a)}. Se resuelve a las 12:00.`))); };
     if (old) $('#bid-x').onclick = () => send(() => (seller ? act('cancel_offer', { p_id: old.id }, 'Oferta retirada.') : act('cancel_bid', { p_player: pid }, 'Puja retirada.')));
@@ -896,8 +900,10 @@
           if (pin !== $('#f-pin2').value.trim()) throw new Error('Los dos PIN no coinciden.');
           // Antes de registrar, buscar si es un jugador del club con un nombre parecido
           const cands = await rpc('find_players_for_name', { p_name: name });
-          if (cands && cands.length) { btn.disabled = false; askWhichPlayer(name, pin, cands); return; }
-          await finishLogin(await rpc('register', { p_name: name, p_pin: pin, p_player_id: null }), true);
+          btn.disabled = false;
+          // Siempre se pregunta: si no lo encontramos por el nombre, «¿Juegas en el club?» (Marc, 22/12)
+          if (cands && cands.length) askWhichPlayer(name, pin, cands); else askClub(name, pin);
+          return;
         } else {
           const res = await rpc('login', { p_name: name, p_pin: pin });
           if (res && res.error) throw new Error(res.error);
@@ -962,9 +968,41 @@
   }
 
   // «¿Eres tú?»: enlaza la cuenta con su ficha de jugador aunque el nombre no sea idéntico
-  function askWhichPlayer(name, pin, cands) {
-    const one = cands.length === 1;
+  // No lo hemos encontrado por el nombre: que diga si juega en el club, para que el reparto
+  // no le dé su propia ficha (pasaba si escribía el apellido a medias o con otra grafía)
+  function askClub(name, pin) {
+    if (name.split(/\s+/).length < 2) {
+      const err = $('#login-err'); err.textContent = 'Escribe tu nombre y tu primer apellido (por ejemplo, Pol Roldan).'; err.hidden = false;
+      $('#f-name').focus();
+      return;
+    }
+    openSheet(`<div class="coinc">
+      <img class="coinc-icon" src="escudo.png" alt="">
+      <h2>¿Juegas en el CB Vila-seca?</h2>
+      <p class="coinc-lead">Si juegas en algún equipo del club, unimos tu cuenta a tu ficha: así nadie te pone en su quinteto sin querer y tú no te puedes fichar a ti.</p>
+      <button type="button" class="btn primary block" data-club-yes>Sí, juego en el club</button>
+      <button type="button" class="btn line block" data-club-no>No, no juego en el club</button>
+      <p id="pick-err" class="err" hidden></p>
+    </div>`);
+    $('[data-club-yes]').onclick = () => {
+      const all = [...S.players.values()].filter((p) => p.active)
+        .sort((a, b) => a.display_name.localeCompare(b.display_name, 'es'))
+        .map((p) => ({ id: p.id, team: p.team, dorsal: p.dorsal, display_name: p.display_name }));
+      askWhichPlayer(name, pin, all, true);
+    };
+    $('[data-club-no]').onclick = async () => {
+      $$('.coinc button').forEach((x) => { x.disabled = true; });
+      try { const res = await rpc('register', { p_name: name, p_pin: pin, p_player_id: 0 }); closeSheet(); await finishLogin(res, true); }
+      catch (ex) { const e2 = $('#pick-err'); e2.textContent = ex.message; e2.hidden = false; $$('.coinc button').forEach((x) => { x.disabled = false; }); }
+    };
+  }
+
+  function askWhichPlayer(name, pin, cands, all) {
+    const one = !all && cands.length === 1;
     let sel = one ? Number(cands[0].id) : null;
+    let q = '';
+    const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const shown = () => { const k = norm(q); return k ? cands.filter((c) => norm(c.display_name).includes(k)) : cands; };
     const team = (t) => { const x = S.teams.get(t) || {}; return x.short || x.name || t; };
     const card = (c) => {
       const p = S.players.get(Number(c.id)) || { display_name: c.display_name };
@@ -978,15 +1016,19 @@
       const chosen = cands.find((c) => Number(c.id) === sel);
       openSheet(`<div class="coinc">
         <img class="coinc-icon" src="escudo.png" alt="">
-        <h2>${one ? '¡Hemos encontrado una coincidencia!' : `Hemos encontrado ${cands.length} coincidencias`}</h2>
-        <p class="coinc-lead">${one ? 'Puede que seas tú.' : 'Puede que seas una de estas personas.'} Si juegas en el club, unimos tu cuenta a tu ficha. Eso sí: no podrás ficharte a ti.</p>
-        <div class="coinc-list">${cands.map(card).join('')}</div>
+        <h2>${all ? 'Busca tu ficha' : one ? '¡Hemos encontrado una coincidencia!' : `Hemos encontrado ${cands.length} coincidencias`}</h2>
+        <p class="coinc-lead">${all ? 'Toca tu nombre en la lista de jugadores del club.' : `${one ? 'Puede que seas tú.' : 'Puede que seas una de estas personas.'} Si juegas en el club, unimos tu cuenta a tu ficha.`} Eso sí: no podrás ficharte a ti.</p>
+        ${all ? `<input id="coinc-q" class="coinc-q" type="search" placeholder="Escribe tu nombre" autocomplete="off" value="${esc(q)}">` : ''}
+        <div class="coinc-list" id="coinc-list">${shown().map(card).join('') || '<p class="small muted">No hay nadie con ese nombre.</p>'}</div>
         <button type="button" class="btn primary block coinc-yes" data-yes ${chosen ? '' : 'disabled'}>${chosen ? `Sí, soy ${esc(chosen.display_name.split(' ')[0])}` : 'Elige tu ficha'}</button>
         ${chosen ? `<p class="coinc-note">Entrarás en la liga como <b>${esc(chosen.display_name)}</b>.</p>` : ''}
-        <button type="button" class="btn line block" data-no>${one ? 'No, no soy yo' : 'No estoy en la lista'}</button>
+        <button type="button" class="btn line block" data-no>${one ? 'No, no soy yo' : all ? 'No estoy en la lista: no juego en el club' : 'No estoy en la lista'}</button>
         <p id="pick-err" class="err" hidden></p>
       </div>`);
-      $$('[data-pick]').forEach((b) => { b.onclick = () => { sel = Number(b.dataset.pick); draw(); }; });
+      const bindPicks = () => $$('[data-pick]').forEach((b) => { b.onclick = () => { sel = Number(b.dataset.pick); draw(); }; });
+      bindPicks();
+      const qi = $('#coinc-q');
+      if (qi) qi.oninput = () => { q = qi.value; $('#coinc-list').innerHTML = shown().map(card).join('') || '<p class="small muted">No hay nadie con ese nombre.</p>'; bindPicks(); };
       $('[data-yes]').onclick = () => go(sel);
       $('[data-no]').onclick = () => {
         // Con una sola palabra no basta para apuntarse: hay que volver y completar el nombre

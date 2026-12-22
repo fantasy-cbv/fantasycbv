@@ -100,7 +100,7 @@ b, strong { font-weight: 700; }
 
 /* Formularios */
 label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 5px; }
-input[type=text], input[type=number], input[type=password], input[type=date], input[type=time], input[type=datetime-local], select, textarea {
+input[type=text], input[type=search], input[type=number], input[type=password], input[type=date], input[type=time], input[type=datetime-local], select, textarea {
   width: 100%; border: 1.5px solid var(--line); border-radius: var(--ala-s); padding: 10px 14px; background: #091b57; min-height: 50px; font-size: 16px;
 }
 select option { background: #091b57; color: var(--ink); }
@@ -621,3 +621,12 @@ input.bid-amount { font-size: 28px; font-weight: 800; text-align: center; font-v
 .bid-steps .plus { color: var(--green-t); }
 .bid-steps .plus:nth-child(4) { grid-column: 5; }
 .bid-steps .btn[disabled] { color: #5f74a8; box-shadow: none; background: #0a1d5c; }
+
+/* ¿Juegas en el club? Buscador de la ficha (Marc, 22/12) */
+.coinc [data-club-no] { margin-top: 12px; }
+.coinc-q { margin: 0 0 12px; }
+.coinc #coinc-list { max-height: 46vh; overflow-y: auto; }
+
+/* Sin zoom al tocar dos veces un botón en el móvil; aviso de a quién vende (Marc, 22/12) */
+html { touch-action: manipulation; }
+select.need { border-color: var(--oro); }
