@@ -370,3 +370,8 @@
 **Pide:** qué más falta para lanzar la app.
 **Hecho:** revisada la base real: 28 jugadores activos (15 SF, 13 SM), 27 sin posición; calendario 2027 con 13 partidos del SM y solo 1 del SF; Júnior y cadetes sin plantilla ni calendario; 1 participante. Lista dada a Marc: equipos y calendarios, posiciones, ensayo de una jornada completa en la real, prueba en móviles, mensaje de lanzamiento.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:45
+**Pide:** aclara que la posición y la foto las pondrá cada jugador al registrarse, así que no es un problema.
+**Hecho:** quitado de la lista de pendientes. Queda: calendarios y plantillas, ensayo de una jornada en la real, prueba en móviles y mensaje de lanzamiento.
+**Archivos:** ninguno.
