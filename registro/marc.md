@@ -325,3 +325,8 @@
 **Pide:** comprobación de lo anterior y un correo para pedir a la federación (FCBQ) acceso a horarios, resultados y actas para recogerlos automáticamente.
 **Hecho:** `supabase/08_actas_y_fotos_menores.sql` ejecutado en la real desde origin/main (commit 36db482). Comprobado: fórmula nueva guardada, los 3 equipos con `has_pm_min = false`, y siguen existiendo `admin_participant_detail`, `find_players_for_name`, `admin_set_photo` y `set_my_player_info`. Reglas en la real sin +/- ni minutos; captura enviada. Redactado el correo a la FCBQ (en catalán) para que lo envíe Marc; no se ha enviado nada.
 **Archivos:** ninguno.
+
+## 2026-12-22 18:40
+**Pide:** el correo a la FCBQ sin el nombre del club (no puede hablar en nombre del club).
+**Hecho:** correo reescrito a título personal, sin nombrar el club ni decir que lo envía en su nombre. No se ha enviado nada.
+**Archivos:** ninguno.
