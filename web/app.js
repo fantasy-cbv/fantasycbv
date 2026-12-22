@@ -149,6 +149,8 @@
   // Puntos, valores y desglose (misma fórmula que el servidor)
   // ------------------------------------------------------------------
   const W = () => S.settings.weights || {};
+  // Todo lo que no es sénior son menores (Júnior y cadetes): su foto solo la sube el propio jugador
+  const isMinor = (team) => !!team && team !== 'SM' && team !== 'SF';
   const roundOf = (id) => S.rounds.find((r) => r.id === id);
   // Las claves nuevas de la fórmula (21/12) son opcionales: sin ellas se calcula como antes
   const wNum = (v, d) => (v == null ? d : Number(v));
@@ -182,9 +184,9 @@
     L.push([`Tiros libres fallados: ${g.tl_missed}${wNum(w.tl_per, 1) > 1 ? ` (resta cada ${fmtN(w.tl_per)})` : ''}`, tlPts(g, w)]);
     L.push([`${g.fouls} ${g.fouls === 1 ? 'falta personal' : 'faltas personales'}${freeFouls(w) && g.fouls ? ` (las ${fmtN(freeFouls(w))} primeras no restan)` : ''}`, foulPts(g, w)]);
     if (g.fouls >= 5) L.push(['Eliminado por 5 faltas', w.fouled_out]);
-    if (g.plus_minus != null) L.push([`+/- de ${fmtSigned(g.plus_minus)}${w.pm_cap != null ? ` (como mucho ±${fmtN(w.pm_cap)})` : ''}`, pmPts(g, w)]);
+    if (g.plus_minus != null && Number(w.pm_per10)) L.push([`+/- de ${fmtSigned(g.plus_minus)}${w.pm_cap != null ? ` (como mucho ±${fmtN(w.pm_cap)})` : ''}`, pmPts(g, w)]);
     L.push(['Ha jugado', w.played]);
-    if (g.minutes != null) L.push([`${g.minutes} minutos${g.minutes > 20 ? ' (más de 20)' : ''}`, g.minutes > 20 ? w.min20 : 0]);
+    if (g.minutes != null && Number(w.min20)) L.push([`${g.minutes} minutos${g.minutes > 20 ? ' (más de 20)' : ''}`, g.minutes > 20 ? w.min20 : 0]);
     L.push([g.win ? (shortWin(g, w) ? `Victoria (menos de ${fmtN(w.win_min)} minutos)` : 'Victoria') : 'Derrota', winPts(g, w)]);
     if (Number(g.adj)) L.push([`Ajuste del administrador: ${g.adj_reason || 'sin motivo'}`, Number(g.adj), 'adj']);
     return L;
@@ -617,8 +619,8 @@
     const pct = Math.max(0, Math.min(100, Math.round(100 * res.points / s.ideal_total)));
     return `<div class="vs"><p><b>Frente al ideal:</b> ${esc(fmtN(res.points))} de ${esc(fmtN(s.ideal_total))} puntos (${pct} %). ${hit ? `Tenías a ${hit} de los 5 mejores.` : 'No tenías a ninguno de los 5 mejores.'}</p><div class="meter"><i style="width:${pct}%"></i></div></div>`;
   }
-  // Los del Júnior son menores: en la imagen, que sale del club, solo va el nombre de pila
-  const pubName = (pid) => { const p = S.players.get(pid) || {}; return p.team === 'JF' ? String(p.display_name).split(' ')[0] : p.display_name || ''; };
+  // Los del Júnior y los cadetes son menores: en la imagen, que sale del club, solo va el nombre de pila
+  const pubName = (pid) => { const p = S.players.get(pid) || {}; return isMinor(p.team) ? String(p.display_name).split(' ')[0] : p.display_name || ''; };
   async function summaryImage(s) {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
     const x = c.getContext('2d');
@@ -924,7 +926,7 @@
   const STATUS_HELP = { disponible: 'Puedo jugar con normalidad.', duda: 'No sé si podré jugar el próximo partido.', lesionado: 'Estoy lesionado y no puedo jugar.', sancionado: 'Tengo un partido de sanción.' };
   function playerSetup(step, onDone) {
     const p = S.players.get(S.me.player_id);
-    const steps = ['position', 'status'].concat(p.team === 'JF' ? [] : ['photo']);
+    const steps = ['position', 'status', 'photo'];
     if (step >= steps.length) { closeSheet(); render(); if (onDone) onDone(); return; }
     const field = steps[step];
     const head = `<p class="setup-step">Paso ${step + 1} de ${steps.length}</p>`;
@@ -938,7 +940,7 @@
       body = `<h2>¿Cómo estás ahora?</h2><p class="coinc-lead">Lo verá todo el mundo en tu ficha. Lo puedes cambiar cuando quieras desde Mi quinteto.</p>
         <div class="coinc-list">${Object.entries(STATUS_LABEL).map(([k, l]) => opt(k, l, STATUS_HELP[k], p.status === k)).join('')}</div>`;
     } else {
-      body = `<h2>Sube tu foto</h2><p class="coinc-lead">Una foto de cara, como la de una ficha. Se recorta en cuadrado y se reduce sola.</p>
+      body = `<h2>Sube tu foto</h2><p class="coinc-lead">Es opcional. Una foto de cara, como la de una ficha: la verá todo el mundo en el juego y en las imágenes del club. Si no la subes, sale tu camiseta con el dorsal.</p>
         <div class="setup-photo">${avatar(p)}<label class="btn primary block setup-file">Elegir foto<input type="file" id="setup-photo" accept="image/*" hidden></label></div>`;
     }
     openSheet(`<div class="coinc setup">${head}${body}<p id="setup-err" class="err" hidden></p>
@@ -1017,7 +1019,7 @@
   // ------------------------------------------------------------------
   function myPlayerNotice(pid) {
     const p = S.players.get(pid);
-    return `<div class="notice"><b>Juegas en el club como ${esc(pName(pid))}</b>, así que no puedes ficharte.${p && isAway(p) ? ` <b>Has avisado de que no juegas la jornada ${esc(nextRound().number)}.</b>` : ''}${p ? ` Tu ficha: ${esc(p.position ? POS_LABEL[p.position] : 'sin posición')}, ${esc(STATUS_LABEL[p.status].toLowerCase())}${p.team === 'JF' ? '' : p.photo ? ', con foto' : ', sin foto'}.
+    return `<div class="notice"><b>Juegas en el club como ${esc(pName(pid))}</b>, así que no puedes ficharte.${p && isAway(p) ? ` <b>Has avisado de que no juegas la jornada ${esc(nextRound().number)}.</b>` : ''}${p ? ` Tu ficha: ${esc(p.position ? POS_LABEL[p.position] : 'sin posición')}, ${esc(STATUS_LABEL[p.status].toLowerCase())}${p.photo ? ', con foto' : ', sin foto'}.
       <div class="row end">${nextRound() ? `<button class="btn ${isAway(p) ? 'primary' : 'ghost'} small" id="my-away">${isAway(p) ? 'Al final sí juego' : 'Este finde no juego'}</button>` : ''}<button class="btn ghost small" id="my-data">Cambiar mis datos</button></div>` : ''}</div>`;
   }
   function viewQuinteto() {
@@ -1350,8 +1352,8 @@
         <details class="rule"><summary>«Este finde no juego»</summary><p>Si juegas en el club, avísalo desde Mi quinteto: todos lo verán en tu ficha y en el mercado. Se quita solo al pasar la jornada.</p></details>
         <details class="rule"><summary>Jugador del mes</summary><p>Del día 1 al 7 se vota el del mes anterior, un voto por cuenta. No te puedes votar a ti mismo.</p></details>
         <details class="rule"><summary>10. Jugadores es solo para consultar</summary><p>Desde esa pestaña no se ficha ni se vende.</p></details></div>
-      <div class="card"><h2>Cómo se puntúa cada partido</h2><p class="small muted">Los datos salen de Basquet Hero (sénior) y del acta (Júnior, metido a mano). En la ficha de cada jugador puedes ver el desglose de cada partido.</p>
-        <table class="tbl score-tbl">${row('Cada punto anotado', fmtSigned(w.pt))}${row('Cada triple anotado (extra)', fmtSigned(w.triple))}${row(wNum(w.tl_per, 1) > 1 ? `Cada ${fmtN(w.tl_per)} tiros libres fallados` : 'Cada tiro libre fallado', fmtSigned(w.tl_fail))}${row(freeFouls(w) ? `Cada falta a partir de la ${fmtN(freeFouls(w) + 1)}.ª` : 'Cada falta personal', fmtSigned(w.foul))}${row('Eliminado por 5 faltas (extra)', fmtSigned(w.fouled_out))}${row('+/- del jugador (sénior)', `${fmtSigned(w.pm_per10)} por cada 10${w.pm_cap != null ? `, como mucho ±${fmtN(w.pm_cap)}` : ''}`)}${row('Haber jugado', fmtSigned(w.played))}${row('Más de 20 minutos (sénior)', fmtSigned(w.min20))}${row('Victoria del equipo', w.win_min != null ? `${fmtSigned(w.win)} con ${fmtN(w.win_min)} minutos o más; ${fmtSigned(wNum(w.win_short, w.win))} con menos` : fmtSigned(w.win))}${row('Capitán', '×2')}</table>
+      <div class="card"><h2>Cómo se puntúa cada partido</h2><p class="small muted">Los datos salen del acta de cada partido. En la ficha de cada jugador puedes ver el desglose de cada partido.</p>
+        <table class="tbl score-tbl">${row('Cada punto anotado', fmtSigned(w.pt))}${row('Cada triple anotado (extra)', fmtSigned(w.triple))}${row(wNum(w.tl_per, 1) > 1 ? `Cada ${fmtN(w.tl_per)} tiros libres fallados` : 'Cada tiro libre fallado', fmtSigned(w.tl_fail))}${row(freeFouls(w) ? `Cada falta a partir de la ${fmtN(freeFouls(w) + 1)}.ª` : 'Cada falta personal', fmtSigned(w.foul))}${row('Eliminado por 5 faltas (extra)', fmtSigned(w.fouled_out))}${Number(w.pm_per10) ? row('+/- del jugador', `${fmtSigned(w.pm_per10)} por cada 10${w.pm_cap != null ? `, como mucho ±${fmtN(w.pm_cap)}` : ''}`) : ''}${row('Haber jugado', fmtSigned(w.played))}${Number(w.min20) ? row('Más de 20 minutos', fmtSigned(w.min20)) : ''}${row('Victoria del equipo', w.win_min != null && Number(w.min20) ? `${fmtSigned(w.win)} con ${fmtN(w.win_min)} minutos o más; ${fmtSigned(wNum(w.win_short, w.win))} con menos` : fmtSigned(w.win))}${row('Capitán', '×2')}</table>
         <p class="small muted" style="margin-top:8px">Si un administrador corrige unos puntos, el ajuste y su motivo se ven en el desglose.</p></div>
       ${S.me ? '' : '<a class="btn primary block" href="#quinteto">Volver</a>'}`;
   }
@@ -1365,7 +1367,7 @@
   // ------------------------------------------------------------------
   const ADM_SECS = [
     ['inicio', 'Resumen'], ['share', 'Imágenes para WhatsApp'], ['parts', 'Participantes'], ['rounds', 'Jornadas y puntos'], ['players', 'Jugadores y fotos'],
-    ['avail', 'Disponibilidad'], ['market', 'Pujas y ofertas'], ['leagues', 'Ligas y temporada'], ['edits', 'Cambios de los jugadores'], ['matches', 'Calendario'], ['manual', 'Estadísticas a mano (Júnior)'], ['settings', 'Ajustes del juego'],
+    ['avail', 'Disponibilidad'], ['market', 'Pujas y ofertas'], ['leagues', 'Ligas y temporada'], ['edits', 'Cambios de los jugadores'], ['matches', 'Calendario'], ['manual', 'Estadísticas de las actas'], ['settings', 'Ajustes del juego'],
   ];
   const byDisplay = (a, b) => a.display_name.localeCompare(b.display_name, 'es');
   function admLoad() {
@@ -1400,7 +1402,7 @@
       flagged: parts.filter((x) => x.flags.length),
       toScore: rounds.filter((r) => r.status !== 'scored' && S.snapshots.has(r.id) && r.unlock_at && now() >= new Date(r.unlock_at).getTime()),
       noPos: active.filter((p) => !p.position),
-      noPhoto: active.filter((p) => !p.photo),
+      noPhoto: active.filter((p) => !p.photo && !isMinor(p.team)),
       recentEdits: (S.admin.edits || []).filter((e) => new Date(e.at).getTime() >= week),
     };
   }
@@ -1431,7 +1433,7 @@
     const wrap = (title, html) => `<h1>${esc(title)}</h1><div class="card">${html}</div>`;
     const body = {
       inicio: () => admHome(P), share: admShare, parts: admParts, rounds: admRounds, avail: admAvail, market: admMarket, leagues: admLeagues, players: admPlayers, edits: admEdits,
-      matches: () => wrap('Calendario', admMatches()), manual: () => wrap('Estadísticas a mano (Júnior)', admManual()), settings: () => wrap('Ajustes del juego', admSettings()),
+      matches: () => wrap('Calendario', admMatches()), manual: () => wrap('Estadísticas de las actas', admManual()), settings: () => wrap('Ajustes del juego', admSettings()),
     }[A.sec] || (() => admHome(P));
     return body();
   }
@@ -1442,7 +1444,7 @@
     const count = { parts: P.flagged.length, rounds: P.toScore.length, players: new Set([...P.noPos, ...P.noPhoto]).size, edits: P.recentEdits.length };
     const label = Object.fromEntries(ADM_SECS);
     const sec = (k) => { const on = v === 'admin' && A.sec === k;
-      return `<button class="adm-nav-btn${on ? ' on' : ''}" data-admsec="${k}" ${on ? 'aria-current="page"' : ''}><span>${esc(k === 'manual' ? 'Estadísticas del Júnior' : label[k])}</span>${count[k] ? `<span class="adm-count">${count[k]}</span>` : ''}</button>`; };
+      return `<button class="adm-nav-btn${on ? ' on' : ''}" data-admsec="${k}" ${on ? 'aria-current="page"' : ''}><span>${esc(label[k])}</span>${count[k] ? `<span class="adm-count">${count[k]}</span>` : ''}</button>`; };
     const next = nextRound();
     return `<div class="adm-desk">
       <nav class="adm-nav" aria-label="Panel de administrador">
@@ -1476,7 +1478,7 @@
         <div class="card"><h3>Avisos de participantes</h3>
           ${loadingP ? '<p class="loading">Cargando…</p>' : P.flagged.length ? P.flagged.map((x) => `<button class="adm-item" data-admpart="${esc(x.id)}"><b>${esc(x.name)}</b>${x.flags.map((fl) => `<span class="small">${esc(fl.text)}</span>`).join('')}</button>`).join('') : '<p class="small muted">Nadie tiene avisos.</p>'}</div>
         <div class="card"><h3>Jornadas</h3>
-          ${P.toScore.map((r) => `<button class="adm-item" data-admround="${r.id}"><b class="warn-t">Jornada ${esc(r.number)}: lista para puntuar</b><span class="small">Ya se han jugado sus partidos. Revisa el Júnior y puntúala.</span></button>`).join('')}
+          ${P.toScore.map((r) => `<button class="adm-item" data-admround="${r.id}"><b class="warn-t">Jornada ${esc(r.number)}: lista para puntuar</b><span class="small">Ya se han jugado sus partidos. Mete las actas y puntúala.</span></button>`).join('')}
           ${locked ? `<button class="adm-item" data-admround="${locked.id}"><b>Jornada ${esc(locked.number)}: en juego</b><span class="small">Se cerró el ${esc(fmtTs(locked.lock_at))}.</span></button>` : ''}
           ${next ? `<button class="adm-item" data-admround="${next.id}"><b>Jornada ${esc(next.number)}: abierta</b><span class="small">Se cierra el ${esc(fmtTs(next.lock_at))}.</span></button>` : ''}
           ${!P.toScore.length && !locked && !next ? '<p class="small muted">No hay jornadas pendientes.</p>' : ''}</div>
@@ -1551,7 +1553,7 @@
     return `<h2>Jornada ${esc(r.number)}</h2><p class="small muted">Semana del ${esc(fmtDay(r.week_start))} · ${esc(roundState(r))} · cierre ${esc(fmtTs(r.lock_at))}</p>
       <h3>Partidos</h3>${matches.map((m) => `<div class="adm-line"><span><b>${esc(teamShort(m.team))}</b> ${m.home ? 'vs' : '@'} ${esc(m.rival || '?')}</span><span class="small muted">${esc(m.match_date || 'sin fecha')} ${esc((m.match_time || '').slice(0, 5))}${m.result ? ` · ${esc(m.result)}` : ''}</span></div>`).join('')}
       <h3>Puntos de cada jugador</h3>
-      ${games.length ? `<table class="tbl"><tr><th>Jugador</th><th class="n">Puntos</th><th></th></tr>${games.map((g) => `<tr><td>${esc(pName(g.player_id))}${Number(g.adj) ? ` <span class="small muted">(ajuste ${esc(fmtSigned(g.adj))})</span>` : ''}</td><td class="n">${esc(fmtN(gPoints(g)))}</td><td>${g.frozen_points == null ? `<button class="btn ghost small" data-adjust="${g.id}">Ajustar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="small muted">Todavía no hay estadísticas de esta jornada. Las de los sénior llegan solas el lunes por la mañana; las del Júnior se meten en «Estadísticas a mano».</p>'}
+      ${games.length ? `<table class="tbl"><tr><th>Jugador</th><th class="n">Puntos</th><th></th></tr>${games.map((g) => `<tr><td>${esc(pName(g.player_id))}${Number(g.adj) ? ` <span class="small muted">(ajuste ${esc(fmtSigned(g.adj))})</span>` : ''}</td><td class="n">${esc(fmtN(gPoints(g)))}</td><td>${g.frozen_points == null ? `<button class="btn ghost small" data-adjust="${g.id}">Ajustar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="small muted">Todavía no hay estadísticas de esta jornada. Se meten con las actas, en «Estadísticas de las actas».</p>'}
       <label>Cambiar hora de cierre (vacío = automática)</label>
       <div class="row"><input type="datetime-local" id="lock-${r.id}" style="flex:1"><button class="btn line small" data-setlock="${r.id}">Guardar</button></div>
       <div class="row end" style="margin-top:12px"><button class="btn primary" data-score="${r.id}" ${canScore ? '' : 'disabled'}>${r.status === 'scored' ? 'Ya puntuada' : canScore ? 'Puntuar jornada y pagar premios' : 'Se podrá puntuar tras el cierre'}</button></div>`;
@@ -1574,7 +1576,7 @@
           ${team.has_pm_min ? `<td><input type="number" data-k="plus_minus" value="${x && x.plus_minus != null ? esc(x.plus_minus) : ''}"></td><td><input type="number" min="0" data-k="minutes" value="${x && x.minutes != null ? esc(x.minutes) : ''}"></td>` : ''}</tr>`; }).join('')}</table></div>
         <div class="row end" style="margin-top:10px"><button class="btn primary" id="mn-save">Guardar estadísticas</button></div>` : '<p class="muted">Este equipo no tiene jugadores. Añádelos en «Jugadores y fotos».</p>';
     }
-    return `<p class="small muted">Para el Júnior (o para corregir un partido que no salga en Basquet Hero). Primero crea el partido en «Calendario».</p>
+    return `<p class="small muted">Los datos de cada acta: de todos los equipos. Primero crea el partido en «Calendario».</p>
       <div class="grid2"><div><label>Equipo</label><select id="mn-team">${teams.map((t) => `<option value="${esc(t.id)}" ${t.id === m.team ? 'selected' : ''}>${esc(t.short)}</option>`).join('')}</select></div>
       <div><label>Partido</label><select id="mn-match"><option value="">Elige partido…</option>${matches.map((x) => `<option value="${x.id}" ${x.id === m.match ? 'selected' : ''}>J${esc(x.league_j)} · ${esc(x.rival || '?')}${x.match_date ? ` · ${esc(x.match_date)}` : ''}</option>`).join('')}</select></div></div>
       ${table}`;
@@ -1610,7 +1612,7 @@
     const all = [...S.players.values()];
     let list = all.filter((p) => p.active);
     if (A.plTeam) list = list.filter((p) => p.team === A.plTeam);
-    if (A.plPending) list = list.filter((p) => !p.position || !p.photo);
+    if (A.plPending) list = list.filter((p) => !p.position || (!p.photo && !isMinor(p.team)));
     const q = (A.plQ || '').trim().toLowerCase();
     if (q) list = list.filter((p) => p.display_name.toLowerCase().includes(q));
     list.sort(byDisplay);
@@ -1637,7 +1639,7 @@
   function playerForm(pid) {
     const p = pid ? S.players.get(pid) : null;
     openSheet(`<h2>${p ? 'Editar jugador' : 'Nuevo jugador'}</h2>
-      ${p ? `<div class="row">${avatar(p)}<div><input type="file" id="p-photo" accept="image/*"><p class="small muted">Se recorta en cuadrado y se reduce automáticamente.</p>${p.photo ? '<button class="btn ghost small" id="p-nophoto">Quitar foto</button>' : ''}</div></div>` : `
+      ${p ? `<div class="row">${avatar(p)}<div>${isMinor(p.team) ? '<p class="small muted">Es menor de edad: su foto solo la puede subir él mismo desde su cuenta. Aquí solo se puede quitar.</p>' : '<input type="file" id="p-photo" accept="image/*"><p class="small muted">Se recorta en cuadrado y se reduce automáticamente.</p>'}${p.photo ? '<button class="btn ghost small" id="p-nophoto">Quitar foto</button>' : ''}</div></div>` : `
         <div class="grid2"><div><label>Equipo</label><select id="p-team">${[...S.teams.values()].map((t) => `<option value="${esc(t.id)}">${esc(t.short)}</option>`).join('')}</select></div>
         <div><label>Dorsal</label><input id="p-dorsal" type="text"></div></div>`}
       <label>Nombre que muestra la app</label><input id="p-name" type="text" value="${esc(p ? p.display_name : '')}">
@@ -1654,7 +1656,7 @@
       ? adminCall('admin_save_player', { p_token: S.token, p_id: p.id, p_display: $('#p-name').value, p_position: $('#p-pos').value, p_status: $('#p-status').value, p_active: null }, 'Jugador guardado.')
       : adminCall('admin_add_player', { p_token: S.token, p_team: $('#p-team').value, p_dorsal: $('#p-dorsal').value, p_name: $('#p-name').value, p_position: $('#p-pos').value }, 'Jugador añadido.'));
     if (p) {
-      $('#p-photo').onchange = async (e) => {
+      if ($('#p-photo')) $('#p-photo').onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
         try { await adminCall('admin_set_photo', { p_token: S.token, p_id: p.id, p_photo: await shrink(f) }, 'Foto guardada.', true); playerForm(p.id); } catch (er) { toast(er.message); }
       };
@@ -1904,7 +1906,7 @@
     $$('[data-score]').forEach((b) => { b.onclick = () => {
       const r = roundOf(Number(b.dataset.score));
       const noRes = S.matches.filter((m) => m.round_id === r.id && !m.postponed && !/^\s*\d+\s*-\s*\d+\s*$/.test(m.result || '')).map((m) => teamShort(m.team));
-      openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p><p class="small muted">Comprueba antes que están las estadísticas del Júnior.</p>${noRes.length ? `<p class="notice warn"><b>Falta el resultado de ${esc(noRes.join(', '))}.</b> Sin él, la porra de ese partido no se paga. Se pone en Calendario.</p>` : ''}<div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
+      openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p><p class="small muted">Comprueba antes que están metidas las actas de todos los partidos.</p>${noRes.length ? `<p class="notice warn"><b>Falta el resultado de ${esc(noRes.join(', '))}.</b> Sin él, la porra de ese partido no se paga. Se pone en Calendario.</p>` : ''}<div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
       $('#do-score').onclick = () => adminCall('admin_score_round', { p_token: S.token, p_round: r.id }, 'Jornada puntuada.');
     }; });
     $$('[data-setlock]').forEach((b) => { b.onclick = () => { const val = $(`#lock-${b.dataset.setlock}`).value; adminCall('admin_set_lock', { p_token: S.token, p_round: Number(b.dataset.setlock), p_lock: val ? new Date(val).toISOString() : null }, 'Bloqueo guardado.'); }; });
@@ -1919,7 +1921,7 @@
     const pa = $('#pl-add'); if (pa) pa.onclick = () => playerForm(null);
     $$('[data-admpart]').forEach((b) => { b.onclick = () => openAdminParticipant(b.dataset.admpart); });
     const pq = $('#parts-q'); if (pq) pq.oninput = () => { S.admin.partQ = pq.value; render(); const n = $('#parts-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
-    const sw = $('#save-w'); if (sw) sw.onclick = () => { const w = {}; $$('[data-w]').forEach((i) => { w[i.dataset.w] = Number(i.value); }); adminCall('admin_set_setting', { p_token: S.token, p_key: 'weights', p_value: w }, 'Fórmula guardada.').catch(() => {}); };
+    const sw = $('#save-w'); if (sw) sw.onclick = () => { const w = {}; $$('[data-w]').forEach((i) => { if (i.value.trim() !== '') w[i.dataset.w] = Number(i.value); }); adminCall('admin_set_setting', { p_token: S.token, p_key: 'weights', p_value: w }, 'Fórmula guardada.').catch(() => {}); };
     const ss = $('#save-s'); if (ss) ss.onclick = async () => { try { for (const i of $$('[data-s]')) await rpc('admin_set_setting', { p_token: S.token, p_key: i.dataset.s, p_value: Number(i.value) }); await adminCall('me', { p_token: S.token }, 'Ajustes guardados.'); } catch (e) { toast(e.message); } };
   }
 

@@ -15,7 +15,7 @@ create table if not exists settings (
 );
 
 insert into settings (key, value) values
-  ('weights', '{"pt":0.5,"triple":0.5,"tl_fail":-0.5,"tl_per":2,"foul":-0.5,"foul_free":2,"fouled_out":-2,"pm_per10":1,"pm_cap":2,"played":1,"min20":1,"win":2,"win_min":10,"win_short":1}'),
+  ('weights', '{"pt":0.5,"triple":0.5,"tl_fail":-0.5,"tl_per":2,"foul":-0.5,"foul_free":2,"fouled_out":-2,"pm_per10":0,"played":1,"min20":0,"win":2}'),
   ('start_balance', '10'),          -- millones
   ('prize_per_point', '0.06'),      -- millones por punto (60.000 €)
   ('value_base', '1'),              -- millones
@@ -72,7 +72,7 @@ create table if not exists teams (
   name        text not null,
   short       text not null,
   league      text not null,
-  has_pm_min  boolean not null default true   -- false: sin +/- ni minutos (Júnior)
+  has_pm_min  boolean not null default false  -- desde el 22/12 nadie lleva +/- ni minutos (salen de las actas)
 );
 
 create table if not exists players (

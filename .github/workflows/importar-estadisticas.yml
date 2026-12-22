@@ -1,9 +1,8 @@
 name: Importar estadísticas de Basquet Hero
 
 on:
-  schedule:
-    # Lunes y martes a las 07:00 UTC (08:00 en invierno, 09:00 en verano en España)
-    - cron: '0 7 * * 1,2'
+  # Parada por decisión de Marc (22/12): las estadísticas salen de las actas que manda el club.
+  # Queda el botón «Run workflow» por si algún día hace falta lanzarla a mano.
   workflow_dispatch: {}   # botón «Run workflow» para lanzarlo a mano
 
 jobs:

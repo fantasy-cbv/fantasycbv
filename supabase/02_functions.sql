@@ -482,6 +482,10 @@ create or replace function admin_set_photo(p_token uuid, p_id int, p_photo text)
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
+  -- Menores (todo lo que no es sénior): su foto solo la sube el propio jugador. Quitarla sí se puede.
+  if p_photo is not null and exists (select 1 from players where id = p_id and team not in ('SM','SF')) then
+    raise exception 'La foto de un jugador menor de edad solo la puede subir él mismo desde su cuenta.';
+  end if;
   if p_photo is not null and (length(p_photo) > 150000 or p_photo !~ '^data:image/(jpeg|png|webp);base64,') then
     raise exception 'La foto no es válida o es demasiado grande.';
   end if;
@@ -667,8 +671,8 @@ end $$;
 -- Datos que pone cada jugador en su propia ficha (encargo de Marc, 20/12)
 -- Solo la ficha enlazada a su cuenta, nunca la de otro. Se apunta cada cambio en player_edits.
 -- p_field: position (BASE, ESCOLTA, ALERO, ALA-PIVOT, PIVOT o null), status (disponible, duda,
--- lesionado, sancionado) o photo (data URL pequeña, o null para quitarla). El Júnior no sube foto:
--- son menores y las fotos solo con permiso de las familias.
+-- lesionado, sancionado) o photo (data URL pequeña, o null para quitarla). Todos pueden subir la suya;
+-- la de un menor (Júnior, cadetes) solo sale si la sube él mismo (decisión de Marc, 22/12).
 -- ---------------------------------------------------------------------
 create or replace function set_my_player_info(p_token uuid, p_field text, p_value text) returns json
 language plpgsql security definer set search_path = public as $$
@@ -693,9 +697,6 @@ begin
     v_old := pl.status;
     update players set status = v_new where id = pl.id;
   elsif p_field = 'photo' then
-    if pl.team = 'JF' then
-      raise exception 'Las fotos del Júnior las sube el club, con el permiso de las familias.';
-    end if;
     if v_new is not null and (length(v_new) > 150000 or v_new !~ '^data:image/(jpeg|png|webp);base64,') then
       raise exception 'La foto no es válida o es demasiado grande.';
     end if;
