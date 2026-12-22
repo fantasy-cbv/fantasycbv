@@ -295,3 +295,8 @@
 **Pide:** si la web ya está lista para enviar el juego.
 **Hecho:** no lo está. Comprobado en la base real y en GitHub: la importación de Basquet Hero falla (faltan los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`), así que los partidos del 19/12 no tienen ni resultado ni estadísticas; 27 de 28 jugadores sin posición ni foto; el Júnior sin plantilla ni calendario; nunca se ha probado el ciclo completo en la real (pujas a las 12:00, cierre, puntuar); falta probar la sesión recordada en móviles. Lista dada a Marc por orden de importancia.
 **Archivos:** ninguno.
+
+## 2026-12-22 17:15
+**Pide:** Marc cuenta que las estadísticas no vendrán de Basquet Hero: el club enviará las actas por correo después de cada partido y, al final de cada jornada, Claude revisará el Gmail del proyecto para meterlas.
+**Hecho:** sin cambios todavía. Avisado de lo que implica: las actas no traen +/- ni minutos (afecta a la puntuación aprobada), hay que decidir qué cuenta de Gmail es y conectarla, meter los datos con el panel (estadísticas a mano) y dejar de lado la importación automática. Pendiente de que Marc confirme, porque cambia una decisión de Quintana (importar de Basquet Hero).
+**Archivos:** ninguno.
