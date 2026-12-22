@@ -300,3 +300,8 @@
 **Pide:** Marc cuenta que las estadísticas no vendrán de Basquet Hero: el club enviará las actas por correo después de cada partido y, al final de cada jornada, Claude revisará el Gmail del proyecto para meterlas.
 **Hecho:** sin cambios todavía. Avisado de lo que implica: las actas no traen +/- ni minutos (afecta a la puntuación aprobada), hay que decidir qué cuenta de Gmail es y conectarla, meter los datos con el panel (estadísticas a mano) y dejar de lado la importación automática. Pendiente de que Marc confirme, porque cambia una decisión de Quintana (importar de Basquet Hero).
 **Archivos:** ninguno.
+
+## 2026-12-22 17:25
+**Pide:** combinar las dos fuentes: el acta por correo da los datos del partido y, cuando Basquet Hero los publique, se completan el +/- y los minutos.
+**Hecho:** visto que se puede. Hoy `import_bh` no toca los partidos metidos a mano (`source = 'manual'`) ni los ya congelados, así que haría falta que rellene solo +/- y minutos en los manuales sin congelar, y que la jornada se puntúe cuando ya estén (el import corre lunes y martes a las 07:00 UTC). Siguen haciendo falta los dos secretos de GitHub. Propuesto a Marc; pendiente de su visto bueno.
+**Archivos:** ninguno.
