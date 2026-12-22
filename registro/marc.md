@@ -260,3 +260,8 @@
 **Pide:** Dejar de lado la base de pruebas: a partir de ahora solo se trabaja en la real.
 **Hecho:** Apuntado para el Claude de Marc (en su `CLAUDE.local.md` y su memoria). Avisado de que la norma de `CLAUDE.md` pide probar antes de ejecutar en la real y de que la web en local sigue usando la base de pruebas. Sin cambios nuevos en GitHub. No se ha tocado nada más.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-22
+**Pide:** No cambiar por ahora la web en local para que use la base real.
+**Hecho:** Nada que hacer; la web en local sigue con la base de pruebas.
+**Archivos:** `registro/marc.md`
