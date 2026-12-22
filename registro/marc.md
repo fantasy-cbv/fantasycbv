@@ -350,3 +350,8 @@
 **Pide:** a qué correo de la FCBQ enviar la petición (con la lista de departamentos de su web).
 **Hecho:** recomendado no usar el de administración (finanzas) y escribir al departamento de Activitats (competiciones), con copia a Atenció al Club; las direcciones, sacarlas de los enlaces de esa lista.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:15
+**Pide:** confirmar a quién enviar el correo a la FCBQ (capturas de Activitats y de Contacte).
+**Hecho:** recomendado: para el Departament d'Activitats (gestiona competiciones, calendarios y resultados), dirigido a su jefe; copia a la representación territorial de Tarragona y a la delegada de protección de datos, por los datos de menores. Sugerido enviarlo desde el Gmail del proyecto.
+**Archivos:** ninguno.
