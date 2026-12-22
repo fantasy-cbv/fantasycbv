@@ -375,3 +375,8 @@
 **Pide:** aclara que la posición y la foto las pondrá cada jugador al registrarse, así que no es un problema.
 **Hecho:** quitado de la lista de pendientes. Queda: calendarios y plantillas, ensayo de una jornada en la real, prueba en móviles y mensaje de lanzamiento.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:55
+**Pide:** ensayar una jornada completa en la base real.
+**Hecho:** `supabase/una_vez/2026-12-22_ensayo_jornada.sql` (commit dc27192): un único bloque que registra 3 participantes de ensayo, hace que dos pujen por el mismo jugador del mercado y resuelve las pujas, cambia un capitán y guarda, convierte los partidos del 19/12 en jornada y hace la foto del cierre, mete porra, resultados y actas desde el panel y puntúa; al final lanza un error a propósito y Postgres lo deshace todo. Probado en la base de pruebas y ejecutado en la real desde origin/main: todo correcto (gana la puja más alta y la otra no paga, la venta devuelve el valor, la foto incluye a los 4 participantes, puntos según la fórmula sin +/- ni minutos, premio de 60.000 € por punto, porra 0,2 M + 0,3 M, logros, clasificación). Comprobado después que la real sigue igual (1 participante, 13 jornadas, `season_start` 2027-01-04, partidos del 19/12 sin jornada ni estadísticas).
+**Archivos:** supabase/una_vez/2026-12-22_ensayo_jornada.sql.
