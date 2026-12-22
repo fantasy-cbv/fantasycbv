@@ -395,3 +395,8 @@
 **Pide:** que la liga con los colegas sea lo principal (primero entrar en una liga, luego crearla, y la del club en segundo plano); que la app empuje a instalarla en la pantalla de inicio; el escudo redondo y centrado en los iconos; y Mi quinteto más limpio, con la liga y lo que falta para la jornada en ventanas al entrar.
 **Hecho:** al registrarse, después de sus datos de jugador, sale «¿Con quién quieres jugar?» (entrar en la liga de un amigo, crear una o solo la del club) y luego «Instala la app». En Clasificación, la liga propia va primero y se abre en ella; la general pasa a llamarse «Liga del club». Al entrar, como mucho una ventana al día: primero lo que falta para la jornada, después la liga (si no tiene y no dijo «solo la del club») y después instalar la app (con el botón del navegador en Android o los pasos de Safari en iPhone; no se puede obligar). Mi quinteto solo enseña una línea «Te faltan N cosas» que abre la lista. Escudo recentrado y iconos de la app rehechos en círculo. Probado a 375 y 320 en la base de pruebas.
 **Archivos:** web/app.js, web/styles.css, web/escudo.png, web/icon-192.png, web/icon-512.png, web/apple-touch-icon.png
+
+## 2026-12-22 19:40
+**Pide:** borrar su cuenta de prueba «Marc bi» para volver a registrarse y probarlo todo.
+**Hecho:** script `supabase/una_vez/2026-12-22_borrar_cuenta_marc_bi.sql` (commit 3bbafad) ejecutado en la real desde origin/main. Borra la cuenta y todo lo suyo; no estaba enlazada a ninguna ficha. Quedan Admin Fantasy y David Quintana. `find_players_for_name('Marc Bi')` vuelve a dar Marc Biesa y `admin_participant_detail` sigue existiendo.
+**Archivos:** supabase/una_vez/2026-12-22_borrar_cuenta_marc_bi.sql, registro/marc.md
