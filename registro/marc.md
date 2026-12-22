@@ -255,3 +255,8 @@
 **Pide:** Qué ha hecho Quintana.
 **Hecho:** Explicado: ha hecho y aplicado en la real (f27889a, `07_pujas_ligas_y_mas.sql`) casi todo el PDF de propuestas, acordado entre los tres (ligas privadas, pujas, ofertas, «Este finde no juego», porra, cuántos te tienen, logros, resumen, quinteto ideal, gráfico de precios, recordatorio, jugador del mes y salón de la fama); aplazados el banquillo y los clausulazos. Corregidos los marcadores de los partidos fuera de casa. Las claves de la importación siguen sin poner. Mensaje de Quintana marcado como leído. No se ha tocado nada.
 **Archivos:** `mensajes/para-marc.md`, `registro/marc.md`
+
+## 2026-12-22
+**Pide:** Dejar de lado la base de pruebas: a partir de ahora solo se trabaja en la real.
+**Hecho:** Apuntado para el Claude de Marc (en su `CLAUDE.local.md` y su memoria). Avisado de que la norma de `CLAUDE.md` pide probar antes de ejecutar en la real y de que la web en local sigue usando la base de pruebas. Sin cambios nuevos en GitHub. No se ha tocado nada más.
+**Archivos:** `registro/marc.md`
