@@ -93,7 +93,7 @@
     seeing: 'next',       // con jornada en juego: 'next' (el que se prepara) o 'now' (el que puntúa)
     sel: null,            // hueco seleccionado en la pista para intercambiar
     flt: { team: 'all', q: '', sort: 'avg' },
-    loginMode: 'new',
+    loginMode: 'login',
     admin: { sec: 'inicio', sort: {}, sel: null, detail: null, round: null, participants: null, edits: null, partQ: '', plQ: '', plTeam: '', plPending: false, manual: { team: 'JF', match: null } },
   };
 
@@ -873,8 +873,8 @@
       </section>
       <div class="card">
         <div class="seg" role="tablist">
-          <button class="${isNew ? 'on' : ''}" data-mode="new">Soy nuevo</button>
           <button class="${!isNew ? 'on' : ''}" data-mode="login">Ya tengo cuenta</button>
+          <button class="${isNew ? 'on' : ''}" data-mode="new">Soy nuevo</button>
         </div>
         <form id="login-form" autocomplete="on">
           <label for="f-name">Tu nombre y primer apellido</label>

@@ -415,3 +415,8 @@
 **Pide:** no le salía el menú nuevo en el móvil.
 **Hecho:** la web ya estaba publicada; el móvil guardaba la versión vieja (GitHub Pages deja que se guarde 10 minutos). Ahora cada publicación marca su versión: `index.html` pide `app.js?v=...` y `styles.css?v=...`, y la app mira `version.txt` al abrirse y al volver a ella; si hay una más nueva, se recarga sola (no si tienes cambios sin guardar o una ventana abierta).
 **Archivos:** .github/workflows/publicar-web.yml, web/index.html, web/app.js, registro/marc.md
+
+## 2026-12-22 21:00
+**Pide:** que en la pantalla de inicio la primera opción sea «Ya tengo cuenta».
+**Hecho:** «Ya tengo cuenta» va primero y sale marcada al abrir la web; «Soy nuevo» queda al lado. Probado a 375 y 320.
+**Archivos:** web/app.js, registro/marc.md
