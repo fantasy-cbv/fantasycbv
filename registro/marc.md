@@ -250,3 +250,8 @@
 **Pide:** Las propuestas en PDF para mandarlas por WhatsApp.
 **Hecho:** PDF de 3 páginas con los colores de la app: ligas privadas, mercado con pujas (con lo aclarado y lo que falta decidir) y las 11 ideas elegidas, agrupadas en «para jugar» y «para que se hable del juego». Sin cambios nuevos en GitHub.
 **Archivos:** `docs/Propuestas Fantasy CB Vila-seca.pdf`, `registro/marc.md`
+
+## 2026-12-22
+**Pide:** Qué ha hecho Quintana.
+**Hecho:** Explicado: ha hecho y aplicado en la real (f27889a, `07_pujas_ligas_y_mas.sql`) casi todo el PDF de propuestas, acordado entre los tres (ligas privadas, pujas, ofertas, «Este finde no juego», porra, cuántos te tienen, logros, resumen, quinteto ideal, gráfico de precios, recordatorio, jugador del mes y salón de la fama); aplazados el banquillo y los clausulazos. Corregidos los marcadores de los partidos fuera de casa. Las claves de la importación siguen sin poner. Mensaje de Quintana marcado como leído. No se ha tocado nada.
+**Archivos:** `mensajes/para-marc.md`, `registro/marc.md`
