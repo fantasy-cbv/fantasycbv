@@ -592,7 +592,7 @@
   // WhatsApp solo se crean en el panel del administrador.
   function viewJornada() {
     const scored = S.rounds.filter((r) => r.status === 'scored');
-    const head = '<h1>Jornada</h1>';
+    const head = `<h1>Jornada</h1>${S.me && !S.me.is_admin ? subNav([['partidos', 'Partidos y porra'], ['jornada', 'Resultados']], 'jornada') : ''}`;
     if (!scored.length) return `${head}<div class="card empty"><h2>Todavía no se ha jugado ninguna jornada</h2><p class="muted">Cuando se puntúe la primera, aquí verás el quinteto ideal, el jugador de la jornada y cómo te ha ido.</p></div>${voteHtml()}${hallHtml()}`;
     const rid = scored.some((r) => r.id === S.jr) ? S.jr : scored[scored.length - 1].id;
     const s = summaryOf(rid), r = roundOf(rid);
@@ -847,7 +847,10 @@
   $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
-  const VIEWS = ['quinteto', 'mercado', 'partidos', 'jugadores', 'jornada', 'clasificacion', 'reglas', 'admin'];
+  const VIEWS = ['quinteto', 'mercado', 'partidos', 'jugadores', 'jornada', 'clasificacion', 'reglas', 'perfil', 'admin'];
+  // Menú de abajo con 5 pestañas (Marc, 22/12): cada vista se marca en la pestaña de la que cuelga
+  const TAB_OF = { jugadores: 'mercado', partidos: 'jornada', reglas: 'perfil' };
+  const subNav = (items, cur) => `<div class="seg sub" role="group">${items.map(([h, l]) => `<a href="#${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
   // La cuenta de administrador no juega: no tiene quinteto ni mercado
   const view = () => {
     const h = location.hash.slice(1);
@@ -944,7 +947,7 @@
       body = `<h2>¿En qué posición juegas?</h2><p class="coinc-lead">Así te colocamos bien en la pista de quien te fiche.</p>
         <div class="coinc-list">${POS.map((x) => opt(x, POS_LABEL[x], '', p.position === x)).join('')}</div>`;
     } else if (field === 'status') {
-      body = `<h2>¿Cómo estás ahora?</h2><p class="coinc-lead">Lo verá todo el mundo en tu ficha. Lo puedes cambiar cuando quieras desde Mi quinteto.</p>
+      body = `<h2>¿Cómo estás ahora?</h2><p class="coinc-lead">Lo verá todo el mundo en tu ficha. Lo puedes cambiar cuando quieras desde Perfil.</p>
         <div class="coinc-list">${Object.entries(STATUS_LABEL).map(([k, l]) => opt(k, l, STATUS_HELP[k], p.status === k)).join('')}</div>`;
     } else {
       body = `<h2>Sube tu foto</h2><p class="coinc-lead">Es opcional. Una foto de cara, como la de una ficha: la verá todo el mundo en el juego y en las imágenes del club. Si no la subes, sale tu camiseta con el dorsal.</p>
@@ -964,7 +967,7 @@
     };
     $$('[data-val]').forEach((b) => { b.onclick = () => save(b.dataset.val); });
     const fi = $('#setup-photo');
-    if (fi) fi.onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let img; try { img = await shrink(f); } catch (ex) { fail('No hemos podido leer esa foto. Prueba con otra.'); return; } await save(img); };
+    if (fi) fi.onchange = async (e) => { const f = e.target.files[0]; fi.value = ''; if (!f) return; const img = await cropPhoto(f); if (img === undefined) { fail('No hemos podido leer esa foto. Prueba con otra.'); return; } if (img) await save(img); };
     $('[data-skip]').onclick = next;
   }
 
@@ -1073,8 +1076,6 @@
     const myRes = S.results.filter((r) => r.participant_id === me.id);
     const total = myRes.reduce((s, r) => s + Number(r.points), 0);
     const last = myRes.map((r) => ({ ...r, round: roundOf(r.round_id) })).filter((r) => r.round).sort((a, b) => b.round.week_start.localeCompare(a.round.week_start))[0];
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const showInstall = !standalone;
 
     const holes = S.draft.slots.filter((s) => !s.player_id).length;
     const live = isLocked() && (me.locked_lineup || []).length ? roundOf(me.locked_round) : null;
@@ -1097,15 +1098,44 @@
       ${holes && !playing ? `<div class="notice warn"><b>${holes === 1 ? 'Tienes una posición vacía.' : `Tienes ${holes} posiciones vacías.`}</b> Cada hueco resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada. <a href="#mercado">Ir al mercado</a></div>` : ''}
       ${offersHtml()}
       ${playing ? me.locked_lineup.filter((s) => s.player_id).map((s) => myCard(s, true)).join('') : S.draft.slots.filter((s) => s.player_id).map((s) => myCard(s)).join('')}
-      ${me.player_id ? myPlayerNotice(me.player_id) : ''}
       <div class="card prize">
         <h3>${esc(fmtEur(S.settings.prize_per_point))} por cada punto de tu quinteto</h3>
         ${last ? roundResultHtml(last) + idealHtml(last) + '<a class="btn line small block" href="#jornada" style="margin-top:12px">Ver la jornada completa</a>' : `<p class="small muted">Al puntuar la jornada, tus puntos se convierten en saldo: 30 puntos son ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si sale negativo, resta, pero tu saldo nunca baja de 0.</p>`}
       </div>
-      <details class="adm"><summary>Tus logros: ${me.achievements.length} de ${Object.keys(ACH).length}</summary><div>${achHtml(me.achievements, true)}</div></details>
-      ${showInstall ? `<div class="notice"><b>Instala la app en tu móvil</b> para entrar directo a tu equipo, a pantalla completa.
-        <div class="row end"><button class="btn primary small" id="how-install">Cómo se hace</button></div></div>` : ''}
       </div></div>`;
+  }
+  // ------------------------------------------------------------------
+  // Perfil (Marc, 22/12): tu ficha, tu liga, tus jornadas, logros, reglas y salir
+  // ------------------------------------------------------------------
+  function viewPerfil() {
+    const me = S.me, p = me.player_id ? S.players.get(me.player_id) : null;
+    const mine = S.results.filter((r) => r.participant_id === me.id).map((r) => ({ ...r, round: roundOf(r.round_id) })).filter((r) => r.round)
+      .sort((a, b) => b.round.week_start.localeCompare(a.round.week_start));
+    const total = mine.reduce((t, r) => t + Number(r.points), 0);
+    if (!S.ranking) rpc('get_ranking').then((r) => { S.ranking = r; if (view() === 'perfil') render(); }).catch(() => {});
+    const pos = S.ranking ? S.ranking.findIndex((r) => r.id === me.id) + 1 : 0;
+    const team = p ? S.teams.get(p.team) || {} : null;
+    const ini = me.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
+    const l = me.league;
+    return `<div class="prof-head">${p ? avatar(p, 'big') : `<span class="av prof-ini">${esc(ini)}</span>`}
+        <div><h1>${esc(me.name)}</h1><p class="muted">${p ? `${esc(team.name || p.team)} · dorsal ${esc(p.dorsal ?? '')}` : 'No juegas en el club'}</p></div></div>
+      <div class="stats">
+        <div class="stat main"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
+        <div class="stat"><b>${pos ? `${pos}.º` : '–'}</b><span>En el club</span></div>
+        <div class="stat"><b>${esc(fmtM(me.balance))}</b><span>Saldo</span></div>
+      </div>
+      ${p ? `<div class="card"><h2>Tu ficha de jugador</h2>
+        <ul class="prof-list"><li><span>Posición</span><b>${esc(p.position ? POS_LABEL[p.position] : 'Sin poner')}</b></li><li><span>Estado</span><b>${esc(STATUS_LABEL[p.status])}${isAway(p) ? ' · no juega esta jornada' : ''}</b></li><li><span>Foto</span><b>${p.photo ? 'Puesta' : 'Sin foto'}</b></li></ul>
+        <div class="row">${nextRound() ? `<button class="btn ${isAway(p) ? 'primary' : 'line'} small" id="my-away">${isAway(p) ? 'Al final sí juego' : 'Este finde no juego'}</button>` : ''}<button class="btn primary small" id="my-data">Cambiar mis datos</button></div>
+        <p class="small muted" style="margin-top:10px">No te puedes fichar a ti mismo.</p></div>` : ''}
+      <div class="card"><h2>Tu liga</h2>${l ? `<p><b>${esc(l.name)}</b>${l.mine ? ' · la has creado tú' : ''}<br><span class="muted">Código ${esc(l.code)}</span></p>
+        <div class="row"><a class="btn line small" href="#clasificacion">Ver clasificación</a><button class="btn primary small" id="pf-share">Invitar</button></div>`
+        : `<p class="muted">Solo juegas en la liga del club.</p><div class="row"><button class="btn primary small" data-lg="join">Entrar con un código</button><button class="btn line small" data-lg="new">Crear una liga</button></div>`}</div>
+      <div class="card"><h2>Tus jornadas</h2>${mine.length ? `<ul class="prof-list">${mine.map((r) => `<li><span>Jornada ${esc(r.round.number)}</span><b>${esc(fmtN(r.points))} pts · ${Number(r.money) >= 0 ? '+' : ''}${esc(fmtEur(r.money))}</b></li>`).join('')}</ul>` : '<p class="muted">Todavía no se ha puntuado ninguna jornada.</p>'}</div>
+      <details class="adm"><summary>Tus logros: ${me.achievements.length} de ${Object.keys(ACH).length}</summary><div>${achHtml(me.achievements, true)}</div></details>
+      ${isStandalone() ? '' : `<div class="notice"><b>Instala la app en tu móvil</b> para entrar directo a tu equipo, a pantalla completa.<div class="row end"><button class="btn primary small" id="how-install">Cómo se hace</button></div></div>`}
+      <a class="card prof-link" href="#reglas"><span><b>Reglas del juego</b><br><span class="muted small">Puntos, mercado, pujas y ligas</span></span><span aria-hidden="true">›</span></a>
+      <button class="btn ghost block" id="pf-out">Cerrar sesión</button>`;
   }
   // Lo que te queda por hacer antes del cierre, en tres pasos que se marcan solos
   function todoHtml(holes, dirty, info) {
@@ -1275,7 +1305,7 @@
     const ids = (me.market || []).filter((id) => S.players.has(id));
     const q = (S.flt.mq || '').toLowerCase();
     const list = ids.filter((id) => pName(id).toLowerCase().includes(q));
-    return `<h1>Mercado</h1>
+    return `<h1>Mercado</h1>${subNav([['mercado', 'Mercado de hoy'], ['jugadores', 'Todos los jugadores']], 'mercado')}
       <div class="stats two"><div class="stat main"><b>${esc(fmtM2(me.free))}</b><span>${Number(me.free) < Number(me.balance) ? `Libres (saldo ${esc(fmtM2(me.balance))})` : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para resolver las pujas</span></div></div>
       <ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Nadie ve tu puja.</li><li><b>A las 12:00</b> se lo lleva la puja más alta.</li></ol>
       ${bidResultsHtml()}
@@ -1325,7 +1355,7 @@
     const prev = r ? [...S.rounds].reverse().find((x) => x.week_start < r.week_start && inRound(x.id).length) : [...S.rounds].reverse().find((x) => inRound(x.id).length);
     const later = S.rounds.filter((x) => r && x.week_start > r.week_start && inRound(x.id).length);
     const postponed = S.matches.filter((m) => m.postponed);
-    return `<h1>Partidos</h1>
+    return `<h1>Jornada</h1>${S.me && !S.me.is_admin ? subNav([['partidos', 'Partidos y porra'], ['jornada', 'Resultados']], 'partidos') : ''}
       <p class="lead">Estos son los que puntúan. Revisa tu quinteto y tu capitán antes del cierre.</p>
       ${lockNotice()}
       ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${porraIntro(r)}${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}${porraIntro(r) ? '<button class="btn primary block" id="porra-save" disabled>Guardar porra</button>' : ''}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
@@ -1345,7 +1375,7 @@
     if (f.q) list = list.filter((p) => p.display_name.toLowerCase().includes(f.q.toLowerCase()));
     const key = { avg: (p) => -stat(p.id).avg_points, pts: (p) => -stat(p.id).total, val: (p) => -stat(p.id).value };
     list.sort((a, b) => (f.sort === 'name' ? a.display_name.localeCompare(b.display_name, 'es') : key[f.sort](a) - key[f.sort](b)));
-    return `<h1>Jugadores</h1>
+    return `<h1>Jugadores</h1>${S.me && !S.me.is_admin ? subNav([['mercado', 'Mercado de hoy'], ['jugadores', 'Todos los jugadores']], 'jugadores') : ''}
       <p class="lead">Toca a un jugador para ver de dónde salen sus puntos. Para fichar, ve al mercado.</p>
       <input class="search" id="pl-q" type="text" placeholder="Buscar jugador" aria-label="Buscar jugador" value="${esc(f.q)}">
       <div class="filters"><button data-team="all" class="${f.team === 'all' ? 'on' : ''}">Todos</button>${teams.map((t) => `<button data-team="${esc(t.id)}" class="${f.team === t.id ? 'on' : ''}">${esc(t.short)}</button>`).join('')}</div>
@@ -1459,7 +1489,7 @@
   function viewReglas() {
     const w = W(), s = S.settings;
     const row = (l, v) => `<tr><td>${l}</td><td${String(v).length > 8 ? ' class="long"' : ''}>${esc(v)}</td></tr>`;
-    return `<h1>Reglas</h1>
+    return `${S.me && !S.me.is_admin ? '<a class="back" href="#perfil">‹ Perfil</a>' : ''}<h1>Reglas</h1>
       <p class="lead">Cómo funciona el fantasy del CB Vila-seca, para que cualquiera que entre por primera vez sepa jugar.</p>
       <div class="card"><h2>Cómo funciona, paso a paso</h2><ol class="steps">
         <li><b>Entras y recibes tu equipo.</b> Te apuntas con tu nombre, tu primer apellido y un PIN de 4 cifras. Te tocan 5 jugadores al azar (sin estrellas) y ${esc(fmtN(s.start_balance))} millones. Tu móvil recuerda tu cuenta; desde otro dispositivo entras con nombre y PIN.</li>
@@ -1774,7 +1804,7 @@
   function playerForm(pid) {
     const p = pid ? S.players.get(pid) : null;
     openSheet(`<h2>${p ? 'Editar jugador' : 'Nuevo jugador'}</h2>
-      ${p ? `<div class="row">${avatar(p)}<div>${isMinor(p.team) ? '<p class="small muted">Es menor de edad: su foto solo la puede subir él mismo desde su cuenta. Aquí solo se puede quitar.</p>' : '<input type="file" id="p-photo" accept="image/*"><p class="small muted">Se recorta en cuadrado y se reduce automáticamente.</p>'}${p.photo ? '<button class="btn ghost small" id="p-nophoto">Quitar foto</button>' : ''}</div></div>` : `
+      ${p ? `<div class="row">${avatar(p)}<div>${isMinor(p.team) ? '<p class="small muted">Es menor de edad: su foto solo la puede subir él mismo desde su cuenta. Aquí solo se puede quitar.</p>' : '<input type="file" id="p-photo" accept="image/*"><p class="small muted">Al elegirla la puedes encuadrar.</p>'}${p.photo ? '<button class="btn ghost small" id="p-nophoto">Quitar foto</button>' : ''}</div></div>` : `
         <div class="grid2"><div><label>Equipo</label><select id="p-team">${[...S.teams.values()].map((t) => `<option value="${esc(t.id)}">${esc(t.short)}</option>`).join('')}</select></div>
         <div><label>Dorsal</label><input id="p-dorsal" type="text"></div></div>`}
       <label>Nombre que muestra la app</label><input id="p-name" type="text" value="${esc(p ? p.display_name : '')}">
@@ -1793,7 +1823,8 @@
     if (p) {
       if ($('#p-photo')) $('#p-photo').onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        try { await adminCall('admin_set_photo', { p_token: S.token, p_id: p.id, p_photo: await shrink(f) }, 'Foto guardada.', true); playerForm(p.id); } catch (er) { toast(er.message); }
+        const img = await cropPhoto(f); e.target.value = ''; if (img === undefined) { toast('No se ha podido leer esa foto.'); return; } if (!img) return;
+        try { await adminCall('admin_set_photo', { p_token: S.token, p_id: p.id, p_photo: img }, 'Foto guardada.', true); playerForm(p.id); } catch (er) { toast(er.message); }
       };
       const ret = $('#p-retire');
       if (ret) ret.onclick = async () => {
@@ -1803,6 +1834,50 @@
       if ($('#p-unretire')) $('#p-unretire').onclick = () => adminCall('admin_retire_player', { p_token: S.token, p_id: p.id, p_retire: false }, 'Ficha recuperada: vuelve a salir en el mercado.');
       if ($('#p-nophoto')) $('#p-nophoto').onclick = () => adminCall('admin_set_photo', { p_token: S.token, p_id: p.id, p_photo: null }, 'Foto quitada.');
     }
+  }
+  // Recortar la foto a mano (Marc, 22/12): se arrastra para encuadrar y se acerca con la barra
+  // (o con dos dedos). Lo que queda dentro del círculo es lo que se ve en la app.
+  function cropPhoto(file) {
+    return new Promise(async (done) => {
+      let bmp;
+      try { bmp = await createImageBitmap(file); } catch (e) { done(undefined); return; }
+      const box = document.createElement('div');
+      box.className = 'crop';
+      box.innerHTML = `<div class="crop-card" role="dialog" aria-modal="true" aria-label="Recortar la foto"><h2>Encuadra tu foto</h2>
+        <p class="muted">Arrastra la foto y acércala hasta que tu cara quede dentro del círculo.</p>
+        <div class="crop-stage"><canvas></canvas><div class="crop-ring" aria-hidden="true"></div></div>
+        <label class="crop-zoom"><span aria-hidden="true">−</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Acercar"><span aria-hidden="true">+</span></label>
+        <div class="row"><button class="btn line" data-c="no">Cancelar</button><button class="btn primary" data-c="ok">Usar esta foto</button></div></div>`;
+      document.body.appendChild(box);
+      const stage = box.querySelector('.crop-stage'), cv = box.querySelector('canvas'), zr = box.querySelector('input');
+      const S0 = stage.clientWidth, dpr = window.devicePixelRatio || 1;
+      cv.width = cv.height = Math.round(S0 * dpr);
+      const ctx = cv.getContext('2d');
+      const base = S0 / Math.min(bmp.width, bmp.height);
+      let z = 1, sc = base, x = (S0 - bmp.width * sc) / 2, y = (S0 - bmp.height * sc) / 3;
+      const clamp = () => { x = Math.min(0, Math.max(S0 - bmp.width * sc, x)); y = Math.min(0, Math.max(S0 - bmp.height * sc, y)); };
+      const draw = () => { clamp(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#07164a'; ctx.fillRect(0, 0, S0, S0); ctx.drawImage(bmp, x, y, bmp.width * sc, bmp.height * sc); };
+      const zoomTo = (nz, cx = S0 / 2, cy = S0 / 2) => { nz = Math.min(4, Math.max(1, nz)); const ns = base * nz; x = cx - (cx - x) * ns / sc; y = cy - (cy - y) * ns / sc; z = nz; sc = ns; zr.value = z; draw(); };
+      draw();
+      const pts = new Map(); let pinch = 0;
+      stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } };
+      stage.onpointermove = (e) => {
+        if (!pts.has(e.pointerId)) return;
+        const [px, py] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomTo(z * d / pinch); pinch = d; return; }
+        x += e.clientX - px; y += e.clientY - py; draw();
+      };
+      stage.onpointerup = stage.onpointercancel = (e) => { pts.delete(e.pointerId); pinch = 0; };
+      stage.onwheel = (e) => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomTo(z * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top); };
+      zr.oninput = () => zoomTo(Number(zr.value));
+      const close = (v) => { box.remove(); done(v); };
+      box.querySelector('[data-c=no]').onclick = () => close(null);
+      box.querySelector('[data-c=ok]').onclick = () => {
+        const size = 220, c = document.createElement('canvas'); c.width = c.height = size;
+        c.getContext('2d').drawImage(bmp, -x / sc, -y / sc, S0 / sc, S0 / sc, 0, 0, size, size);
+        close(c.toDataURL('image/jpeg', 0.85));
+      };
+    });
   }
   async function shrink(file) {
     const bmp = await createImageBitmap(file);
@@ -1954,11 +2029,11 @@
     const v = view();
     const logged = !!S.me;
     $('#tabs').hidden = !logged;
-    $('#btn-logout').hidden = !logged;
+    $('#btn-logout').hidden = !logged || !S.me.is_admin;   // los participantes salen desde Perfil
     $('#btn-admin').hidden = true;   // el administrador tiene el menú lateral
     $('#top-role').hidden = !(logged && S.me.is_admin);
     $$('#tabs a').forEach((a) => {
-      a.classList.toggle('on', a.dataset.tab === v);
+      a.classList.toggle('on', a.dataset.tab === (TAB_OF[v] || v));
       a.hidden = logged && S.me.is_admin && (a.dataset.tab === 'quinteto' || a.dataset.tab === 'mercado');
     });
     if (!logged) {
@@ -1970,7 +2045,7 @@
     }
     const isAdm = !!S.me.is_admin;
     document.body.classList.toggle('admin-desk', isAdm);
-    const html = { quinteto: viewQuinteto, mercado: viewMercado, partidos: viewPartidos, jugadores: viewJugadores, jornada: viewJornada, clasificacion: viewClasificacion, reglas: viewReglas, admin: viewAdmin }[v]();
+    const html = { quinteto: viewQuinteto, mercado: viewMercado, partidos: viewPartidos, jugadores: viewJugadores, jornada: viewJornada, clasificacion: viewClasificacion, reglas: viewReglas, perfil: viewPerfil, admin: viewAdmin }[v]();
     app.innerHTML = isAdm ? adminShell(v, html) : html;
     bindView(v);
     if (isAdm && v !== 'admin') $$('.adm-nav [data-admsec]').forEach((b) => { b.onclick = () => { S.admin.sec = b.dataset.admsec; location.hash = '#admin'; }; });
@@ -1993,6 +2068,17 @@
       bindOffers();
     }
     if (v === 'partidos') bindPorra();
+    if (v === 'perfil') {
+      const hi = $('#how-install'); if (hi) hi.onclick = () => installSheet(true);
+      const md = $('#my-data'); if (md) md.onclick = () => playerSetup(0, () => { toast('Tus datos están al día.'); render(); });
+      const aw = $('#my-away'); if (aw) aw.onclick = async () => {
+        const to = !isAway(S.players.get(S.me.player_id)); aw.disabled = true;
+        try { await rpc('set_my_away', { p_token: S.token, p_away: to }); await loadPublic(); render(); toast(to ? 'Avisado: todos lo verán en tu ficha y en el mercado.' : 'Vuelves a estar disponible.'); } catch (e) { aw.disabled = false; toast(e.message); }
+      };
+      $$('[data-lg]').forEach((b) => { b.onclick = () => leagueChoice(b.dataset.lg); });
+      const sh = $('#pf-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`);
+      $('#pf-out').onclick = () => $('#btn-logout').click();
+    }
     if (v === 'mercado') {
       const q = $('#mk-q'); q.oninput = () => { S.flt.mq = q.value; render(); const n = $('#mk-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     }

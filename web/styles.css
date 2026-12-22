@@ -648,3 +648,32 @@ ol.ins li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; 
 .todo-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--oro); color: #07164a; display: grid; place-items: center; font-weight: 800; }
 .todo-go { font-size: 26px; line-height: 1; color: var(--oro); }
 .setup .todo { margin-top: 4px; }
+
+/* Perfil, subpestañas y recorte de la foto (Marc, 22/12) */
+.seg.sub { margin: 0 0 14px; }
+.seg a { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); padding: 8px; border-radius: 10px 3px 10px 3px; font-weight: 700; min-height: 46px; text-decoration: none; }
+.seg a.on { background: var(--panel-2); color: var(--ink); }
+.back { display: inline-block; margin: 0 0 6px; color: var(--hielo); font-weight: 700; text-decoration: none; min-height: 32px; }
+.prof-head { display: flex; align-items: center; gap: 16px; margin: 4px 0 14px; }
+.prof-head h1 { margin: 0; font-size: 30px; line-height: 1.1; }
+.prof-head p { margin: 4px 0 0; }
+.prof-head .av { flex: none; width: 76px; height: 76px; }
+.prof-ini { display: grid; place-items: center; border-radius: 50%; background: var(--panel-2); color: var(--oro); font-weight: 900; font-size: 28px; }
+ul.prof-list { list-style: none; margin: 0 0 12px; padding: 0; }
+ul.prof-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #2a4a9f77; }
+ul.prof-list li:first-child { border-top: 0; }
+ul.prof-list li span { color: var(--muted); }
+ul.prof-list li b { text-align: right; }
+.prof-link { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: var(--ink); }
+.prof-link > span:last-child { font-size: 28px; color: var(--oro); }
+.crop { position: fixed; inset: 0; z-index: 60; background: #020a2bcc; display: grid; place-items: center; padding: 16px; }
+.crop-card { width: min(100%, 380px); background: var(--panel); border-radius: var(--ala); padding: 20px; }
+.crop-card h2 { margin: 0 0 4px; }
+.crop-card p { margin: 0 0 14px; }
+.crop-stage { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; touch-action: none; cursor: grab; background: #07164a; }
+.crop-stage canvas { width: 100%; height: 100%; display: block; }
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px #020a2bb0; outline: 2px solid var(--oro); outline-offset: -2px; pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 12px; margin: 14px 0; font-size: 22px; font-weight: 800; color: var(--muted); }
+.crop-zoom input { flex: 1; accent-color: var(--oro); }
+.crop .row { gap: 10px; }
+.crop .row .btn { flex: 1; }

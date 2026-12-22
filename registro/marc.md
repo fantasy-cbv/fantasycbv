@@ -400,3 +400,8 @@
 **Pide:** borrar su cuenta de prueba «Marc bi» para volver a registrarse y probarlo todo.
 **Hecho:** script `supabase/una_vez/2026-12-22_borrar_cuenta_marc_bi.sql` (commit 3bbafad) ejecutado en la real desde origin/main. Borra la cuenta y todo lo suyo; no estaba enlazada a ninguna ficha. Quedan Admin Fantasy y David Quintana. `find_players_for_name('Marc Bi')` vuelve a dar Marc Biesa y `admin_participant_detail` sigue existiendo.
 **Archivos:** supabase/una_vez/2026-12-22_borrar_cuenta_marc_bi.sql, registro/marc.md
+
+## 2026-12-22 20:30
+**Pide:** una pestaña para ver su perfil, un menú de abajo más simple, poder recortar la foto al subirla y, después, volver a borrar su cuenta para registrarse de nuevo.
+**Hecho:** menú de abajo con 5 pestañas: Quinteto, Mercado (con «Mercado de hoy / Todos los jugadores»), Jornada («Partidos y porra / Resultados»), Clasif. y Perfil. Perfil nuevo: nombre y equipo, puntos, puesto en el club y saldo, tu ficha de jugador (cambiar datos, «Este finde no juego»), tu liga (invitar, o entrar/crear), tus jornadas, logros, instalar la app, reglas y cerrar sesión (el «Salir» de arriba solo lo ve el administrador). Al elegir una foto se abre una ventana para encuadrarla en el círculo (arrastrar, barra o dos dedos para acercar), también en el panel. Probado a 375 y 320 en la base de pruebas. Script `supabase/una_vez/2026-12-22_borrar_cuenta_marc_biesa.sql` para borrar su segunda cuenta de prueba («Marc Biesa», enlazada a la ficha 12) y dejar la ficha 12 sin posición ni foto.
+**Archivos:** web/app.js, web/index.html, web/styles.css, supabase/una_vez/2026-12-22_borrar_cuenta_marc_biesa.sql, registro/marc.md
