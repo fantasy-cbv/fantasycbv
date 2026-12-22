@@ -330,3 +330,8 @@
 **Pide:** el correo a la FCBQ sin el nombre del club (no puede hablar en nombre del club).
 **Hecho:** correo reescrito a título personal, sin nombrar el club ni decir que lo envía en su nombre. No se ha enviado nada.
 **Archivos:** ninguno.
+
+## 2026-12-22 18:50
+**Pide:** el correo a la FCBQ como jugadores del Vila-seca: juego interno del club, sin comercializar; si algún día se amplía o se automatiza con una API suya, se les volverá a pedir permiso.
+**Hecho:** correo reescrito así (sin hablar en nombre del club). No se ha enviado nada.
+**Archivos:** ninguno.
