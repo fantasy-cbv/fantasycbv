@@ -320,3 +320,8 @@
 **Pide:** aplicar ya la puntuación sin +/- ni minutos y cambiar las reglas. Además: las fotos de los menores (Júnior y cadetes) solo salen si las suben ellos al entrar.
 **Hecho:** fórmula sin +/- ni minutos y victoria +2 siempre (`01`, `06`, `03` y el nuevo `supabase/08_actas_y_fotos_menores.sql`); todos los equipos sin columnas de +/- y minutos en el panel; Reglas y desglose solo enseñan lo que puntúa y dicen que los datos salen del acta; el panel habla de «Estadísticas de las actas». Fotos: los menores también tienen el paso de subir su foto (opcional, avisando de que la verá todo el mundo); el administrador ya no puede subir la de un menor, solo quitarla, y no salen como pendientes. Importación de Basquet Hero parada (solo a mano). El guardado de la fórmula en el panel ya no convierte en 0 las casillas vacías. Ejecutado `08` en la real desde origin/main (ver commit de este cambio).
 **Archivos:** web/app.js, supabase/01_schema.sql, supabase/02_functions.sql, supabase/03_seed.sql, supabase/06_puntuacion.sql, supabase/08_actas_y_fotos_menores.sql, .github/workflows/importar-estadisticas.yml, CLAUDE.md.
+
+## 2026-12-22 18:30
+**Pide:** comprobación de lo anterior y un correo para pedir a la federación (FCBQ) acceso a horarios, resultados y actas para recogerlos automáticamente.
+**Hecho:** `supabase/08_actas_y_fotos_menores.sql` ejecutado en la real desde origin/main (commit 36db482). Comprobado: fórmula nueva guardada, los 3 equipos con `has_pm_min = false`, y siguen existiendo `admin_participant_detail`, `find_players_for_name`, `admin_set_photo` y `set_my_player_info`. Reglas en la real sin +/- ni minutos; captura enviada. Redactado el correo a la FCBQ (en catalán) para que lo envíe Marc; no se ha enviado nada.
+**Archivos:** ninguno.
