@@ -817,7 +817,7 @@
   function leagueHtml() {
     const l = S.me.league;
     if (!l) {
-      return `<p class="lead">Una clasificación solo para tu grupo. Tu quinteto, tu saldo y el mercado son los mismos que en la general. Puedes estar en una liga privada como máximo.</p>
+      return `<p class="lead">Juega contra tus colegas: crea vuestra liga y pásales el código, o entra con el que te hayan pasado. Tu quinteto, tu saldo y el mercado son los mismos que en la liga del club. Puedes estar en una liga como máximo.</p>
         <div class="card"><h2>Entrar en una liga</h2><label for="lg-code">Código que te han pasado</label><input id="lg-code" type="text" autocapitalize="characters" autocomplete="off" maxlength="8" value="${esc(store.get('fcbv_invite') || '')}"><button class="btn primary block" id="lg-join" style="margin-top:12px">Entrar</button></div>
         <div class="card"><h2>Crear la tuya</h2><label for="lg-name">Nombre de la liga</label><input id="lg-name" type="text" maxlength="30" placeholder="Los del vestuario"><button class="btn line block" id="lg-new" style="margin-top:12px">Crear liga</button></div>`;
     }
@@ -827,7 +827,7 @@
     }
     return `<h2>${esc(l.name)}</h2>${rankRows(S.league)}
       <div class="card" style="margin-top:14px"><h3>Invita a gente</h3><p>Código: <b class="code">${esc(l.code)}</b></p><button class="btn primary block" id="lg-share">Compartir invitación</button></div>
-      <div class="card"><label class="row" style="margin:0;flex-wrap:nowrap"><input type="checkbox" id="lg-gen" style="flex:none" ${S.me.in_general ? 'checked' : ''}> Aparecer también en la general del club</label></div>
+      <div class="card"><label class="row" style="margin:0;flex-wrap:nowrap"><input type="checkbox" id="lg-gen" style="flex:none" ${S.me.in_general ? 'checked' : ''}> Aparecer también en la liga del club</label></div>
       <button class="btn line block" id="lg-out">Salir de la liga</button>`;
   }
   function bindLeague() {
@@ -835,7 +835,7 @@
     on('#lg-join', async () => { await act('join_league', { p_code: $('#lg-code').value }, '¡Ya estás dentro!'); store.set('fcbv_invite', null); });
     on('#lg-new', () => act('create_league', { p_name: $('#lg-name').value }, 'Liga creada. Comparte el código con tu grupo.'));
     on('#lg-share', () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`));
-    on('#lg-out', async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para salir'; return; } await act('leave_league', {}, 'Has salido de la liga. Vuelves a contar en la general.'); });
+    on('#lg-out', async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para salir'; return; } await act('leave_league', {}, 'Has salido de la liga. Sigues en la liga del club.'); });
     const g = $('#lg-gen'); if (g) g.onchange = () => act('set_general', { p_on: g.checked }, g.checked ? 'Vuelves a salir en la general.' : 'Ya no sales en la general.').catch((e) => { g.checked = !g.checked; toast(e.message); });
   }
 
@@ -922,8 +922,9 @@
     if (isNew && S.me && !S.me.is_admin) {
       const cap = S.draft.slots.find((s) => s.captain);
       const ready = () => toast(`Tu quinteto está listo.${cap ? ` Capitán: ${pName(cap.player_id)} ×2` : ''}`);
+      const ask = () => leagueChoice(store.get('fcbv_invite') ? 'join' : null, () => { ready(); installSheet(true); });
       store.set('fcbv_new', '1');
-      if (S.me.player_id && S.players.get(S.me.player_id)) playerSetup(0, ready); else ready();
+      if (S.me.player_id && S.players.get(S.me.player_id)) playerSetup(0, ask); else ask();
     }
   }
 
@@ -1073,8 +1074,7 @@
     const total = myRes.reduce((s, r) => s + Number(r.points), 0);
     const last = myRes.map((r) => ({ ...r, round: roundOf(r.round_id) })).filter((r) => r.round).sort((a, b) => b.round.week_start.localeCompare(a.round.week_start))[0];
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const showInstall = !standalone && store.get('fcbv_install_hidden') !== '1';
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const showInstall = !standalone;
 
     const holes = S.draft.slots.filter((s) => !s.player_id).length;
     const live = isLocked() && (me.locked_lineup || []).length ? roundOf(me.locked_round) : null;
@@ -1087,7 +1087,7 @@
         <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>Valor del equipo</span></div>
         <div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
       </div>
-      ${retiredNotice()}${inviteNotice()}${todoHtml(holes, dirty)}${lockNotice()}
+      ${retiredNotice()}${inviteNotice()}${todoMini(holes, dirty)}${lockNotice()}
       ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
         <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
         <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
@@ -1103,14 +1103,13 @@
         ${last ? roundResultHtml(last) + idealHtml(last) + '<a class="btn line small block" href="#jornada" style="margin-top:12px">Ver la jornada completa</a>' : `<p class="small muted">Al puntuar la jornada, tus puntos se convierten en saldo: 30 puntos son ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si sale negativo, resta, pero tu saldo nunca baja de 0.</p>`}
       </div>
       <details class="adm"><summary>Tus logros: ${me.achievements.length} de ${Object.keys(ACH).length}</summary><div>${achHtml(me.achievements, true)}</div></details>
-      ${showInstall ? `<div class="notice"><b>Añádela a tu pantalla de inicio</b> para entrar directo a tu equipo.
-        ${ios ? 'En Safari: botón Compartir y «Añadir a pantalla de inicio».' : 'En Chrome: menú ⋮ y «Añadir a pantalla de inicio».'}
-        <div class="row end"><button class="btn ghost small" id="hide-install">Entendido</button></div></div>` : ''}
+      ${showInstall ? `<div class="notice"><b>Instala la app en tu móvil</b> para entrar directo a tu equipo, a pantalla completa.
+        <div class="row end"><button class="btn primary small" id="how-install">Cómo se hace</button></div></div>` : ''}
       </div></div>`;
   }
   // Lo que te queda por hacer antes del cierre, en tres pasos que se marcan solos
-  function todoHtml(holes, dirty) {
-    const r = nextRound(); if (!r || isLocked() || !r.lock_at || new Date(r.lock_at).getTime() < now()) return '';
+  function todoHtml(holes, dirty, info) {
+    const r = nextRound(); if (!r || isLocked() || !r.lock_at || new Date(r.lock_at).getTime() < now()) return info ? null : '';
     const ms = S.matches.filter((m) => m.round_id === r.id && !m.postponed);
     const done = ms.filter((m) => pickOf(m.id)).length;
     const it = (ok, txt, act) => `<li class="${ok ? 'ok' : ''}"><span class="tick" aria-hidden="true"></span><span>${txt}</span>${ok ? '' : act || ''}</li>`;
@@ -1120,7 +1119,99 @@
       ms.length ? it(done === ms.length, done === ms.length ? 'Porra hecha' : `Haz la porra (${done} de ${ms.length})`, '<a class="btn gold small" href="#partidos">Porra</a>') : '',
     ];
     const all = !holes && !dirty && (!ms.length || done === ms.length);
+    if (info) return { r, all, pending: (holes ? 1 : 0) + (dirty ? 1 : 0) + (ms.length && done < ms.length ? 1 : 0) };
     return `<div class="todo${all ? ' all' : ''}"><p class="todo-t">${all ? `Todo listo para la jornada ${esc(r.number)}` : `Para la jornada ${esc(r.number)}`}</p><ul>${items.join('')}</ul></div>`;
+  }
+  // Mi quinteto solo enseña una línea con lo que falta; la lista va en una ventana (Marc, 22/12)
+  function todoMini(holes, dirty) {
+    const t = todoHtml(holes, dirty, true); if (!t || t.all) return '';
+    return `<button class="todo-mini" id="todo-open"><span class="todo-dot">${t.pending}</span><span>${t.pending === 1 ? 'Te falta 1 cosa' : `Te faltan ${t.pending} cosas`} para la jornada ${esc(t.r.number)}</span><span class="todo-go" aria-hidden="true">›</span></button>`;
+  }
+  function todoSheet() {
+    const holes = S.draft.slots.filter((x) => !x.player_id).length;
+    const html = todoHtml(holes, isDirty()); if (!html) return false;
+    openSheet(`<div class="coinc setup"><h2>Antes del cierre</h2><p class="coinc-lead">Esto es lo que te queda para la jornada. Toca el botón de cada cosa para hacerla.</p>${html}<button class="btn line block" data-close style="margin-top:12px">Vale</button></div>`);
+    const sn = $('#sheet-body [data-save-now]'); if (sn) sn.onclick = () => { closeSheet(); const b = $('#btn-save'); if (b) b.click(); };
+    return true;
+  }
+  // Al entrar, como mucho una ventana y cada una una vez al día: primero lo que falta para la jornada,
+  // después jugar con los colegas y, por último, instalar la app
+  function entryPopup() {
+    if (!S.me || S.me.is_admin || !$('#sheet').hidden) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const once = (k) => { if (store.get(k) === today) return false; store.set(k, today); return true; };
+    const t = todoHtml(S.draft.slots.filter((x) => !x.player_id).length, isDirty(), true);
+    if (t && !t.all && once('fcbv_todo_at')) { todoSheet(); return; }
+    if (!S.me.league && !store.get('fcbv_lgno') && once('fcbv_lg_at')) { leagueChoice(store.get('fcbv_invite') ? 'join' : null); return; }
+    installSheet(false);
+  }
+  // Instalar la app en la pantalla de inicio (Marc, 22/12). No se puede obligar: en el iPhone solo se
+  // puede explicar. Se ofrece al registrarse y, si sigue entrando desde el navegador, una vez al día.
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+  window.addEventListener('appinstalled', () => { installEvt = null; closeSheet(); toast('¡App instalada! Ábrela desde tu pantalla de inicio.'); });
+  function installSheet(force) {
+    if (isStandalone() || !S.me || S.me.is_admin) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (!force && (store.get('fcbv_install_at') === today || !$('#sheet').hidden)) return;
+    store.set('fcbv_install_at', today);
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const inApp = /Instagram|FBAN|FBAV|Line\//i.test(ua);
+    const shareIcon = '<svg class="ins-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const step = (n, html) => `<li><span class="ins-n">${n}</span><span>${html}</span></li>`;
+    let body;
+    if (installEvt) body = `<button class="btn primary block" id="ins-go">Instalar la app</button>`;
+    else if (inApp) body = `<ol class="ins">${step(1, 'Toca los <b>tres puntos</b> de arriba.')}${step(2, `Elige <b>«Abrir en ${ios ? 'Safari' : 'el navegador'}»</b>.`)}${step(3, 'Allí te explicamos cómo instalarla.')}</ol>`;
+    else if (ios) body = `<ol class="ins">${step(1, `Toca el botón <b>Compartir</b> ${shareIcon} de Safari (abajo, o arriba en el iPad).`)}${step(2, 'Baja y toca <b>«Añadir a pantalla de inicio»</b>.')}${step(3, 'Toca <b>«Añadir»</b>. Ya tienes el escudo con tus apps.')}</ol>`;
+    else body = `<ol class="ins">${step(1, 'Toca el menú <b>⋮</b> de arriba a la derecha.')}${step(2, 'Elige <b>«Instalar aplicación»</b> o <b>«Añadir a pantalla de inicio»</b>.')}${step(3, 'Confirma. Ya tienes el escudo con tus apps.')}</ol>`;
+    openSheet(`<div class="coinc setup ins-sheet"><img class="coinc-icon" src="escudo.png" alt="">
+      <h2>Instala la app en tu móvil</h2>
+      <p class="coinc-lead">Así entras directo a tu equipo con un toque, a pantalla completa y sin buscar el enlace. Tu cuenta sigue entrando sola.</p>
+      ${body}
+      <button class="btn ghost block" data-close>Ahora no, seguir en el navegador</button></div>`);
+    const go = $('#ins-go');
+    if (go) go.onclick = async () => { const e = installEvt; installEvt = null; e.prompt(); try { await e.userChoice; } catch { /* nada */ } closeSheet(); };
+  }
+
+  // Primera pregunta al registrarse: ¿con quién juegas? (también desde Mi quinteto y desde una invitación)
+  function leagueChoice(start, onDone) {
+    let mode = start || null;
+    const done = () => { closeSheet(); render(); if (onDone) onDone(); };
+    const draw = () => {
+      const opt = (k, t, sub) => `<button type="button" class="coinc-card setup-opt${mode === k ? ' on' : ''}" data-m="${k}" aria-pressed="${mode === k}"><span class="coinc-txt"><b>${t}</b><span>${sub}</span></span><span class="coinc-check" aria-hidden="true"></span></button>`;
+      openSheet(`<div class="coinc setup">
+        <h2>¿Con quién quieres jugar?</h2>
+        <p class="coinc-lead">Lo divertido es picarse con los colegas: cada liga tiene su propia clasificación. Estés donde estés, también cuentas en la liga del club.</p>
+        <div class="coinc-list">
+          ${opt('join', 'Entrar en la liga de un amigo', 'Con el código que te han pasado.')}
+          ${mode === 'join' ? `<div class="lg-form"><label for="lc-code">Código de la liga</label><input id="lc-code" type="text" autocapitalize="characters" autocomplete="off" maxlength="8" value="${esc(store.get('fcbv_invite') || '')}"><button class="btn primary block" id="lc-join">Entrar</button></div>` : ''}
+          ${opt('new', 'Crear una liga con mis colegas', 'Le pones nombre y les pasas el código.')}
+          ${mode === 'new' ? `<div class="lg-form"><label for="lc-name">Nombre de la liga</label><input id="lc-name" type="text" maxlength="30" placeholder="Los del vestuario"><button class="btn primary block" id="lc-new">Crear liga</button></div>` : ''}
+          ${opt('club', 'Solo la liga del club', 'Puedes crear o entrar en una liga más adelante.')}
+        </div>
+        <p id="lc-err" class="err" hidden></p></div>`);
+      $$('[data-m]').forEach((b) => { b.onclick = () => { if (b.dataset.m === 'club') { store.set('fcbv_lgno', '1'); store.set('fcbv_invite', null); done(); return; } mode = b.dataset.m; draw(); const i = $(mode === 'new' ? '#lc-name' : '#lc-code'); if (i && !i.value) i.focus(); }; });
+      const run = async (b, fn, args) => {
+        b.disabled = true;
+        try { applyMe(await rpc(fn, { p_token: S.token, ...args })); S.ranking = null; S.league = null; S.rank = 'liga'; S.rankSet = false; store.set('fcbv_invite', null); shared(); }
+        catch (e) { const er = $('#lc-err'); er.textContent = e.message; er.hidden = false; b.disabled = false; }
+      };
+      const nb = $('#lc-new'); if (nb) nb.onclick = () => run(nb, 'create_league', { p_name: $('#lc-name').value });
+      const jb = $('#lc-join'); if (jb) jb.onclick = () => run(jb, 'join_league', { p_code: $('#lc-code').value });
+    };
+    // Ya está dentro: si la ha creado, que comparta el código en ese momento
+    const shared = () => {
+      const l = S.me.league; if (!l) { done(); return; }
+      openSheet(`<div class="coinc setup"><h2>${l.mine ? 'Liga creada' : '¡Ya estás dentro!'}</h2>
+        <p class="coinc-lead">${l.mine ? `Pasa el código a tus colegas para que entren en «${esc(l.name)}».` : `Estás en «${esc(l.name)}». La verás la primera en Clasificación.`}</p>
+        ${l.mine ? `<p class="lg-code">${esc(l.code)}</p><button class="btn primary block" id="lc-share">Enviar la invitación por WhatsApp</button>` : ''}
+        <button class="btn line block" id="lc-ok" style="margin-top:12px">${l.mine ? 'Luego' : 'Vale'}</button></div>`);
+      const sh = $('#lc-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${l.name}» del Fantasy CB Vila-seca con el código ${l.code}: ${inviteLink(l.code)}`);
+      $('#lc-ok').onclick = done;
+    };
+    draw();
   }
   // Enlace de invitación a una liga privada (?liga=CODIGO)
   function inviteNotice() {
@@ -1310,7 +1401,9 @@
   // ------------------------------------------------------------------
   function viewClasificacion() {
     const mine = !!(S.me && !S.me.is_admin);
-    const seg = mine ? `<div class="seg" role="group" aria-label="Qué clasificación ver"><button data-rank="general" class="${S.rank === 'general' ? 'on' : ''}" aria-pressed="${S.rank === 'general'}">General del club</button><button data-rank="liga" class="${S.rank === 'liga' ? 'on' : ''}" aria-pressed="${S.rank === 'liga'}">Mi liga</button></div>` : '';
+    // Lo principal es la liga con los colegas: va primero y se abre en ella si tienes una (Marc, 22/12)
+    if (mine && !S.rankSet) S.rank = S.me.league ? 'liga' : 'general';
+    const seg = mine ? `<div class="seg" role="group" aria-label="Qué clasificación ver"><button data-rank="liga" class="${S.rank === 'liga' ? 'on' : ''}" aria-pressed="${S.rank === 'liga'}">${S.me.league ? esc(S.me.league.name) : 'Mi liga'}</button><button data-rank="general" class="${S.rank === 'general' ? 'on' : ''}" aria-pressed="${S.rank === 'general'}">Liga del club</button></div>` : '';
     if (mine && S.rank === 'liga') return `<h1>Clasificación</h1>${seg}${leagueHtml()}`;
     if (!S.ranking) {
       rpc('get_ranking').then((r) => { S.ranking = r; if (view() === 'clasificacion') render(); }).catch((e) => toast(e.message));
@@ -1888,14 +1981,15 @@
     if (v === 'quinteto') {
       $$('[data-slot]').forEach((b) => { b.onclick = () => { const s = S.draft.slots.find((x) => x.slot === Number(b.dataset.slot)); if (!s.player_id && S.sel == null) { location.hash = '#mercado'; return; } draftTap(Number(b.dataset.slot)); }; });
       $$('[data-seeing]').forEach((b) => { b.onclick = () => { S.seeing = b.dataset.seeing; S.sel = null; render(); }; });
-      const hi = $('#hide-install'); if (hi) hi.onclick = () => { store.set('fcbv_install_hidden', '1'); render(); };
+      const hi = $('#how-install'); if (hi) hi.onclick = () => installSheet(true);
       const md = $('#my-data'); if (md) md.onclick = () => playerSetup(0, () => toast('Tus datos están al día.'));
       const aw = $('#my-away'); if (aw) aw.onclick = async () => {
         const to = !isAway(S.players.get(S.me.player_id)); aw.disabled = true;
         try { await rpc('set_my_away', { p_token: S.token, p_away: to }); await loadPublic(); render(); toast(to ? 'Avisado: todos lo verán en tu ficha y en el mercado.' : 'Vuelves a estar disponible.'); } catch (e) { aw.disabled = false; toast(e.message); }
       };
       const sn = $('[data-save-now]'); if (sn) sn.onclick = () => $('#btn-save').click();
-      const iy = $('#inv-yes'); if (iy) { iy.onclick = () => { S.rank = 'liga'; location.hash = '#clasificacion'; }; $('#inv-no').onclick = () => { store.set('fcbv_invite', null); render(); }; }
+      const tm = $('#todo-open'); if (tm) tm.onclick = () => todoSheet();
+      const iy = $('#inv-yes'); if (iy) { iy.onclick = () => leagueChoice('join'); $('#inv-no').onclick = () => { store.set('fcbv_invite', null); render(); }; }
       bindOffers();
     }
     if (v === 'partidos') bindPorra();
@@ -1913,7 +2007,7 @@
     }
     if (v === 'clasificacion') {
       $$('[data-part]').forEach((r) => { r.onclick = () => openParticipant(r.dataset.part); });
-      $$('[data-rank]').forEach((b) => { b.onclick = () => { S.rank = b.dataset.rank; render(); }; });
+      $$('[data-rank]').forEach((b) => { b.onclick = () => { S.rank = b.dataset.rank; S.rankSet = true; render(); }; });
       bindLeague();
     }
     if (v === 'admin') bindAdmin();
@@ -2022,6 +2116,8 @@
       await loadPublic();
       if (S.token) { try { await loadMe(); } catch (e) { toast(e.message); } }
       render();
+      // Al entrar: lo que falta para la jornada, la liga con los colegas o instalar la app (una al día)
+      if (S.me) setTimeout(entryPopup, 1200);
     } catch (e) {
       app.innerHTML = `<div class="card"><h2>No se puede conectar</h2><p>${esc(e.message)}</p><button class="btn primary" onclick="location.reload()">Reintentar</button></div>`;
     }

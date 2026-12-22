@@ -630,3 +630,21 @@ input.bid-amount { font-size: 28px; font-weight: 800; text-align: center; font-v
 /* Sin zoom al tocar dos veces un botón en el móvil; aviso de a quién vende (Marc, 22/12) */
 html { touch-action: manipulation; }
 select.need { border-color: var(--oro); }
+
+/* Ligas con los colegas, lo primero (Marc, 22/12) */
+.lg-form { display: grid; gap: 10px; padding: 4px 2px 8px; }
+.lg-code { font-size: 38px; font-weight: 900; letter-spacing: .12em; text-align: center; color: var(--oro); margin: 6px 0 16px; font-variant-numeric: tabular-nums; }
+
+/* Instalar la app (Marc, 22/12) */
+ol.ins { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 12px; }
+ol.ins li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; }
+.ins-n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--oro); color: #07164a; font-weight: 800; display: grid; place-items: center; }
+.ins-ic { width: 20px; height: 20px; vertical-align: -3px; color: var(--hielo); }
+.ins-sheet [data-close] { margin-top: 4px; }
+
+/* Lo que falta para la jornada, en una línea (Marc, 22/12) */
+.todo-mini { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; margin: 0 0 12px; padding: 8px 14px; border: 0; border-radius: var(--ala); background: var(--panel); box-shadow: inset 0 0 0 1.5px #ffc23399; color: var(--ink); font-weight: 700; text-align: left; cursor: pointer; }
+.todo-mini > span:nth-child(2) { flex: 1; }
+.todo-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--oro); color: #07164a; display: grid; place-items: center; font-weight: 800; }
+.todo-go { font-size: 26px; line-height: 1; color: var(--oro); }
+.setup .todo { margin-top: 4px; }
