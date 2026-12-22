@@ -305,3 +305,8 @@
 **Pide:** combinar las dos fuentes: el acta por correo da los datos del partido y, cuando Basquet Hero los publique, se completan el +/- y los minutos.
 **Hecho:** visto que se puede. Hoy `import_bh` no toca los partidos metidos a mano (`source = 'manual'`) ni los ya congelados, así que haría falta que rellene solo +/- y minutos en los manuales sin congelar, y que la jornada se puntúe cuando ya estén (el import corre lunes y martes a las 07:00 UTC). Siguen haciendo falta los dos secretos de GitHub. Propuesto a Marc; pendiente de su visto bueno.
 **Archivos:** ninguno.
+
+## 2026-12-22 17:35
+**Pide:** si el Júnior puntuará siempre menos sin +/- ni minutos, sabiendo que también jugarán el cadete masculino y el femenino.
+**Hecho:** calculado con los 164 partidos sénior de la base real: con solo los datos del acta, la media baja de 4,54 a 4,31 puntos por partido (−0,23, un 5 %), porque el +/- de media resta (−0,22) y lo de más de 20 minutos suma +0,49. Por jugador va de −1,67 a +1,29. Opciones dadas: mezclar acta + Basquet Hero solo en el sénior, o puntuar a todos solo con el acta (una regla igual para los 5 equipos y se puede puntuar el domingo). Lo segundo cambia la puntuación aprobada: hay que decidirlo entre los tres. Recordado que los cadetes son menores: nombre de pila en las imágenes y fotos solo con permiso.
+**Archivos:** ninguno.
