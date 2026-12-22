@@ -345,3 +345,8 @@
 **Pide:** que el correo a la FCBQ diga que el juego es solo para los jugadores del club y que el objetivo es motivarlos a jugar mejor.
 **Hecho:** correo reescrito así (sin familias ni amigos). No se ha enviado nada.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:10
+**Pide:** a qué correo de la FCBQ enviar la petición (con la lista de departamentos de su web).
+**Hecho:** recomendado no usar el de administración (finanzas) y escribir al departamento de Activitats (competiciones), con copia a Atenció al Club; las direcciones, sacarlas de los enlaces de esa lista.
+**Archivos:** ninguno.
