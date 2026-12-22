@@ -290,3 +290,8 @@
 **Pide:** que al pujar también se pueda restar.
 **Hecho:** en la ventana de pujar y de hacer ofertas hay botones −1, −0,5 y −0,1 junto a los de sumar, y la cantidad se ve más grande. Nunca baja del valor del jugador (ni pasa del máximo de una oferta): el botón se apaga al llegar al límite. Probado a 375 y 320 px; capturas enviadas.
 **Archivos:** web/app.js, web/styles.css.
+
+## 2026-12-22 17:10
+**Pide:** si la web ya está lista para enviar el juego.
+**Hecho:** no lo está. Comprobado en la base real y en GitHub: la importación de Basquet Hero falla (faltan los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`), así que los partidos del 19/12 no tienen ni resultado ni estadísticas; 27 de 28 jugadores sin posición ni foto; el Júnior sin plantilla ni calendario; nunca se ha probado el ciclo completo en la real (pujas a las 12:00, cierre, puntuar); falta probar la sesión recordada en móviles. Lista dada a Marc por orden de importancia.
+**Archivos:** ninguno.
