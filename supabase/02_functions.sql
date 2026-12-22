@@ -56,6 +56,7 @@ declare
   v_bypos boolean;
   v_try   int := 0;
   v_cap   int;
+  v_copies int := copies_cap();
   i       int;
 begin
   select player_id into v_self from participants where id = p_id;
@@ -68,7 +69,20 @@ begin
       from players p join player_stats s on s.id = p.id
      where p.active and p.status not in ('lesionado','sancionado')
        and s.avg_points < v_star and s.games_played >= 2
-       and p.id is distinct from v_self;
+       and p.id is distinct from v_self
+       and p.away_round is distinct from next_round_id()
+       -- con copias libres, dejando una para quien gane la puja de hoy
+       and copies_of(p.id) + (exists (select 1 from market_days m where m.day = market_day() and m.player_id = p.id))::int < v_copies;
+  -- Si no quedan bastantes, se reparte sin mirar las copias: nadie se queda sin equipo al entrar
+  if (select count(*) from _elig) < 5 then
+    insert into _elig
+      select p.id, p.position, s.value, s.avg_points
+        from players p join player_stats s on s.id = p.id
+       where p.active and p.status not in ('lesionado','sancionado')
+         and s.avg_points < v_star and s.games_played >= 2
+         and p.id is distinct from v_self
+         and not exists (select 1 from _elig e where e.id = p.id);
+  end if;
 
   v_bypos := (select count(distinct position) from _elig where position is not null) = 5;
 
@@ -189,6 +203,7 @@ begin
   end if;
 
   perform ensure_snapshots();
+  perform game_lock();
 
   if p_player_id is null then
     select id into v_player from players
@@ -264,8 +279,9 @@ declare p participants; v_day date;
 begin
   p := auth(p_token);
   perform ensure_snapshots();
+  select * into p from participants where id = p.id;  -- al ponerse al día ha podido ganar una puja
   v_day := market_day();
-  return json_build_object(
+  return (jsonb_build_object(
     'id', p.id, 'name', p.name, 'is_admin', p.is_admin,
     'player_id', p.player_id, 'balance', p.balance,
     'lineup', coalesce((
@@ -274,7 +290,9 @@ begin
                'sell_locked', (not l.initial and l.acquired_at >= market_open_ts(v_day)))
              order by l.slot)
         from lineup l where l.participant_id = p.id), '[]'::json),
-    'market', coalesce((select json_agg(x) from market_players(v_day) x), '[]'::json),
+    'market', coalesce((select json_agg(m.player_id order by md5(v_day::text || ':' || m.player_id::text))
+                          from market_days m join players pl on pl.id = m.player_id
+                         where m.day = v_day and pl.active), '[]'::json),
     'market_day', v_day,
     'next_market', market_open_ts(v_day + 1),
     'locked_round', current_locked_round(),
@@ -287,11 +305,12 @@ begin
       select json_agg(json_build_object('player_id', t.player_id, 'amount', t.amount, 'at', t.at) order by t.at desc)
         from transactions t where t.participant_id = p.id and t.kind = 'baja' and t.at > now() - interval '14 days'), '[]'::json),
     'server_time', now()
-  );
+  ) || me_extra(p.id))::json;   -- pujas, ofertas, liga, porra, logros y voto (07)
 end $$;
 
 -- ---------------------------------------------------------------------
--- Guardar plantilla: fichajes, ventas, posiciones y capitán en un solo paso
+-- Guardar plantilla: ventas, posiciones y capitán en un solo paso. Desde el 22/12 no se ficha
+-- aquí: los fichajes van por pujas (place_bid) o por ofertas (make_offer), en 07.
 -- p_slots = [{"slot":1,"player_id":12,"captain":true}, ... 5 elementos]
 -- ---------------------------------------------------------------------
 create or replace function save_team(p_token uuid, p_slots jsonb) returns json
@@ -300,19 +319,19 @@ declare
   p        participants;
   v_day    date := market_day();
   v_open   timestamptz;
-  v_market int[];
   v_ids    int[];
   v_bal    numeric;
   v_old    record;
   v_pid    int;
   v_val    numeric;
   v_oldj   jsonb;
-  v_name   text;
 begin
   p := auth(p_token);
   -- Con una jornada en juego también se puede cambiar la plantilla: antes de tocar nada se
   -- asegura la foto de esa jornada, que es la que puntúa. Lo que se guarde aquí vale para la siguiente.
   perform ensure_snapshots();
+  perform game_lock();
+  select * into p from participants where id = p.id;
   v_open := market_open_ts(v_day);
 
   if jsonb_typeof(p_slots) <> 'array' or jsonb_array_length(p_slots) <> 5 then
@@ -336,8 +355,14 @@ begin
     raise exception 'Nadie puede tenerse a sí mismo: no puedes ficharte.';
   end if;
 
-  v_market := array(select market_players(v_day));
   v_bal := p.balance;
+
+  -- Nadie nuevo por aquí. También pasa si la app estaba abierta mientras se resolvían las pujas.
+  foreach v_pid in array v_ids loop
+    if not exists (select 1 from lineup where participant_id = p.id and player_id = v_pid) then
+      raise exception 'Tu quinteto ha cambiado mientras tenías la app abierta. Revísalo y vuelve a guardar.';
+    end if;
+  end loop;
 
   -- Ventas: los que estaban y ya no están
   for v_old in select l.*, pl.display_name from lineup l join players pl on pl.id = l.player_id
@@ -349,24 +374,6 @@ begin
     v_bal := v_bal + v_val;
     insert into transactions (participant_id, kind, player_id, amount) values (p.id, 'venta', v_old.player_id, v_val);
   end loop;
-
-  -- Fichajes: los que no estaban
-  foreach v_pid in array v_ids loop
-    if not exists (select 1 from lineup where participant_id = p.id and player_id = v_pid) then
-      select display_name into v_name from players where id = v_pid and active;
-      if not found then raise exception 'Ese jugador no existe.'; end if;
-      if not (v_pid = any(v_market)) then
-        raise exception 'Solo puedes fichar a los jugadores del mercado de hoy (% no está).', v_name;
-      end if;
-      v_val := player_value(v_pid);
-      v_bal := v_bal - v_val;
-      insert into transactions (participant_id, kind, player_id, amount) values (p.id, 'compra', v_pid, -v_val);
-    end if;
-  end loop;
-
-  if v_bal < 0 then
-    raise exception 'No tienes saldo suficiente para estos fichajes.';
-  end if;
 
   -- Guardar manteniendo la fecha de fichaje de los que siguen
   select jsonb_object_agg(player_id::text, jsonb_build_object('acq', acquired_at, 'ini', initial))
@@ -390,7 +397,8 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Clasificación y quintetos de los demás (solo jornadas ya bloqueadas)
 -- ---------------------------------------------------------------------
-create or replace function get_ranking() returns json
+-- p_league null = la general del club (solo quien ha querido estar); si no, los de esa liga privada
+create or replace function ranking_json(p_league int) returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(r order by r.total desc, r.name), '[]'::json) from (
     select p.id, p.name, p.player_id,
@@ -399,8 +407,11 @@ language sql stable security definer set search_path = public as $$
              where rr.participant_id = p.id order by ro.week_start desc limit 1) as last,
            coalesce((select sum(player_value(l.player_id)) from lineup l where l.participant_id = p.id), 0) as team_value
       from participants p
-     where not p.is_admin) r
+     where not p.is_admin and case when p_league is null then p.in_general else p.league_id = p_league end) r
 $$;
+
+create or replace function get_ranking() returns json
+language sql stable security definer set search_path = public as $$ select ranking_json(null) $$;
 
 create or replace function get_participant(p_id uuid) returns json
 language plpgsql stable security definer set search_path = public as $$
@@ -414,7 +425,8 @@ begin
     'name', v_name,
     'round_id', v_round,
     'lineup', coalesce((select json_agg(json_build_object('slot', slot, 'player_id', player_id, 'captain', captain) order by slot)
-                 from round_lineups where round_id = v_round and participant_id = p_id), '[]'::json));
+                 from round_lineups where round_id = v_round and participant_id = p_id), '[]'::json),
+    'achievements', achievements_json(p_id));
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -446,7 +458,10 @@ begin
     update players set active = true where id = p_id;
     return json_build_object('sold', 0);
   end if;
+  perform game_lock();
   update players set active = false where id = p_id;
+  update bids set status = 'anulada', note = 'Ha dejado el club', resolved_at = now() where player_id = p_id and status = 'abierta';
+  update offers set status = 'anulada', answered_at = now() where player_id = p_id and status = 'abierta';
   v_val := player_value(p_id);
   for r in select participant_id, captain from lineup where player_id = p_id loop
     delete from lineup where participant_id = r.participant_id and player_id = p_id;
@@ -592,6 +607,7 @@ declare
 begin
   perform require_admin(p_token);
   perform ensure_snapshots();
+  perform game_lock();
   select * into v_r from rounds_v where id = p_round;
   if not found then raise exception 'Jornada no encontrada.'; end if;
   if v_r.status = 'scored' then raise exception 'Esta jornada ya está puntuada.'; end if;
@@ -628,6 +644,8 @@ begin
   end loop;
 
   update rounds set status = 'scored', weights = v_w, scored_at = now() where id = p_round;
+  perform pay_picks(p_round);      -- porra
+  perform award_round(p_round);    -- logros
   return json_build_object('participants', v_count);
 end $$;
 
@@ -638,7 +656,8 @@ begin
   if p_key not in ('weights','start_balance','prize_per_point','value_base','value_per_point',
                    'value_min','value_max','value_games','value_min_games','value_fill',
                    'star_avg','initial_max_value','empty_slot','market_size',
-                   'market_hour','lock_hours') then
+                   'market_hour','lock_hours','copies_share','copies_min','offer_max',
+                   'porra_win','porra_margin','porra_range') then
     raise exception 'Ajuste no permitido.';
   end if;
   update settings set value = p_value where key = p_key;
@@ -755,12 +774,24 @@ begin
 
   -- Vender en el mismo mercado a alguien recién fichado (las reglas no lo dejan)
   select count(*) into v_n from transactions v
-   where v.participant_id = p_id and v.kind = 'venta'
-     and exists (select 1 from transactions c where c.participant_id = p_id and c.kind = 'compra'
+   where v.participant_id = p_id and v.kind in ('venta','oferta_venta')
+     and exists (select 1 from transactions c where c.participant_id = p_id and c.kind in ('compra','puja','oferta_compra')
                     and c.player_id = v.player_id and c.at < v.at and market_day(c.at) = market_day(v.at));
   if v_n > 0 then
     v_flags := v_flags || jsonb_build_object('code', 'venta_mismo_dia', 'text',
       format('%s venta(s) de un jugador fichado ese mismo día.', v_n));
+  end if;
+
+  -- Tratos repetidos con la misma persona, o muy por encima del valor: ¿se pasan dinero?
+  select count(*) into v_n from (select 1 from offers o where o.status = 'aceptada' and p_id in (o.buyer, o.seller)
+     group by least(o.buyer, o.seller), greatest(o.buyer, o.seller) having count(*) >= 3) x;
+  if v_n > 0 then
+    v_flags := v_flags || jsonb_build_object('code', 'tratos', 'text', 'Ha cerrado 3 o más ofertas con la misma persona.');
+  end if;
+  select count(*) into v_n from offers o where o.status = 'aceptada' and p_id in (o.buyer, o.seller) and o.amount >= 1.7 * o.value;
+  if v_n > 0 then
+    v_flags := v_flags || jsonb_build_object('code', 'oferta_alta', 'text',
+      format('%s oferta(s) cerradas muy por encima del valor del jugador.', v_n));
   end if;
 
   -- PIN incorrecto varias veces
@@ -793,11 +824,12 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
   return coalesce((select json_agg(x order by x.is_admin desc, x.name) from (
-    select pa.id, pa.name, pa.is_admin, pa.player_id, pa.balance, pa.created_at,
+    select pa.id, pa.name, pa.is_admin, pa.player_id, pa.balance, pa.created_at, pa.in_general,
+           (select lg.name from leagues lg where lg.id = pa.league_id) as league,
            (select max(s.last_seen) from sessions s where s.participant_id = pa.id) as last_seen,
            coalesce((select sum(player_value(l.player_id)) from lineup l where l.participant_id = pa.id), 0) as team_value,
            coalesce((select sum(rr.points) from round_results rr where rr.participant_id = pa.id), 0) as total,
-           (select count(*) from transactions t where t.participant_id = pa.id and t.kind in ('compra','venta')) as moves,
+           (select count(*) from transactions t where t.participant_id = pa.id and t.kind in ('compra','venta','puja','oferta_compra','oferta_venta')) as moves,
            (select count(*) from lineup_log g where g.participant_id = pa.id and g.source = 'guardado') as saves,
            5 - (select count(*) from lineup l where l.participant_id = pa.id) as empty_slots,
            participant_flags(pa.id) as flags
@@ -815,12 +847,14 @@ begin
   return json_build_object(
     'id', p.id, 'name', p.name, 'is_admin', p.is_admin, 'player_id', p.player_id,
     'balance', p.balance, 'created_at', p.created_at,
+    'league', (select name from leagues where id = p.league_id), 'in_general', p.in_general,
     'failed_logins', p.failed_logins, 'locked_until', p.locked_until,
     'money', (select json_build_object(
         'start', v_start,
-        'bought', coalesce(-sum(amount) filter (where kind = 'compra'), 0),
-        'sold', coalesce(sum(amount) filter (where kind in ('venta','baja')), 0),
+        'bought', coalesce(-sum(amount) filter (where kind in ('compra','puja','oferta_compra')), 0),
+        'sold', coalesce(sum(amount) filter (where kind in ('venta','baja','oferta_venta')), 0),
         'prizes', coalesce(sum(amount) filter (where kind = 'premio'), 0),
+        'porra', coalesce(sum(amount) filter (where kind = 'porra'), 0),
         'expected', v_start + coalesce(sum(amount), 0))
       from transactions where participant_id = p_id),
     'lineup', coalesce((select json_agg(json_build_object(
@@ -865,7 +899,11 @@ language plpgsql security definer set search_path = public as $$
 declare v_val numeric;
 begin
   perform require_admin(p_token);
+  perform ensure_snapshots();
+  perform game_lock();
   update participants set player_id = p_player where id = p_id;
+  update bids set status = 'anulada', note = 'Eres tú', resolved_at = now()
+   where participant_id = p_id and player_id = p_player and status = 'abierta';
   if p_player is not null and exists (select 1 from lineup where participant_id = p_id and player_id = p_player) then
     v_val := player_value(p_player);
     delete from lineup where participant_id = p_id and player_id = p_player;

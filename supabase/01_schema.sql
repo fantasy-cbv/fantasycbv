@@ -38,6 +38,16 @@ on conflict (key) do nothing;
 -- pero cuentan para la media y el valor de los jugadores.
 insert into settings (key, value) values ('season_start', '"2027-01-04"') on conflict (key) do nothing;
 
+-- Pujas, ofertas y porra (acordado por los tres el 22/12). Copias: un jugador lo puede tener como mucho
+-- uno de cada copies_share participantes (redondeando hacia arriba), y nunca menos de copies_min.
+insert into settings (key, value) values
+  ('copies_share', '3'), ('copies_min', '2'),
+  ('offer_max', '2'),              -- una oferta va de 1 a offer_max veces el valor del jugador
+  ('porra_win', '0.2'),            -- millones por acertar quién gana
+  ('porra_margin', '0.3'),         -- millones más por acertar la diferencia (con 3 puntos de margen)
+  ('porra_range', '3')
+on conflict (key) do nothing;
+
 create or replace function setting_num(k text) returns numeric
 language sql stable as $$ select (value #>> '{}')::numeric from settings where key = k $$;
 
@@ -223,6 +233,108 @@ create table if not exists player_edits (
 create index if not exists player_edits_player on player_edits (player_id, at desc);
 
 -- ---------------------------------------------------------------------
+-- Pujas, ofertas, ligas privadas, porra, logros, votos y salón de la fama (22/12)
+-- ---------------------------------------------------------------------
+
+-- «Este finde no juego»: la jornada para la que un jugador ha avisado (o un administrador ha puesto)
+-- que no va. Caduca sola al pasar esa jornada.
+alter table players add column if not exists away_round int references rounds(id) on delete set null;
+
+-- Una liga privada como máximo por participante; la clasificación general del club es opcional
+create table if not exists leagues (
+  id          serial primary key,
+  name        text not null,
+  code        text not null unique,          -- para invitar
+  owner       uuid references participants(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+alter table participants add column if not exists league_id int references leagues(id) on delete set null;
+alter table participants add column if not exists league_joined timestamptz;
+alter table participants add column if not exists in_general boolean not null default true;
+
+-- Los jugadores que salen a puja cada día (se fijan al abrir el mercado)
+create table if not exists market_days (
+  day        date not null,
+  player_id  int  not null references players(id) on delete cascade,
+  primary key (day, player_id)
+);
+
+-- Todas las pujas, también las cambiadas y las retiradas. day = día de mercado en que se puja;
+-- se resuelven al abrir el siguiente (12:00).
+create table if not exists bids (
+  id              bigserial primary key,
+  day             date not null,
+  player_id       int  not null references players(id),
+  participant_id  uuid not null references participants(id) on delete cascade,
+  amount          numeric not null check (amount > 0),
+  value           numeric not null,          -- valor del jugador al pujar
+  drop_player     int references players(id),-- a quién vende si gana (si no tiene hueco)
+  status          text not null default 'abierta'
+                  check (status in ('abierta','ganada','perdida','cambiada','retirada','anulada')),
+  note            text,                      -- por qué se anuló
+  price           numeric,                   -- por cuánto se lo llevó quien ganó
+  at              timestamptz not null default now(),
+  resolved_at     timestamptz
+);
+create unique index if not exists bids_open on bids (participant_id, player_id, day) where status = 'abierta';
+create index if not exists bids_day on bids (day, player_id);
+
+-- Ofertas de dinero a otro participante por un jugador que tiene
+create table if not exists offers (
+  id           bigserial primary key,
+  player_id    int  not null references players(id),
+  buyer        uuid not null references participants(id) on delete cascade,
+  seller       uuid not null references participants(id) on delete cascade,
+  amount       numeric not null check (amount > 0),
+  value        numeric not null,
+  drop_player  int references players(id),
+  status       text not null default 'abierta'
+               check (status in ('abierta','aceptada','rechazada','retirada','caducada','anulada')),
+  at           timestamptz not null default now(),
+  expires_at   timestamptz not null default now() + interval '48 hours',
+  answered_at  timestamptz
+);
+create unique index if not exists offers_open on offers (buyer, seller, player_id) where status = 'abierta';
+
+-- Porra: quién gana cada partido y, si se quiere, por cuánto. won/paid se rellenan al puntuar.
+create table if not exists picks (
+  round_id        int  not null references rounds(id) on delete cascade,
+  match_id        int  not null references matches(id) on delete cascade,
+  participant_id  uuid not null references participants(id) on delete cascade,
+  win             boolean not null,
+  margin          int check (margin between 1 and 99),
+  at              timestamptz not null default now(),
+  hit_win         boolean,
+  hit_margin      boolean,
+  paid            numeric,
+  primary key (match_id, participant_id)
+);
+
+create table if not exists achievements (
+  participant_id  uuid not null references participants(id) on delete cascade,
+  code            text not null,
+  round_id        int references rounds(id) on delete cascade,
+  at              timestamptz not null default now()
+);
+create unique index if not exists achievements_one on achievements (participant_id, code, (coalesce(round_id, 0)));
+
+-- Jugador del mes: un voto por cuenta
+create table if not exists month_votes (
+  month           date not null,             -- día 1 del mes que se vota
+  participant_id  uuid not null references participants(id) on delete cascade,
+  player_id       int  not null references players(id) on delete cascade,
+  at              timestamptz not null default now(),
+  primary key (month, participant_id)
+);
+
+-- Salón de la fama: los nombres se guardan en texto para que duren aunque se borren las cuentas
+create table if not exists hall_of_fame (
+  season     text primary key,               -- 2026-27
+  closed_at  timestamptz not null default now(),
+  data       jsonb not null                  -- ganador, puntos, podio, quinteto y más fichado
+);
+
+-- ---------------------------------------------------------------------
 -- Cálculos
 -- ---------------------------------------------------------------------
 
@@ -340,7 +452,9 @@ language sql stable as $$
   select (d + make_interval(hours => setting_num('market_hour')::int)) at time zone 'Europe/Madrid'
 $$;
 
--- Los 7 del mercado de un día: mismos para todos, al azar pero fijos por día
+-- Los 7 del mercado de un día: mismos para todos, al azar pero fijos por día.
+-- (Desde las pujas, los de cada día se fijan en market_days sin los que ya están agotados;
+-- esta función sirve para comprobar los fichajes de antes.)
 create or replace function market_players(d date default market_day()) returns setof int
 language sql stable as $$
   select id from players where active
@@ -357,16 +471,49 @@ language sql stable as $$
    order by week_start limit 1
 $$;
 
--- Hace la foto de los quintetos de las jornadas que ya han llegado al bloqueo
+-- Copias de cada jugador: cuántos participantes lo tienen y cuántos lo pueden tener como mucho
+create or replace function copies_of(pid int) returns int
+language sql stable as $$ select count(*)::int from lineup where player_id = pid $$;
+
+create or replace function copies_cap() returns int
+language sql stable as $$
+  select greatest(setting_num('copies_min'),
+                  ceil((select count(*) from participants where not is_admin) / setting_num('copies_share')))::int
+$$;
+
+-- Los cambios de dinero y de quintetos van de uno en uno, para que dos a la vez no se pisen
+create or replace function game_lock() returns void
+language sql as $$ select pg_advisory_xact_lock(20261222) $$;
+
+-- Pone el juego al día, porque nadie lo hace a las horas en punto: resuelve las pujas de los mercados
+-- ya cerrados (resolve_auction, en 07) y hace la foto de los quintetos de las jornadas que ya han
+-- llegado al bloqueo. Va en el orden en que tocaba cada cosa: lo ganado a las 12:00 del viernes entra
+-- en la foto del sábado, y lo ganado después de la foto, no.
 create or replace function ensure_snapshots() returns void
 language plpgsql security definer set search_path = public as $$
-declare r record;
+declare r record; v_day date := market_day();
 begin
-  for r in select id from rounds_v
-            where status = 'pending' and lock_at is not null and lock_at <= now()
-              and not exists (select 1 from round_snapshots s where s.round_id = rounds_v.id)
-            order by week_start
+  if exists (select 1 from market_days where day = v_day)
+     and not exists (select 1 from bids where status = 'abierta' and day < v_day)
+     and not exists (select 1 from rounds_v v where v.status = 'pending' and v.lock_at <= now()
+                       and not exists (select 1 from round_snapshots s where s.round_id = v.id)) then
+    return;
+  end if;
+  perform game_lock();
+  for r in
+    select x.kind, x.id, x.day from (
+      select 'foto' as kind, v.id, null::date as day, v.lock_at as ts from rounds_v v
+       where v.status = 'pending' and v.lock_at is not null and v.lock_at <= now()
+         and not exists (select 1 from round_snapshots s where s.round_id = v.id)
+      union all
+      select 'a_pujas', null, b.day, market_open_ts(b.day + 1)
+        from (select distinct day from bids where status = 'abierta' and day < v_day) b) x
+    order by x.ts, x.kind
   loop
+    if r.kind = 'a_pujas' then
+      perform resolve_auction(r.day);
+      continue;
+    end if;
     insert into round_lineups (round_id, participant_id, slot, player_id, captain)
       select r.id, p.id, s.slot, l.player_id, coalesce(l.captain, false)
         from participants p
@@ -376,6 +523,16 @@ begin
     on conflict do nothing;
     insert into round_snapshots (round_id) values (r.id) on conflict do nothing;
   end loop;
+
+  -- Mercado de hoy: al azar pero fijo, sin los jugadores que ya no tienen copias libres
+  if not exists (select 1 from market_days where day = v_day) then
+    insert into market_days (day, player_id)
+      select v_day, p.id from players p
+       where p.active and copies_of(p.id) < copies_cap()
+       order by md5(v_day::text || ':' || p.id::text)
+       limit setting_num('market_size')::int
+    on conflict do nothing;
+  end if;
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -397,6 +554,14 @@ alter table round_results   enable row level security;
 alter table transactions    enable row level security;
 alter table lineup_log      enable row level security;
 alter table player_edits    enable row level security;
+alter table leagues         enable row level security;
+alter table market_days     enable row level security;
+alter table bids            enable row level security;
+alter table offers          enable row level security;
+alter table picks           enable row level security;
+alter table achievements    enable row level security;
+alter table month_votes     enable row level security;
+alter table hall_of_fame    enable row level security;
 
 -- Lectura pública de lo que no es privado
 drop policy if exists "lectura" on settings;
