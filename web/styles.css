@@ -612,3 +612,12 @@ details.rule > summary::after { content: ''; flex: none; width: 8px; height: 8px
 details.rule[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 details.rule > summary:hover { color: var(--hielo); }
 details.rule > p { margin: 0 0 14px; color: #d3e0ff; }
+
+/* Pujar y ofertar: la cantidad grande y botones para bajar y subir (Marc, 22/12) */
+input.bid-amount { font-size: 28px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; min-height: 58px; }
+.bid-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 2px repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
+.bid-steps .btn { min-height: 48px; padding: 6px 2px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.bid-steps .minus { color: var(--red-t); }
+.bid-steps .plus { color: var(--green-t); }
+.bid-steps .plus:nth-child(4) { grid-column: 5; }
+.bid-steps .btn[disabled] { color: #5f74a8; box-shadow: none; background: #0a1d5c; }

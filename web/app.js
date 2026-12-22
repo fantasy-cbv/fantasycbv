@@ -389,8 +389,10 @@
         <div class="sub"><span>Vale ${esc(fmtM(v))}</span><span>Te quedan ${esc(fmtM2(free))} libres</span></div></div></div>
       <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Nadie ve tu puja. A las 12:00 se lo lleva la más alta; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
       <label for="bid-a">${seller ? '¿Cuánto ofreces?' : '¿Cuánto pujas?'} (en millones)</label>
-      <div class="bid-in"><input id="bid-a" type="text" inputmode="decimal" autocomplete="off" value="${esc(nf2.format(old ? old.amount : v).replace(/\./g, ''))}">
-        ${[0.1, 0.5, 1].map((x) => `<button type="button" class="btn ghost" data-add="${x}">+${esc(nf2.format(x))}</button>`).join('')}</div>
+      <input id="bid-a" class="bid-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(nf2.format(old ? old.amount : v).replace(/\./g, ''))}">
+      <div class="bid-steps" role="group" aria-label="Subir o bajar la cantidad">
+        ${[-1, -0.5, -0.1].map((x) => `<button type="button" class="btn ghost minus" data-add="${x}" aria-label="Restar ${esc(nf2.format(-x))} M">−${esc(nf2.format(-x))}</button>`).join('')}
+        ${[0.1, 0.5, 1].map((x) => `<button type="button" class="btn ghost plus" data-add="${x}" aria-label="Sumar ${esc(nf2.format(x))} M">+${esc(nf2.format(x))}</button>`).join('')}</div>
       <label for="bid-d">Si te lo llevas, ¿a quién vendes?</label>
       <select id="bid-d">${sel === null ? '<option value="none" selected>Elige a alguien…</option>' : ''}${holes > 0 ? `<option value="" ${sel === '' ? 'selected' : ''}>A nadie: tengo hueco</option>` : ''}
         ${drops.map((l) => `<option value="${l.player_id}" ${sel === l.player_id ? 'selected' : ''}>${esc(pName(l.player_id))} (cobras ${esc(fmtM(value(l.player_id)))})</option>`).join('')}</select>
@@ -408,10 +410,14 @@
       $('#bid-e').textContent = e; $('#bid-e').hidden = !e;
       $('#bid-t').textContent = e || d == null ? '' : `Si sale bien, tu saldo pasa de ${fmtM2(me.balance)} a ${fmtM2(Number(me.balance) + got - a)}${open.length ? ', sin contar tus otras pujas y ofertas' : ''}.`;
       ok.disabled = !!e || d == null;
+      // No se puede bajar de su valor ni pasar del máximo de una oferta
+      $$('[data-add]').forEach((b) => { const x = Number(b.dataset.add); b.disabled = a != null && (x < 0 ? a <= v + 1e-9 : a >= max - 1e-9); });
       return { a, d };
     };
     inp.oninput = check; dr.onchange = check; check();
-    $$('[data-add]').forEach((b) => { b.onclick = () => { inp.value = nf2.format((parseNum(inp.value) || v) + Number(b.dataset.add)).replace(/\./g, ''); check(); }; });
+    $$('[data-add]').forEach((b) => { b.onclick = () => {
+      const n = Math.round(100 * Math.min(max, Math.max(v, (parseNum(inp.value) || v) + Number(b.dataset.add)))) / 100;
+      inp.value = nf2.format(n).replace(/\./g, ''); check(); }; });
     const send = async (fn) => { $$('#sheet-body button').forEach((b) => { b.disabled = true; }); try { await fn(); } catch (x) { if (!$('#bid-e')) return; $('#bid-e').textContent = x.message; $('#bid-e').hidden = false; $$('#sheet-body button').forEach((b) => { b.disabled = false; }); } };
     ok.onclick = () => { const { a, d } = check(); if (ok.disabled) return;
       send(() => (seller ? act('make_offer', { p_seller: seller.id, p_player: pid, p_amount: a, p_drop: d || null }, `Oferta enviada a ${seller.name}.`)

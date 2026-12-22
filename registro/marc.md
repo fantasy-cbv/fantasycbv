@@ -285,3 +285,8 @@
 **Pide:** la ficha de participante es fea; revisar todo el diseño de la web para que sea bonito, coherente, interactivo y fácil para cualquiera. Las imágenes para WhatsApp, solo para administradores; los participantes, una pestaña para ver el quinteto ideal.
 **Hecho:** ficha de participante nueva (puesto con medalla, cifras, su quinteto sobre la pista, ofertas en lista, logros y barras de puntos por jornada que se tocan para ver el desglose). Pestaña nueva «Jornada» (jugador de la jornada, cifras, quinteto ideal en la pista, tu jornada frente al ideal, votación del mes y salón de la fama, con selector de jornada); la clasificación queda solo con la tabla. Quitado el botón de imagen para los participantes: las imágenes solo se crean en el panel. «Mi quinteto» enseña lo que falta para la jornada (quinteto completo, plantilla guardada, porra) con su botón. Mercado explicado en tres pasos y botones de pujar en línea dorada. Medallas en la clasificación, ventanas con la X fija, reglas con el paso a paso primero y cada apartado desplegable, salón de la fama con podio, tarjetas con más relieve y una entrada suave al cambiar de pestaña. Probado a 375, 320 y 1440 px con la liga de ejemplo; capturas enviadas.
 **Archivos:** web/app.js, web/styles.css, web/index.html, CLAUDE.md.
+
+## 2026-12-22 17:00
+**Pide:** que al pujar también se pueda restar.
+**Hecho:** en la ventana de pujar y de hacer ofertas hay botones −1, −0,5 y −0,1 junto a los de sumar, y la cantidad se ve más grande. Nunca baja del valor del jugador (ni pasa del máximo de una oferta): el botón se apaga al llegar al límite. Probado a 375 y 320 px; capturas enviadas.
+**Archivos:** web/app.js, web/styles.css.
