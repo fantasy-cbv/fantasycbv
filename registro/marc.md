@@ -310,3 +310,8 @@
 **Pide:** si el Júnior puntuará siempre menos sin +/- ni minutos, sabiendo que también jugarán el cadete masculino y el femenino.
 **Hecho:** calculado con los 164 partidos sénior de la base real: con solo los datos del acta, la media baja de 4,54 a 4,31 puntos por partido (−0,23, un 5 %), porque el +/- de media resta (−0,22) y lo de más de 20 minutos suma +0,49. Por jugador va de −1,67 a +1,29. Opciones dadas: mezclar acta + Basquet Hero solo en el sénior, o puntuar a todos solo con el acta (una regla igual para los 5 equipos y se puede puntuar el domingo). Lo segundo cambia la puntuación aprobada: hay que decidirlo entre los tres. Recordado que los cadetes son menores: nombre de pila en las imágenes y fotos solo con permiso.
 **Archivos:** ninguno.
+
+## 2026-12-22 17:45
+**Pide:** puntuar a todos sin +/- (ni minutos) y explicárselo a Quintana con el porqué.
+**Hecho:** dejado el mensaje a Quintana con la decisión, las cifras (4,54 → 4,31 puntos por partido de media) y lo que hay que cambiar: pesos `pm_per10`, `min20` y `win_short`, cuadro de Reglas, panel, importación de Basquet Hero parada y alta de los dos cadetes. Apuntada la decisión en CLAUDE.md. Sin cambios en la base real todavía.
+**Archivos:** mensajes/para-quintana.md, CLAUDE.md.

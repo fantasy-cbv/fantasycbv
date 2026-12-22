@@ -98,7 +98,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 
 - **Puntuación nueva (estudio de Marc, `docs/ESTUDIO_PUNTUACION.md`, aprobada por Quintana y Pol el 21/12 con dos cambios: la eliminación sigue en −2 y los tiros libres restan por parejas en vez de −0,25).** Va en `calc_points` (`01`) y los ajustes en `supabase/06_puntuacion.sql`. Las claves nuevas de `weights` (`tl_per`, `foul_free`, `pm_cap`, `win_min`, `win_short`) son opcionales: con los pesos antiguos guardados en una jornada da lo mismo que antes. El desglose de `web/app.js` (`calc`, `breakdown`) repite la misma fórmula.
 
-- El Júnior **no lleva +/- ni minutos** de momento: no saben si el acta los recoge.
+- **Decisión de Marc (22/12): nadie lleva +/- ni minutos.** Las estadísticas salen de las actas que el club manda por correo (Claude las lee del Gmail del proyecto al final de cada jornada); van a jugar 5 equipos (2 sénior, Júnior y 2 cadetes) y solo los sénior salen en Basquet Hero. Con los 164 partidos sénior, la media baja de 4,54 a 4,31 puntos por partido. Pendiente de aplicar: `pm_per10 = 0`, `min20 = 0`, `win_short = win`, y quitar esas filas de Reglas y del panel.
 - **Desglose visible para todos:** cada partido de cada jugador muestra de dónde salen sus puntos. Un ajuste manual de un administrador aparece con su motivo.
 
 **Pujas, ofertas, ligas y demás ideas (acordado por los tres el 22/12)**
