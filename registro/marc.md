@@ -360,3 +360,8 @@
 **Pide:** adaptar el correo a la FCBQ a los destinatarios elegidos.
 **Hecho:** versión final dirigida a Sergi Campos (Activitats), con copia a la delegación de Tarragona y a protección de datos; menciona a ambos en el texto. No se ha enviado nada.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:30
+**Pide:** comprobar si Claude tiene acceso a la cuenta de Gmail del proyecto («Fantasy»), desde la que ya se envió el correo a la FCBQ.
+**Hecho:** acceso confirmado: se ve el correo enviado hoy a Activitats con copia a la delegación de Tarragona y a protección de datos. Ese buzón queda como el del proyecto para leer las actas al final de cada jornada.
+**Archivos:** ninguno.
