@@ -355,3 +355,8 @@
 **Pide:** confirmar a quién enviar el correo a la FCBQ (capturas de Activitats y de Contacte).
 **Hecho:** recomendado: para el Departament d'Activitats (gestiona competiciones, calendarios y resultados), dirigido a su jefe; copia a la representación territorial de Tarragona y a la delegada de protección de datos, por los datos de menores. Sugerido enviarlo desde el Gmail del proyecto.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:20
+**Pide:** adaptar el correo a la FCBQ a los destinatarios elegidos.
+**Hecho:** versión final dirigida a Sergi Campos (Activitats), con copia a la delegación de Tarragona y a protección de datos; menciona a ambos en el texto. No se ha enviado nada.
+**Archivos:** ninguno.
