@@ -76,7 +76,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - **Administración (cambio de Marc, 18/12):** una sola cuenta, **«Admin Fantasy»** (`settings.admins = ["admin fantasy"]`), que no juega: sin quinteto ni mercado, fuera de la clasificación y de las jornadas. Marc, Quintana y Pol juegan con cuentas normales. Para aplicarlo en una base ya creada: `supabase/04_admin_aparte.sql`.
 
 **Plantilla y mercado**
-- **Botón «Guardar plantilla»:** NADA se guarda solo. Fichajes, ventas, posiciones y capitán son un borrador hasta guardar. Si sales sin guardar, aviso y se descarta. Al cerrarse la jornada cuenta la última plantilla guardada. Ellos rechazaron expresamente el guardado automático del prototipo.
+- **Botón «Guardar plantilla»:** NADA se guarda solo. Ventas, posiciones y capitán son un borrador hasta guardar. Si sales sin guardar, aviso y se descarta. Al cerrarse la jornada cuenta la última plantilla guardada. Ellos rechazaron expresamente el guardado automático del prototipo.
 - **Sin botón «Reiniciar mi equipo»:** lo rechazaron expresamente.
 - **Clasificación compartida (nueva):** los quintetos de los demás solo se ven a partir de la foto del bloqueo.
 
@@ -100,6 +100,15 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 
 - El Júnior **no lleva +/- ni minutos** de momento: no saben si el acta los recoge.
 - **Desglose visible para todos:** cada partido de cada jugador muestra de dónde salen sus puntos. Un ajuste manual de un administrador aparece con su motivo.
+
+**Pujas, ofertas, ligas y demás ideas (acordado por los tres el 22/12)**
+- Reglas completas en «Pujas, ofertas y ligas» de `docs/ESPECIFICACION.md`. Servidor en `supabase/07_pujas_ligas_y_mas.sql` (tablas en `01`).
+- **Ya no se ficha con `save_team`:** solo vende, mueve y cambia el capitán. Se ficha con `place_bid` (se resuelve a las 12:00) o `make_offer`/`answer_offer`; ambas acaban en `sign_player`.
+- `ensure_snapshots` pone el juego al día por orden de hora: resuelve pujas (`resolve_auction`), hace fotos y fija el mercado del día en `market_days`. Quien toque dinero o quintetos llama antes a `ensure_snapshots()` y a `game_lock()`, y vuelve a leer al participante.
+- Una liga privada como máximo (`participants.league_id`) y general opcional (`in_general`), con un solo equipo para todas.
+- Copias por jugador: 1 de cada 3 participantes, mínimo 2 (`copies_cap`). Porra: 0,2 M + 0,3 M, solo dinero.
+- **Aplazado, no hacer todavía:** banquillo; clausulazos y recompensas por victorias y clasificación.
+- **`matches.result` lleva siempre primero nuestros puntos**, también fuera de casa.
 
 **Economía (como en el prototipo)**
 - **Economía nueva (propuesta de Marc, aprobada por Quintana y Pol el 21/12; `supabase/05_economia.sql`):**
@@ -133,7 +142,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
   - vistas `rounds_v` (número, bloqueo y desbloqueo calculados) y `player_stats`;
   - `calc_points`, `market_players` (aleatorio fijo por día con md5) y `ensure_snapshots` (foto de los quintetos al llegar el bloqueo, hecha de forma perezosa desde `me`, `save_team` y `register`).
 - `supabase/02_functions.sql`: RPC `register`, `login` (devuelve `{error}` en vez de lanzar una excepción, para conservar el contador de intentos), `me`, `save_team` (valida todo en el servidor), `get_ranking`, `get_participant`, `admin_*` e `import_bh` (solo `service_role`). Control de participantes (Quintana, 19/12): la tabla `lineup_log` (en `01`) guarda cada alineación con su saldo, escrita por `log_lineup` desde `register`, `save_team` y `admin_link_player`; `participant_flags` calcula los avisos; `admin_list_participants` y `admin_participant_detail` alimentan la sección «Control de participantes» del panel. `lineup_log`, `log_lineup` y `participant_flags` no son accesibles con la clave anon. Datos del jugador (Quintana, 21/12): tabla `player_edits`, `set_my_player_info` y `admin_player_edits`.
-- `supabase/05_economia.sql` y `supabase/06_puntuacion.sql`: ponen los ajustes de la economía y la puntuación nuevas en una base ya creada (`01` no cambia ajustes que ya existen). `supabase/una_vez/`: arreglos de datos que se ejecutan una sola vez en la base real.
+- `supabase/05_economia.sql` y `supabase/06_puntuacion.sql`: ponen los ajustes de la economía y la puntuación nuevas en una base ya creada (`01` no cambia ajustes que ya existen). `supabase/07_pujas_ligas_y_mas.sql`: se ejecuta siempre después de `02`. `supabase/una_vez/`: arreglos de datos que se ejecutan una sola vez en la base real.
 - **Panel de administrador (Quintana, 21/12):** pensado solo para el ordenador. Menú lateral (Resumen, Participantes, Jornadas, Jugadores, Cambios de los jugadores, Calendario, Júnior, Ajustes), tablas ordenables y la ficha al lado de la lista. Se prueba a 1280 y 1440 px. Lo que ven los participantes sigue siendo móvil primero.
 - `supabase/03_seed.sql`: generado con `python3 scraper/make_seed.py` a partir de `scraper/bh_seed.json`. Contiene los 28 jugadores sénior, 164 partidos y el calendario futuro. La semana del 14/12 tenía el bloqueo fijado a mano para el 18/12 a las 22:45; desde el 21/12 ya no es jornada fantasy (ver Jornadas fantasy).
 - **Jornadas fantasy:** una por semana (lunes a domingo). `round_for_date` asigna cada partido a su semana. **La liga fantasy empieza la semana del 4/1/2027 (Marc, 21/12):** esa es la jornada 1. `settings.season_start` hace que los partidos anteriores no tengan jornada (cuentan solo para la media y el valor). Aplicado en la real con `supabase/una_vez/2026-12-21_jornada1_en_enero.sql`.

@@ -114,3 +114,8 @@
 **Pide:** Qué ha hecho Marc.
 **Hecho:** Explicados los 8 commits de Marc: la jornada 1 pasa a la semana del 4 de enero (aplicado en la real, 0196d0e) y sus propuestas para hablar con Pol, también en PDF: ligas privadas, mercado con pujas y 12 ideas de mejora. Comprobadas en la real, solo leyendo, las jornadas y los ajustes. Marcados como leídos sus 6 mensajes. Pendiente de que Quintana y Pol decidan qué se hace.
 **Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
+
+## 2026-12-22 12:15
+**Pide:** Aplicar lo que los tres acordaron sobre el PDF de ideas de Marc. Decide además que hay un solo equipo para todas las ligas y que la porra se paga con dinero.
+**Hecho:** Pujas, ofertas, ligas privadas (una como máximo, general opcional), «Este finde no juego» y disponibilidad desde el panel, porra, cuántos te tienen, logros, resumen con imagen, quinteto ideal, gráfico de precios, recordatorio, jugador del mes y salón de la fama. Copias por jugador: 1 de cada 3 participantes, mínimo 2, calculado con los 28 jugadores reales. Corregidos los marcadores cruzados de los partidos fuera de casa. Sin hacer, porque se aplazó: banquillo, clausulazos y recompensas. Probado en Docker (reglas una a una, actualización de una base antigua, una resolución real a las 12:00) y en el navegador a 375, 320 y 1280 px, sin errores. Aplicados 01, 02 y 07 en la real (commit f27889a); mismas cuentas y precios, y siguen las funciones de Marc.
+**Archivos:** `supabase/01_schema.sql`, `supabase/02_functions.sql`, `supabase/07_pujas_ligas_y_mas.sql`, `web/app.js`, `web/styles.css`, `CLAUDE.md`, `docs/ESPECIFICACION.md`, `mensajes/para-marc.md`, `registro/quintana.md`

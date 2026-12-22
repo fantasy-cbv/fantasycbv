@@ -53,14 +53,31 @@ Las reglas son las del prototipo de Muse, sin cambios.
 2. **Al entrar: 5 al azar y 10 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 10 M de saldo. En el reparto nunca salen estrellas (media fantasy de 7,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 25 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
 3. **Quinteto y capitán.** 5 jugadores colocados en la pista por posición. Tocando a dos se intercambian de posición. El capitán suma el doble y tiene que ser uno de tus jugadores; si lo vendes, eliges otro antes de confirmar. Ningún cambio en el equipo se guarda solo: fichajes, ventas, cambios de posición y de capitán quedan como borrador, con el saldo previsto a la vista, hasta pulsar «Guardar plantilla». Si sales sin guardar, la app avisa y el borrador se descarta. Al cerrarse la jornada cuenta la última plantilla guardada.
 4. **Posiciones vacías.** Cada hueco sin jugador resta 4 puntos en la jornada, también con el quinteto vacío (5 huecos = −20).
-5. **Mercado diario de 7.** Cada día salen 7 jugadores al azar de los 3 equipos, los mismos para todos. Se renueva a las 12:00 (hora de España). Solo se puede fichar a esos 7.
-6. **Fichar y vender.** Fichar descuenta el valor del saldo y no se puede gastar más de lo que se tiene. Vender suma el valor al saldo y deja el hueco libre. Siempre con botón y confirmación; tocar una tarjeta solo abre la ficha. Un fichaje o una venta no cuentan hasta guardar la plantilla.
+5. **Mercado diario de 7, con pujas (22/12).** Cada día salen 7 jugadores al azar, los mismos para todos, y se renueva a las 12:00 (hora de España). Se puja por ellos; ver «Pujas, ofertas y ligas».
+6. **Fichar y vender.** Se ficha ganando una puja o cerrando una oferta con otro participante, nunca al guardar la plantilla. Vender suma el valor al saldo y deja el hueco libre; se confirma al guardar.
 7. **No se vende lo fichado hoy.** Un jugador fichado queda bloqueado para la venta hasta que abra el siguiente mercado (12:00). Los 5 iniciales se pueden vender desde el primer día.
 8. **Cierre de la jornada (cambio de Marc, 19/12).** 12 horas antes del primer partido de la jornada (de los 3 equipos) se guarda una foto de cada quinteto con su capitán, y esa foto es la que puntúa. Con la jornada en juego se puede seguir fichando, vendiendo, moviendo jugadores y cambiando de capitán: esos cambios valen para la jornada siguiente. La jornada deja de estar en juego a las 00:00 del día siguiente al último partido, aplazados incluidos.
 9. **Quien entra con la jornada en juego** recibe igualmente sus 5 jugadores, que cuentan para esa jornada. También puede hacer cambios para la siguiente.
 10. **Estados.** Disponible, en duda, lesionado o sancionado. Se puede fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.
 11. **Jugadores es solo para consultar.** Desde esa pestaña no se ficha ni se vende.
 12. **Gana quien más puntos acumule** a lo largo de la temporada.
+
+## Pujas, ofertas y ligas (acordado por los tres el 22/12)
+
+- **Pujas:** cerradas (nadie ve las de los demás), desde el valor del jugador. Se cambian o retiran hasta las 12:00. Gana la más alta; con empate, quien pujó antes. Quien pierde no paga nada y ve por cuánto se fue, pero no quién se lo llevó. Si a quien gana ya no le llega o no tiene sitio, pasa a la siguiente. Si nadie puja, no pasa nada.
+- **Sitio:** con el quinteto completo se elige al pujar a quién se vende si se gana. No se puede pujar más de lo que se tiene contando todas las pujas y ofertas abiertas (se descuenta lo que se cobraría por quien se vende).
+- **Copias:** un jugador lo tiene como mucho 1 de cada 3 participantes, redondeando hacia arriba y nunca menos de 2. Con 10-12 participantes son 4, el número que se había pensado. Con 4 fijas, a partir de unos 16-18 participantes no quedaban jugadores para el reparto inicial. Los agotados no salen en el mercado. Editable en Ajustes.
+- **Ofertas:** dinero a otro participante por un jugador de su último quinteto cerrado (el que ya es público), entre 1 y 2 veces su valor, para que no sirvan para pasarse dinero. 48 horas para aceptar o rechazar.
+- **Ligas privadas:** como máximo una por participante, con código de invitación. Mismo equipo, saldo y mercado: es otra clasificación. La general del club es opcional para quien está en una liga.
+- **«Este finde no juego»:** lo marca cada jugador en Mi quinteto o un administrador en «Disponibilidad» (también el estado). Caduca al pasar la jornada.
+- **Porra:** hasta el cierre, quién gana cada partido del club: 0,2 M; 0,3 M más si la diferencia se acierta con 3 puntos de margen. Da dinero, no puntos. Se paga al puntuar; un partido sin resultado no cuenta.
+- **¿Cuántos te tienen?:** porcentaje y capitanes en el último cierre, sin decir quién.
+- **Logros:** 9, solo de adorno (mejor de la jornada, ideal, casi ideal, capitán acertado 3 seguidas, 100 puntos, pleno y diferencia exacta en la porra, primera puja, primer trato).
+- **Resumen de la jornada:** en Clasificación, con imagen para WhatsApp o Instagram. Los nombres del Júnior salen en ella solo con el nombre de pila.
+- **Tu quinteto frente al ideal, gráfico de precios, recordatorio** (evento de calendario con avisos y mensaje preparado para el grupo).
+- **Jugador del mes:** del día 1 al 7 se vota el del mes anterior, un voto por cuenta y nunca a uno mismo.
+- **Salón de la fama:** «Ligas y temporada» → «Guardar en el salón de la fama». No borra ni reinicia nada.
+- **Aplazado:** banquillo; clausulazos, junto con las recompensas por victorias y por clasificación.
 
 ## Sistema de puntuación
 
@@ -113,7 +130,7 @@ La app tiene una pantalla de entrada y 6 pestañas en una barra inferior: las 5 
   - Bloque «Premio por jornada» con el desglose de la última jornada puntuada.
   - Pista de baloncesto dibujada con los 5 jugadores en su posición (foto o camiseta con el dorsal, nombre, posición, valor) y la marca «C ×2» en el capitán. Tocar a dos los intercambia. Con cambios sin guardar aparece el aviso «Tienes cambios sin guardar» y un botón fijo «Guardar plantilla»; al guardar, el mensaje «Plantilla guardada».
   - Una tarjeta por jugador: dorsal, equipo, media, valor y flecha de cambio, últimas notas en colores, botones «Vender por X M» y «Hacer capitán».
-- **Mercado:** aviso del cierre de la jornada, cuenta atrás hasta la renovación de las 12:00, saldo, buscador entre los 7 de hoy y una tarjeta por jugador. El botón cambia según el caso: «Fichar por X M», «En tu equipo», «Quinteto completo: vende a alguien», «Saldo insuficiente» o «Eres tú» (en la tarjeta del propio participante).
+- **Mercado:** aviso del cierre de la jornada, cuenta atrás hasta la renovación de las 12:00, saldo, buscador entre los 7 de hoy y una tarjeta por jugador. El botón cambia según el caso: «Pujar desde X M», «Has pujado X M», «En tu equipo», «Quinteto completo: vende a alguien», «Saldo insuficiente» o «Eres tú» (en la tarjeta del propio participante).
 - **Partidos:** partidos de la próxima jornada de los 3 equipos: categoría y liga, número de jornada, casa o fuera, rival, fecha, hora y pabellón. Debajo, resultados de la jornada anterior.
 - **Jugadores:** los jugadores de los 3 equipos, solo para consultar. Buscador, filtros por equipo, orden por media, puntos o nombre. Cada uno con estado, puntos totales y últimos 5 partidos en colores.
 - **Clasificación (nueva):** todos los participantes ordenados por puntos totales, con los puntos de la última jornada y el valor del equipo. Tocar a un participante muestra su quinteto actual (salvo antes del bloqueo, si se decide ocultarlo).
@@ -131,7 +148,7 @@ Al tocar cualquier jugador, en cualquier pestaña, se abre su ficha, y cualquier
 - **Jornadas sin jugar:** «No jugó: 0 puntos», «Lesionado» o «Sancionado».
 - **Capitán:** en la ficha general salen los puntos sin multiplicar. En tu quinteto aparece una línea más, «Capitán ×2».
 - **Desglose de tu jornada (en Mi quinteto):** lo que hizo cada jugador, el capitán doble, los −4 por hueco vacío, el total y el dinero ganado.
-- **Botones:** solo «Fichar» si se abre desde el Mercado y «Vender» si se abre desde Mi quinteto. Desde Jugadores o Clasificación, solo consulta.
+- **Botones:** «Pujar» si está hoy en el mercado y «Vender» si se abre desde Mi quinteto. Desde Jugadores o Clasificación, solo consulta.
 
 Ejemplo de desglose:
 
