@@ -87,7 +87,8 @@
     players: new Map(), stats: new Map(), teams: new Map(),
     games: [], gamesBy: new Map(), matches: [], rounds: [], results: [], snapshots: new Set(),
     settings: {},
-    ranking: null,
+    ranking: null, league: null, rank: 'general',   // clasificación general, la de mi liga y cuál se mira
+    own: null, hall: null, sum: {}, porra: null,    // ¿cuántos te tienen?, salón de la fama, resúmenes y porra sin guardar
     draft: null,
     seeing: 'next',       // con jornada en juego: 'next' (el que se prepara) o 'now' (el que puntúa)
     sel: null,            // hueco seleccionado en la pista para intercambiar
@@ -111,10 +112,11 @@
       sb.from('players').select('*'), sb.from('player_stats').select('*'), sb.from('games').select('*'),
       sb.from('matches').select('*'), sb.from('rounds_v').select('*'), sb.from('settings').select('*'),
       sb.from('teams').select('*'), sb.from('round_results').select('*'), sb.from('round_snapshots').select('round_id'),
+      sb.rpc('get_ownership'), sb.rpc('get_hall'),
     ]);
     const err = q.find((r) => r.error);
     if (err) throw new Error(err.error.message);
-    const [pl, st, ga, ma, ro, se, te, rr, sn] = q.map((r) => r.data);
+    const [pl, st, ga, ma, ro, se, te, rr, sn, ow, ha] = q.map((r) => r.data);
     S.players = new Map(pl.map((p) => [p.id, p]));
     S.stats = new Map(st.map((s) => [s.id, s]));
     S.teams = new Map(te.map((t) => [t.id, t]));
@@ -127,6 +129,7 @@
     S.settings = Object.fromEntries(se.map((s) => [s.key, s.value]));
     S.results = rr;
     S.snapshots = new Set(sn.map((s) => s.round_id));
+    S.own = ow; S.hall = ha;
   }
 
   async function loadMe() {
@@ -206,6 +209,7 @@
   }
   function badge(p) {
     let b = p.status !== 'disponible' ? `<span class="badge ${p.status}">${STATUS_LABEL[p.status]}</span>` : '';
+    if (isAway(p)) b += `<span class="badge away">No juega la J${esc(nextRound().number)}</span>`;
     if (S.me && S.me.player_id === p.id) b += '<span class="badge you">Tú</span>';
     return b;
   }
@@ -227,8 +231,10 @@
       return `<details class="clock is-locked"><summary><span>Jornada ${esc(r.number)} en juego</span><b>Cambias para la ${esc(n ? n.number : 'siguiente')}</b></summary>
         <p>En la jornada ${esc(r.number)} puntúa el quinteto que tenías guardado al cerrarse. Todo lo que fiches, vendas o muevas ahora vale para la siguiente${n ? `, que se cierra el <b>${esc(fmtTs(n.lock_at))}</b>` : ''}.</p></details>`;
     }
-    return `<details class="clock"><summary><span>La jornada ${esc(r.number)} se cierra en</span><b>${esc(countdown(r.lock_at))}</b></summary>
-      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>, 12 horas antes del primer partido. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p></details>`;
+    const soon = new Date(r.lock_at).getTime() - now() < 24 * 3.6e6;
+    return `<details class="clock${soon ? ' is-locked' : ''}"${soon ? ' open' : ''}><summary><span>La jornada ${esc(r.number)} se cierra en</span><b>${esc(countdown(r.lock_at))}</b></summary>
+      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>, 12 horas antes del primer partido. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p>
+      <div class="row clock-acts"><button class="btn ghost small" data-remind>Recordármelo</button><button class="btn ghost small" data-sharelock>Avisar al grupo</button></div></details>`;
   }
   // Jugadores del quinteto que han dejado el club: se vendieron solos
   function retiredNotice() {
@@ -286,14 +292,6 @@
     toast(`${pName(pid)} sale de tu quinteto.${nc ? ` Nuevo capitán: ${pName(nc)}.` : ''} Guarda la plantilla para confirmarlo.`);
     afterDraftChange();
   }
-  function draftBuy(pid) {
-    const empty = S.draft.slots.find((x) => !x.player_id);
-    if (!empty) return toast('Quinteto completo: vende a alguien primero.');
-    empty.player_id = pid; empty.captain = false;
-    ensureCaptain();
-    toast(`${pName(pid)} entra en tu quinteto. Guarda la plantilla para confirmar el fichaje.`);
-    afterDraftChange();
-  }
   function draftCaptain(pid) {
     S.draft.slots.forEach((s) => { s.captain = s.player_id === pid; });
     afterDraftChange();
@@ -320,11 +318,10 @@
   }
 
   function confirmSave() {
-    const { sold, bought, bal } = draftChanges();
+    const { sold, bal } = draftChanges();
     const cap = S.draft.slots.find((s) => s.player_id && s.captain);
     const oldCap = (S.me.lineup || []).find((l) => l.captain);
     const lines = [];
-    bought.forEach((id) => lines.push(`<li><span>Fichas a ${esc(pName(id))}</span><span>−${esc(fmtM(value(id)))}</span></li>`));
     sold.forEach((id) => lines.push(`<li><span>Vendes a ${esc(pName(id))}</span><span>+${esc(fmtM(value(id)))}</span></li>`));
     if (cap && (!oldCap || oldCap.player_id !== cap.player_id)) lines.push(`<li><span>Nuevo capitán: ${esc(pName(cap.player_id))}</span><span>×2</span></li>`);
     if (!lines.length) lines.push('<li><span>Cambios de posición</span><span></span></li>');
@@ -345,8 +342,347 @@
         await loadPublic();
         S.ranking = null;
         closeSheet(); render(); toast('Plantilla guardada.');
-      } catch (err) { e.target.disabled = false; toast(err.message); }
+      } catch (err) {
+        // Si mientras tanto ha ganado una puja, se enseña el quinteto nuevo
+        try { applyMe(await rpc('me', { p_token: S.token })); closeSheet(); render(); } catch { e.target.disabled = false; }
+        toast(err.message);
+      }
     };
+  }
+
+  // ------------------------------------------------------------------
+  // Pujas y ofertas (22/12): se ficha pujando en el mercado o con una oferta a otro participante
+  // ------------------------------------------------------------------
+  const nf2 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+  const fmtM2 = (v) => `${nf2.format(Math.floor((Number(v) || 0) * 100 + 1e-6) / 100)} M`;
+  const parseNum = (t) => { const n = Number(String(t).trim().replace(',', '.')); return Number.isFinite(n) && String(t).trim() ? n : null; };
+  const isAway = (p) => !!(p && p.away_round && nextRound() && p.away_round === nextRound().id);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  // Sustituye el estado propio. Si el quinteto guardado ha cambiado, el borrador ya no vale.
+  function applyMe(me) {
+    const same = JSON.stringify((S.me.lineup || []).map((l) => [l.slot, l.player_id, l.captain])) === JSON.stringify((me.lineup || []).map((l) => [l.slot, l.player_id, l.captain]));
+    const keep = same && isDirty() ? S.draft : null;
+    S.me = me;
+    if (keep) S.draft = keep; else initDraft();
+  }
+  // Acción del participante: el servidor devuelve su estado nuevo
+  async function act(fn, args, ok, reload) {
+    applyMe(await rpc(fn, { p_token: S.token, ...args }));
+    if (reload) await loadPublic();
+    S.ranking = null; S.league = null;
+    closeSheet(); render(); if (ok) toast(ok);
+  }
+  const myBid = (pid) => ((S.me && S.me.bids) || []).find((b) => b.player_id === pid);
+
+  // Ventana para pujar (o, con seller, para hacer una oferta)
+  function bidSheet(pid, seller) {
+    const me = S.me, p = S.players.get(pid), v = value(pid);
+    const old = seller ? me.offers_out.find((o) => o.status === 'abierta' && o.player_id === pid && o.who === seller.name) : myBid(pid);
+    const back = old ? Math.max(0, Number(old.amount) - (old.drop ? value(old.drop) : 0)) : 0;
+    const free = Number(me.free) + back;
+    const open = [...me.bids, ...me.offers_out.filter((o) => o.status === 'abierta')].filter((x) => x !== old);
+    const holes = 5 - me.lineup.length - open.filter((x) => !x.drop).length;
+    const drops = me.lineup.filter((l) => !open.some((x) => x.drop === l.player_id) && !(seller && l.sell_locked));
+    const max = seller ? v * Number(S.settings.offer_max || 2) : Infinity;
+    const sel = old ? (old.drop || '') : holes > 0 ? '' : null;
+    openSheet(`<div class="phead">${avatar(p)}<div><h2>${seller ? 'Oferta' : 'Pujar'} por ${esc(p.display_name)}${badge(p)}</h2>
+        <div class="sub"><span>Vale ${esc(fmtM(v))}</span><span>Te quedan ${esc(fmtM2(free))} libres</span></div></div></div>
+      <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Nadie ve tu puja. A las 12:00 se lo lleva la más alta; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
+      <label for="bid-a">${seller ? '¿Cuánto ofreces?' : '¿Cuánto pujas?'} (en millones)</label>
+      <div class="bid-in"><input id="bid-a" type="text" inputmode="decimal" autocomplete="off" value="${esc(nf2.format(old ? old.amount : v).replace(/\./g, ''))}">
+        ${[0.1, 0.5, 1].map((x) => `<button type="button" class="btn ghost" data-add="${x}">+${esc(nf2.format(x))}</button>`).join('')}</div>
+      <label for="bid-d">Si te lo llevas, ¿a quién vendes?</label>
+      <select id="bid-d">${sel === null ? '<option value="none" selected>Elige a alguien…</option>' : ''}${holes > 0 ? `<option value="" ${sel === '' ? 'selected' : ''}>A nadie: tengo hueco</option>` : ''}
+        ${drops.map((l) => `<option value="${l.player_id}" ${sel === l.player_id ? 'selected' : ''}>${esc(pName(l.player_id))} (cobras ${esc(fmtM(value(l.player_id)))})</option>`).join('')}</select>
+      <p class="small" id="bid-t"></p><p class="err" id="bid-e" hidden></p>
+      <div class="row end">${old ? `<button class="btn line" id="bid-x">Retirar</button>` : ''}<button class="btn primary" id="bid-ok">${old ? 'Cambiar' : seller ? 'Enviar oferta' : 'Pujar'}</button></div>`);
+    const inp = $('#bid-a'), dr = $('#bid-d'), ok = $('#bid-ok');
+    const check = () => {
+      const a = parseNum(inp.value), d = dr.value === 'none' ? null : dr.value === '' ? 0 : Number(dr.value);
+      const got = d ? value(d) : 0;
+      let e = '';
+      if (a == null) e = 'Escribe una cantidad, por ejemplo 4,5.';
+      else if (a < v) e = `Lo mínimo es su valor: ${fmtM(v)}.`;
+      else if (a > max + 1e-9) e = `Lo máximo que se puede ofrecer es ${fmtM(max)}.`;
+      else if (d != null && Math.max(0, a - got) > free + 1e-9) e = `No te llega: como mucho puedes poner ${fmtM2(free + got)}.`;
+      $('#bid-e').textContent = e; $('#bid-e').hidden = !e;
+      $('#bid-t').textContent = e || d == null ? '' : `Si sale bien, tu saldo pasa de ${fmtM2(me.balance)} a ${fmtM2(Number(me.balance) + got - a)}${open.length ? ', sin contar tus otras pujas y ofertas' : ''}.`;
+      ok.disabled = !!e || d == null;
+      return { a, d };
+    };
+    inp.oninput = check; dr.onchange = check; check();
+    $$('[data-add]').forEach((b) => { b.onclick = () => { inp.value = nf2.format((parseNum(inp.value) || v) + Number(b.dataset.add)).replace(/\./g, ''); check(); }; });
+    const send = async (fn) => { $$('#sheet-body button').forEach((b) => { b.disabled = true; }); try { await fn(); } catch (x) { if (!$('#bid-e')) return; $('#bid-e').textContent = x.message; $('#bid-e').hidden = false; $$('#sheet-body button').forEach((b) => { b.disabled = false; }); } };
+    ok.onclick = () => { const { a, d } = check(); if (ok.disabled) return;
+      send(() => (seller ? act('make_offer', { p_seller: seller.id, p_player: pid, p_amount: a, p_drop: d || null }, `Oferta enviada a ${seller.name}.`)
+        : act('place_bid', { p_player: pid, p_amount: a, p_drop: d || null }, `Puja por ${p.display_name}: ${fmtM2(a)}. Se resuelve a las 12:00.`))); };
+    if (old) $('#bid-x').onclick = () => send(() => (seller ? act('cancel_offer', { p_id: old.id }, 'Oferta retirada.') : act('cancel_bid', { p_player: pid }, 'Puja retirada.')));
+  }
+
+  // Cómo acabaron las pujas de los últimos días
+  function bidResultsHtml() {
+    const r = S.me.bid_results || [];
+    if (!r.length) return '';
+    const line = (b) => {
+      const n = `<b>${esc(pName(b.player_id))}</b>`;
+      if (b.status === 'ganada') return `<li class="pos"><span>${n}: te lo has llevado</span><span>${esc(fmtM2(b.amount))}</span></li>`;
+      if (b.status === 'perdida') return `<li><span>${n}: se lo llevó otro${b.price ? ` por ${esc(fmtM2(b.price))}` : ''}</span><span class="muted">tú, ${esc(fmtM2(b.amount))}</span></li>`;
+      return `<li><span>${n}: puja anulada. ${esc(b.note || '')}</span><span class="muted">${esc(fmtM2(b.amount))}</span></li>`;
+    };
+    return `<div class="card"><h3>Tus últimas pujas</h3><ul class="bd">${r.map(line).join('')}</ul></div>`;
+  }
+  function offersHtml() {
+    const me = S.me, st = { abierta: 'esperando respuesta', aceptada: 'aceptada', rechazada: 'rechazada', caducada: 'caducada', anulada: 'ya no vale' };
+    const inn = me.offers_in.map((o) => `<div class="offer"><p><b>${esc(o.who)}</b> te ofrece <b>${esc(fmtM2(o.amount))}</b> por <b>${esc(pName(o.player_id))}</b>, que vale ${esc(fmtM(value(o.player_id)))}. Caduca en ${esc(countdown(o.expires_at))}.</p>
+      <div class="row end"><button class="btn line small" data-offer-no="${o.id}">Rechazar</button><button class="btn primary small" data-offer-yes="${o.id}">Aceptar</button></div></div>`).join('');
+    const out = me.offers_out.map((o) => `<li class="${o.status === 'aceptada' ? 'pos' : ''}"><span>${esc(pName(o.player_id))}, a ${esc(o.who)}: ${st[o.status]}</span><span>${esc(fmtM2(o.amount))}${o.status === 'abierta' ? ` <button class="link" data-offer-x="${o.id}">Retirar</button>` : ''}</span></li>`).join('');
+    return (inn ? `<div class="card gold"><h3>${me.offers_in.length === 1 ? 'Tienes una oferta' : `Tienes ${me.offers_in.length} ofertas`}</h3>${inn}</div>` : '')
+      + (out ? `<div class="card"><h3>Ofertas que has hecho</h3><ul class="bd">${out}</ul></div>` : '');
+  }
+  function bindOffers() {
+    const run = (b, fn, id, args, ok) => { b.onclick = async () => {
+      if (fn === 'answer_offer' && isDirty()) return toast('Antes guarda o descarta los cambios de tu plantilla.');
+      if (args.p_accept && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para venderlo'; return; }
+      b.disabled = true;
+      try { await act(fn, { p_id: id, ...args }, ok); } catch (e) { b.disabled = false; toast(e.message); } }; };
+    $$('[data-offer-yes]').forEach((b) => run(b, 'answer_offer', Number(b.dataset.offerYes), { p_accept: true }, 'Trato hecho. Tienes un hueco: búscale sustituto en el mercado.'));
+    $$('[data-offer-no]').forEach((b) => run(b, 'answer_offer', Number(b.dataset.offerNo), { p_accept: false }, 'Oferta rechazada.'));
+    $$('[data-offer-x]').forEach((b) => run(b, 'cancel_offer', Number(b.dataset.offerX), {}, 'Oferta retirada.'));
+  }
+
+  // ------------------------------------------------------------------
+  // Logros, ¿cuántos te tienen? y precio
+  // ------------------------------------------------------------------
+  const ACH = {
+    mejor_jornada: ['Mejor de la jornada', 'El que más puntos hizo'], ideal: ['Quinteto ideal', 'Los 5 mejores de la jornada'],
+    casi_ideal: ['Casi ideal', '3 o más del quinteto ideal'], capitan: ['Buen ojo', 'Capitán acertado 3 jornadas seguidas'],
+    cien: ['Club de los 100', '100 puntos en la temporada'], porra_pleno: ['Pleno en la porra', 'Todos los ganadores de la jornada'],
+    porra_exacta: ['Al milímetro', 'Diferencia exacta en la porra'], primera_puja: ['Primer martillazo', 'Ganar una puja'], trato: ['Trato hecho', 'Cerrar una oferta'],
+  };
+  function achHtml(list, all) {
+    const got = new Map((list || []).map((a) => [a.code, a.n]));
+    const codes = Object.keys(ACH).filter((c) => all || got.has(c)).sort((a, b) => got.has(b) - got.has(a));
+    return codes.length ? `<ul class="achs">${codes.map((c) => `<li class="${got.has(c) ? 'on' : ''}"><b>${esc(ACH[c][0])}${got.get(c) > 1 ? ` ×${esc(got.get(c))}` : ''}</b><span>${esc(ACH[c][1])}</span></li>`).join('')}</ul>` : '<p class="small muted">Todavía ninguno.</p>';
+  }
+  const own = (pid) => { const o = S.own; if (!o || !Number(o.total)) return null; const [n, c] = (o.players || {})[pid] || [0, 0]; return { n, c, pct: Math.round(100 * n / o.total), total: o.total, number: o.number }; };
+  function ownHtml(pid) {
+    const o = own(pid); if (!o) return '<p class="small muted">Cuántos lo tienen se verá cuando se cierre la primera jornada.</p>';
+    return `<p class="own"><b>${o.pct} %</b> <span>${o.n ? `Lo ${o.n === 1 ? 'tenía' : 'tenían'} ${o.n} de ${esc(o.total)} al cerrarse la jornada ${esc(o.number)}${o.c ? `, ${plural(o.c, 'como capitán', 'de ellos como capitán')}` : ', nadie como capitán'}.` : `No lo tenía nadie al cerrarse la jornada ${esc(o.number)}.`}</span></p>`;
+  }
+  // Valor después de cada partido, con la misma fórmula que el servidor (value_calc)
+  function priceSeries(pid) {
+    const s = S.settings, num = (k) => Number(s[k]);
+    const gs = (S.gamesBy.get(pid) || []).filter((g) => g.played).slice().reverse();
+    return gs.map((g, i) => {
+      const last = gs.slice(Math.max(0, i + 1 - num('value_games')), i + 1);
+      const sum = last.reduce((t, x) => t + gPoints(x), 0) + num('value_fill') * Math.max(num('value_min_games') - last.length, 0);
+      const v = num('value_base') + num('value_per_point') * sum / Math.max(last.length, num('value_min_games'));
+      return { j: g.league_j, rival: g.rival, v: Math.min(num('value_max'), Math.max(num('value_min'), Math.round(v * 10 + 1e-9) / 10)) };
+    });
+  }
+  function priceChart(pid) {
+    const d = priceSeries(pid); if (d.length < 2) return '';
+    const vs = d.map((x) => x.v), step = Math.max(...vs) - Math.min(...vs) > 4 ? 2 : 1;
+    const lo = Math.floor(Math.min(...vs) / step) * step, hi = Math.max(lo + step, Math.ceil(Math.max(...vs) / step) * step);
+    const X = (i) => 34 + i * 276 / (d.length - 1), Y = (v) => 112 - (v - lo) / (hi - lo) * 96;
+    const ticks = []; for (let t = lo; t <= hi; t += step) ticks.push(t);
+    const e = d.length - 1;
+    return `<h3>Su precio, partido a partido</h3><div class="price" data-price="${pid}"><p class="price-tip" aria-live="polite">Ahora vale <b>${esc(fmtM(vs[e]))}</b></p>
+      <svg viewBox="0 0 330 136" role="img" aria-label="Precio después de cada partido: ${d.map((x) => `J${x.j} ${fmtM(x.v)}`).join(', ')}">
+      ${ticks.map((t) => `<line class="grid" x1="34" x2="318" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="28" y="${Y(t) + 4}" text-anchor="end">${esc(fmtN(t))}</text>`).join('')}
+      <text class="ax" x="34" y="131">J${esc(d[0].j)}</text><text class="ax" x="${X(e)}" y="131" text-anchor="end">J${esc(d[e].j)}</text>
+      <line class="cross" x1="${X(e)}" x2="${X(e)}" y1="16" y2="112"/><path class="line" d="M${d.map((x, i) => `${X(i).toFixed(1)} ${Y(x.v).toFixed(1)}`).join('L')}"/>
+      <circle class="dot" r="5" cx="${X(e)}" cy="${Y(vs[e])}"/></svg></div>`;
+  }
+  function bindPrice() {
+    const box = $('[data-price]'); if (!box) return;
+    const d = priceSeries(Number(box.dataset.price)), svg = $('svg', box), n = d.length - 1;
+    const cy = (v) => { const p = $('.line', box).getAttribute('d').slice(1).split('L').map((t) => Number(t.split(' ')[1])); return p[v]; };
+    const show = (ev) => {
+      const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 330;
+      const i = Math.max(0, Math.min(n, Math.round((x - 34) / 276 * n))), px = 34 + i * 276 / n;
+      $('.cross', box).setAttribute('x1', px); $('.cross', box).setAttribute('x2', px); $('.dot', box).setAttribute('cx', px); $('.dot', box).setAttribute('cy', cy(i));
+      $('.price-tip', box).innerHTML = `${i === n ? 'Ahora vale' : `Tras la J${esc(d[i].j)}${d[i].rival ? ` (${esc(d[i].rival)})` : ''} valía`} <b>${esc(fmtM(d[i].v))}</b>`;
+    };
+    svg.onpointermove = show; svg.onpointerdown = show;
+  }
+
+  // ------------------------------------------------------------------
+  // Porra
+  // ------------------------------------------------------------------
+  const pickOf = (mid) => ((S.me && S.me.picks) || []).find((k) => k.match_id === mid);
+  const pickText = (k) => `${k.win ? 'Ganamos' : 'Perdemos'}${k.margin ? ` de ${k.margin}` : ''}`;
+  function porraHtml(m) {
+    if (!S.me || S.me.is_admin || m.postponed) return '';
+    const r = roundOf(m.round_id), k = pickOf(m.id);
+    if (r && r.status === 'pending' && r.lock_at && new Date(r.lock_at).getTime() > now()) {
+      const d = (S.porra && S.porra[m.id]) || { win: k ? k.win : null, margin: k && k.margin ? k.margin : '' };
+      return `<div class="porra" data-porra="${m.id}"><div class="seg"><button type="button" data-w="1" class="${d.win === true ? 'on' : ''}" aria-pressed="${d.win === true}">Ganamos</button><button type="button" data-w="0" class="${d.win === false ? 'on' : ''}" aria-pressed="${d.win === false}">Perdemos</button></div>
+        <label>de <input type="number" min="1" max="99" inputmode="numeric" placeholder="?" value="${esc(d.margin)}" aria-label="Diferencia de puntos (opcional)"> puntos</label></div>`;
+    }
+    if (!k) return '';
+    return `<p class="porra-res small">Tu porra: <b>${esc(pickText(k))}</b>${k.paid == null ? '' : Number(k.paid) > 0 ? ` · <b class="pos-t">acertaste${k.hit_margin ? ' también la diferencia' : ''}: +${esc(fmtM2(k.paid))}</b>` : ' · no acertaste'}</p>`;
+  }
+  function bindPorra() {
+    const boxes = $$('[data-porra]'); if (!boxes.length) return;
+    S.porra = S.porra || {};
+    const cur = (b) => { const k = pickOf(Number(b.dataset.porra)); return S.porra[b.dataset.porra] || { win: k ? k.win : null, margin: k && k.margin ? k.margin : '' }; };
+    const mark = () => { $('#porra-save').disabled = !Object.values(S.porra).some((d) => d.win != null); };
+    boxes.forEach((b) => {
+      $$('[data-w]', b).forEach((x) => { x.onclick = () => { const w = x.dataset.w === '1'; S.porra[b.dataset.porra] = { ...cur(b), win: w }; $$('[data-w]', b).forEach((y) => { y.classList.toggle('on', y === x); y.setAttribute('aria-pressed', y === x); }); mark(); }; });
+      $('input', b).oninput = (e) => { S.porra[b.dataset.porra] = { ...cur(b), margin: e.target.value }; mark(); };
+    });
+    mark();
+    $('#porra-save').onclick = async (e) => {
+      e.target.disabled = true;
+      try {
+        let me;
+        for (const [id, d] of Object.entries(S.porra)) if (d.win != null) me = await rpc('save_pick', { p_token: S.token, p_match: Number(id), p_win: d.win, p_margin: Number(d.margin) > 0 ? Math.round(Number(d.margin)) : null });
+        S.porra = null; if (me) applyMe(me); render(); toast('Porra guardada. La puedes cambiar hasta el cierre.');
+      } catch (x) { e.target.disabled = false; toast(x.message); }
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Recordatorio del cierre y compartir
+  // ------------------------------------------------------------------
+  const appUrl = () => location.origin + location.pathname;
+  async function shareText(text) {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  }
+  function shareLock() {
+    const r = nextRound(); if (!r) return;
+    const ms = S.matches.filter((m) => m.round_id === r.id && !m.postponed).map((m) => `• ${(S.teams.get(m.team) || {}).short || m.team} ${m.home ? 'vs' : 'en casa de'} ${m.rival || 'rival por confirmar'}`);
+    const out = [...S.players.values()].filter((p) => p.active && isAway(p)).map((p) => p.display_name);
+    shareText(`La jornada ${r.number} del Fantasy se cierra el ${fmtTs(r.lock_at)}. Guarda tu quinteto, elige capitán y haz la porra.\n${ms.join('\n')}${out.length ? `\nNo juegan: ${out.join(', ')}` : ''}\n${appUrl()}`);
+  }
+  // Un evento para el calendario del móvil, con dos avisos: 12 y 2 horas antes
+  function calendarLock() {
+    const r = nextRound(); if (!r) return;
+    const z = (t) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ''), end = new Date(r.lock_at).getTime();
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fantasy CB Vila-seca//ES', 'BEGIN:VEVENT', `UID:cierre-${r.id}@fantasy-cbv`, `DTSTAMP:${z(now())}`, `DTSTART:${z(end - 9e5)}`, `DTEND:${z(end)}`,
+      `SUMMARY:Se cierra la jornada ${r.number} del Fantasy`, `DESCRIPTION:Guarda tu quinteto y tu capitán: ${appUrl()}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre del Fantasy', 'TRIGGER:-PT12H', 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre del Fantasy', 'TRIGGER:-PT2H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    download(new Blob([ics], { type: 'text/calendar' }), `cierre-jornada-${r.number}.ics`);
+  }
+  function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+  // ------------------------------------------------------------------
+  // Resumen de la jornada e imagen para compartir
+  // ------------------------------------------------------------------
+  const lastScored = () => [...S.rounds].reverse().find((r) => r.status === 'scored') || null;
+  function summaryOf(rid) {
+    if (!S.sum[rid]) { S.sum[rid] = { loading: true }; rpc('round_summary', { p_round: rid }).then((x) => { S.sum[rid] = x || { loading: true }; render(); }).catch(() => { delete S.sum[rid]; }); }
+    return S.sum[rid].loading ? null : S.sum[rid];
+  }
+  function summaryHtml() {
+    const r = lastScored(); if (!r) return '';
+    const s = summaryOf(r.id); if (!s) return '<div class="card"><p class="muted">Cargando el resumen…</p></div>';
+    const star = s.ideal[0];
+    const row = (l, v, x) => `<li><span>${l}: <b>${esc(v)}</b></span><span>${esc(x)}</span></li>`;
+    return `<div class="card"><h2>Resumen de la jornada ${esc(s.number)}</h2>${star ? `<div class="star" data-player="${star.player_id}">${avatar(S.players.get(star.player_id))}<div><span class="small">Jugador de la jornada</span><b>${esc(pName(star.player_id))}</b><span>${esc(fmtN(star.points))} puntos</span></div></div>` : ''}
+      <ul class="bd">${s.top ? row('Más puntos', s.top.name, `${fmtN(s.top.points)}`) : ''}${s.up ? row('Quien más sube', s.up.name, `▲ ${s.up.moved}`) : ''}${s.down ? row('Quien más baja', s.down.name, `▼ ${s.down.moved}`) : ''}${s.average != null ? `<li><span>Media de todos</span><span>${esc(fmtN(s.average))}</span></li>` : ''}</ul>
+      <h3>Quinteto ideal: ${esc(fmtN(s.ideal_total))} puntos</h3><ul class="bd">${s.ideal.map((x, i) => `<li><span>${esc(pName(x.player_id))}${i === 0 ? ' (capitán ×2)' : ''}</span><span>${esc(fmtN(x.points * (i === 0 && x.points > 0 ? 2 : 1)))}</span></li>`).join('')}</ul>
+      <button class="btn primary block" id="sum-img">Imagen para WhatsApp o Instagram</button></div>`;
+  }
+  // Tu quinteto frente al ideal (en el desglose de tu última jornada)
+  function idealHtml(res) {
+    const s = summaryOf(res.round_id); if (!s || !Number(s.ideal_total)) return '';
+    const mine = (res.detail || []).map((d) => d.player_id), hit = s.ideal.filter((x) => mine.includes(x.player_id)).length;
+    const pct = Math.max(0, Math.min(100, Math.round(100 * res.points / s.ideal_total)));
+    return `<div class="vs"><p><b>Frente al ideal:</b> ${esc(fmtN(res.points))} de ${esc(fmtN(s.ideal_total))} puntos (${pct} %). ${hit ? `Tenías a ${hit} de los 5 mejores.` : 'No tenías a ninguno de los 5 mejores.'}</p><div class="meter"><i style="width:${pct}%"></i></div></div>`;
+  }
+  // Los del Júnior son menores: en la imagen, que sale del club, solo va el nombre de pila
+  const pubName = (pid) => { const p = S.players.get(pid) || {}; return p.team === 'JF' ? String(p.display_name).split(' ')[0] : p.display_name || ''; };
+  async function summaryImage(s) {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    const x = c.getContext('2d');
+    try { await Promise.all(['800 60px Saira', '600 36px Saira', '900 90px Saira'].map((f) => document.fonts.load(f))); } catch { /* con la letra del sistema */ }
+    const T = (t, px, py, size, w = 600, col = '#fff', al = 'left', max = 940) => { x.font = `${w} ${size}px Saira, sans-serif`; x.fillStyle = col; x.textAlign = al; let z = size; while (x.measureText(t).width > max && z > 20) { z -= 2; x.font = `${w} ${z}px Saira, sans-serif`; } x.fillText(t, px, py); };
+    const box = (px, py, w, h, col) => { x.fillStyle = col; x.beginPath(); x.roundRect(px, py, w, h, [40, 12, 40, 12]); x.fill(); };
+    const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0b226b'); g.addColorStop(1, '#07164a'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    x.lineCap = 'round'; for (let i = 0; i < 7; i++) { x.strokeStyle = i % 2 ? '#ffc233' : '#2f86ff'; x.globalAlpha = 0.9 - i * 0.1; x.lineWidth = i % 2 ? 6 : 12; x.beginPath(); x.moveTo(-20, 40 + i * 24); x.quadraticCurveTo(420, 50 + i * 22, 800 - i * 70, 10 + i * 30); x.stroke(); } x.globalAlpha = 1;
+    const img = new Image(); img.src = 'escudo.png'; try { await img.decode(); x.fillStyle = '#fff'; x.beginPath(); x.arc(930, 130, 88, 0, 7); x.fill(); x.save(); x.beginPath(); x.arc(930, 130, 82, 0, 7); x.clip(); x.drawImage(img, 848, 48, 164, 164); x.restore(); } catch { /* sin escudo */ }
+    T('Fantasy CB Vila-seca', 70, 262, 38, 600, '#a9c1f5'); T(`Jornada ${s.number}`, 66, 350, 96, 900);
+    const star = s.ideal[0];
+    if (star) { box(70, 390, 940, 190, '#ffc233'); T('Jugador de la jornada', 112, 452, 34, 600, '#07164a'); T(pubName(star.player_id), 112, 530, 66, 900, '#07164a', 'left', 620); T(`${fmtN(star.points)}`, 970, 506, 96, 900, '#07164a', 'right', 220); T('puntos', 970, 556, 30, 600, '#07164a', 'right'); }
+    box(70, 610, 940, 410, '#143083'); T('Quinteto ideal', 112, 676, 44, 800); T(`${fmtN(s.ideal_total)} puntos`, 970, 676, 40, 800, '#ffc233', 'right');
+    s.ideal.forEach((p, i) => { const y = 744 + i * 58; T(`${pubName(p.player_id)}${i === 0 ? '  (capitán ×2)' : ''}`, 112, y, 40, 600, '#fff', 'left', 680); T(fmtN(p.points * (i === 0 && p.points > 0 ? 2 : 1)), 970, y, 40, 800, '#fff', 'right'); });
+    const cells = [['Más puntos', s.top && s.top.name, s.top && `${fmtN(s.top.points)} puntos`], ['Quien más sube', s.up && s.up.name, s.up && `▲ ${s.up.moved}`], ['Quien más baja', s.down && s.down.name, s.down && `▼ ${s.down.moved}`]].filter((z) => z[1]);
+    const w = (940 - 20 * (cells.length - 1)) / Math.max(1, cells.length);
+    cells.forEach(([l, n, v], i) => { const px = 70 + i * (w + 20); box(px, 1050, w, 200, '#143083'); T(l, px + 30, 1104, 30, 600, '#a9c1f5', 'left', w - 50); T(n, px + 30, 1160, 42, 800, '#fff', 'left', w - 50); T(v, px + 30, 1216, 38, 800, '#ffc233', 'left', w - 50); });
+    T(appUrl().replace(/^https?:\/\/|\/$/g, ''), 540, 1312, 30, 600, '#a9c1f5', 'center');
+    return new Promise((r) => { c.toBlob(r, 'image/png'); });
+  }
+  async function showSummaryImage() {
+    const s = summaryOf(lastScored().id); if (!s) return;
+    const blob = await summaryImage(s), file = new File([blob], `fantasy-jornada-${s.number}.png`, { type: 'image/png' });
+    const can = navigator.canShare && navigator.canShare({ files: [file] }), url = URL.createObjectURL(blob);
+    openSheet(`<h2>Resumen de la jornada ${esc(s.number)}</h2><img class="sum-img" src="${url}" alt="Resumen de la jornada ${esc(s.number)}">
+      <div class="row end"><button class="btn ${can ? 'line' : 'primary'}" id="img-dl">Descargar</button>${can ? '<button class="btn primary" id="img-sh">Compartir</button>' : ''}</div>`);
+    $('#img-dl').onclick = () => download(blob, file.name);
+    if (can) $('#img-sh').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+  }
+
+  // ------------------------------------------------------------------
+  // Jugador del mes y salón de la fama
+  // ------------------------------------------------------------------
+  const monthName = (d) => new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  function voteHtml() {
+    const m = S.me && !S.me.is_admin && S.me.vote_month; if (!m) return '';
+    const v = S.me.my_vote;
+    return `<div class="card gold"><h3>¿Quién fue el jugador de ${esc(monthName(m))}?</h3><p class="small">${v ? `Has votado a <b>${esc(pName(v))}</b>. Puedes cambiarlo hasta el día 7.` : 'Un voto por cuenta, hasta el día 7. No te puedes votar a ti mismo.'}</p><button class="btn ${v ? 'line' : 'primary'} block" id="vote-open">${v ? 'Cambiar mi voto' : 'Votar'}</button></div>`;
+  }
+  function voteSheet() {
+    const m = S.me.vote_month, by = new Map();
+    S.matches.filter((x) => (x.match_date || '').slice(0, 7) === m.slice(0, 7)).forEach((x) => S.games.forEach((g) => { if (g.played && g.team === x.team && g.league_j === x.league_j) by.set(g.player_id, [...(by.get(g.player_id) || []), gPoints(g)]); }));
+    const list = [...by].map(([id, p]) => ({ id, n: p.length, avg: p.reduce((a, b) => a + b, 0) / p.length })).filter((x) => x.id !== S.me.player_id && (S.players.get(x.id) || {}).active).sort((a, b) => b.avg - a.avg);
+    openSheet(`<h2>Jugador de ${esc(monthName(m))}</h2><p class="small muted">Ordenados por su media de ese mes.</p><div class="coinc-list">${list.map((x) => `<button class="coinc-card${S.me.my_vote === x.id ? ' on' : ''}" data-vote="${x.id}">${avatar(S.players.get(x.id), 'sm')}<span class="coinc-txt"><b>${esc(pName(x.id))}</b><span>Media ${esc(fmtN(x.avg))} en ${plural(x.n, 'partido', 'partidos')}</span></span><span class="coinc-check"></span></button>`).join('') || '<p class="muted">Nadie jugó ese mes.</p>'}</div>`);
+    $$('[data-vote]').forEach((b) => { b.onclick = () => act('vote_player', { p_player: Number(b.dataset.vote) }, `Voto guardado: ${pName(Number(b.dataset.vote))}.`).catch((e) => toast(e.message)); });
+  }
+  function hallHtml() {
+    const h = S.hall || { seasons: [], months: [] };
+    const sea = h.seasons.map(({ season, data: d }) => { const w = (d.podium || [])[0] || {}; return `<div class="fame"><span class="small">Temporada ${esc(season)}</span><b>${esc(w.name)}</b><span>${esc(fmtN(w.points))} puntos</span>
+      <p class="small">${(d.podium || []).slice(1).map((x, i) => `${i + 2}.º ${esc(x.name)} (${esc(fmtN(x.points))})`).join(' · ')}</p>
+      <p class="small">Su quinteto: ${(d.lineup || []).map((x) => esc(x.name) + (x.captain ? ' (C)' : '')).join(', ')}.${d.most_signed ? ` El más fichado: ${esc(d.most_signed.name)} (${esc(plural(d.most_signed.times, 'vez', 'veces'))}).` : ''}</p></div>`; }).join('');
+    const mon = h.months.map((m) => `<li><span>${esc(monthName(m.month).replace(/^./, (c) => c.toUpperCase()))} ${esc(m.month.slice(0, 4))}: <b>${esc(pName(m.player_id))}</b></span><span>${esc(m.votes)} de ${esc(plural(m.total, 'voto', 'votos'))}</span></li>`).join('');
+    return `<div class="card"><h2>Salón de la fama</h2>${sea || '<p class="small muted">Aquí quedará para siempre quien gane cada temporada, con su quinteto.</p>'}<h3>Jugadores del mes</h3>${mon ? `<ul class="bd">${mon}</ul>` : '<p class="small muted">Se vota del día 1 al 7 de cada mes. El primero, el de enero.</p>'}</div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // Ligas privadas
+  // ------------------------------------------------------------------
+  function rankRows(list) {
+    const top = Math.max(1, ...list.map((r) => Number(r.total) || 0));
+    return `<div class="ranking">${list.map((r, i) => `<div class="rank ${S.me && r.id === S.me.id ? 'me' : ''}${i === 0 && Number(r.total) > 0 ? ' first' : ''}" style="--p:${Math.max(0, Number(r.total) || 0) / top}" data-part="${esc(r.id)}">
+        <span class="pos">${i + 1}</span><span class="who"><b>${esc(r.name)}</b><span class="sub">${r.last == null ? '' : `<span>Última jornada ${esc(fmtN(r.last))}</span>`}<span>Equipo ${esc(fmtM(r.team_value))}</span></span></span>
+        <span class="pts">${esc(fmtN(r.total))}</span></div>`).join('') || '<p class="muted">Todavía no hay nadie apuntado.</p>'}</div>`;
+  }
+  const inviteLink = (code) => `${appUrl()}?liga=${code}`;
+  function leagueHtml() {
+    const l = S.me.league;
+    if (!l) {
+      return `<p class="lead">Una clasificación solo para tu grupo. Tu quinteto, tu saldo y el mercado son los mismos que en la general. Puedes estar en una liga privada como máximo.</p>
+        <div class="card"><h2>Entrar en una liga</h2><label for="lg-code">Código que te han pasado</label><input id="lg-code" type="text" autocapitalize="characters" autocomplete="off" maxlength="8" value="${esc(store.get('fcbv_invite') || '')}"><button class="btn primary block" id="lg-join" style="margin-top:12px">Entrar</button></div>
+        <div class="card"><h2>Crear la tuya</h2><label for="lg-name">Nombre de la liga</label><input id="lg-name" type="text" maxlength="30" placeholder="Los del vestuario"><button class="btn line block" id="lg-new" style="margin-top:12px">Crear liga</button></div>`;
+    }
+    if (!S.league) {
+      rpc('get_my_league', { p_token: S.token }).then((r) => { S.league = r; if (view() === 'clasificacion') render(); }).catch((e) => toast(e.message));
+      return '<p class="loading">Cargando…</p>';
+    }
+    return `<h2>${esc(l.name)}</h2>${rankRows(S.league)}
+      <div class="card" style="margin-top:14px"><h3>Invita a gente</h3><p>Código: <b class="code">${esc(l.code)}</b></p><button class="btn primary block" id="lg-share">Compartir invitación</button></div>
+      <div class="card"><label class="row" style="margin:0;flex-wrap:nowrap"><input type="checkbox" id="lg-gen" style="flex:none" ${S.me.in_general ? 'checked' : ''}> Aparecer también en la general del club</label></div>
+      <button class="btn line block" id="lg-out">Salir de la liga</button>`;
+  }
+  function bindLeague() {
+    const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = async () => { b.disabled = true; try { await fn(b); } catch (e) { toast(e.message); } if (b.isConnected) b.disabled = false; }; };
+    on('#lg-join', async () => { await act('join_league', { p_code: $('#lg-code').value }, '¡Ya estás dentro!'); store.set('fcbv_invite', null); });
+    on('#lg-new', () => act('create_league', { p_name: $('#lg-name').value }, 'Liga creada. Comparte el código con tu grupo.'));
+    on('#lg-share', () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`));
+    on('#lg-out', async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para salir'; return; } await act('leave_league', {}, 'Has salido de la liga. Vuelves a contar en la general.'); });
+    const g = $('#lg-gen'); if (g) g.onchange = () => act('set_general', { p_on: g.checked }, g.checked ? 'Vuelves a salir en la general.' : 'Ya no sales en la general.').catch((e) => { g.checked = !g.checked; toast(e.message); });
   }
 
   // ------------------------------------------------------------------
@@ -533,8 +869,8 @@
   // ------------------------------------------------------------------
   function myPlayerNotice(pid) {
     const p = S.players.get(pid);
-    return `<div class="notice"><b>Juegas en el club como ${esc(pName(pid))}</b>, así que no puedes ficharte.${p ? ` Tu ficha: ${esc(p.position ? POS_LABEL[p.position] : 'sin posición')}, ${esc(STATUS_LABEL[p.status].toLowerCase())}${p.team === 'JF' ? '' : p.photo ? ', con foto' : ', sin foto'}.
-      <div class="row end"><button class="btn ghost small" id="my-data">Cambiar mis datos</button></div>` : ''}</div>`;
+    return `<div class="notice"><b>Juegas en el club como ${esc(pName(pid))}</b>, así que no puedes ficharte.${p && isAway(p) ? ` <b>Has avisado de que no juegas la jornada ${esc(nextRound().number)}.</b>` : ''}${p ? ` Tu ficha: ${esc(p.position ? POS_LABEL[p.position] : 'sin posición')}, ${esc(STATUS_LABEL[p.status].toLowerCase())}${p.team === 'JF' ? '' : p.photo ? ', con foto' : ', sin foto'}.
+      <div class="row end">${nextRound() ? `<button class="btn ${isAway(p) ? 'primary' : 'ghost'} small" id="my-away">${isAway(p) ? 'Al final sí juego' : 'Este finde no juego'}</button>` : ''}<button class="btn ghost small" id="my-data">Cambiar mis datos</button></div>` : ''}</div>`;
   }
   function viewQuinteto() {
     const me = S.me;
@@ -559,7 +895,7 @@
         <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>Valor del equipo</span></div>
         <div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
       </div>
-      ${retiredNotice()}${lockNotice()}
+      ${retiredNotice()}${inviteNotice()}${lockNotice()}
       ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
         <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
         <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
@@ -567,16 +903,24 @@
       <p class="hint">${playing ? `Este es el quinteto que puntúa en la jornada ${esc(live.number)}. Ya no cambia.` : S.sel != null ? 'Ahora toca otro hueco para intercambiarlos.' : 'Toca a dos jugadores para intercambiarlos. Nada cuenta hasta que guardes la plantilla.'}</p>
       </div><div class="duo-side">
       ${holes && !playing ? `<div class="notice warn"><b>${holes === 1 ? 'Tienes una posición vacía.' : `Tienes ${holes} posiciones vacías.`}</b> Cada hueco resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada. <a href="#mercado">Ir al mercado</a></div>` : ''}
+      ${offersHtml()}
       ${playing ? me.locked_lineup.filter((s) => s.player_id).map((s) => myCard(s, true)).join('') : S.draft.slots.filter((s) => s.player_id).map((s) => myCard(s)).join('')}
       ${me.player_id ? myPlayerNotice(me.player_id) : ''}
       <div class="card prize">
         <h3>${esc(fmtEur(S.settings.prize_per_point))} por cada punto de tu quinteto</h3>
-        ${last ? roundResultHtml(last) : `<p class="small muted">Al puntuar la jornada, tus puntos se convierten en saldo: 30 puntos son ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si sale negativo, resta, pero tu saldo nunca baja de 0.</p>`}
+        ${last ? roundResultHtml(last) + idealHtml(last) : `<p class="small muted">Al puntuar la jornada, tus puntos se convierten en saldo: 30 puntos son ${esc(fmtEur(30 * S.settings.prize_per_point))}. El capitán cuenta doble y cada posición vacía resta ${esc(Math.abs(S.settings.empty_slot))} puntos. Si sale negativo, resta, pero tu saldo nunca baja de 0.</p>`}
       </div>
+      <details class="adm"><summary>Tus logros: ${me.achievements.length} de ${Object.keys(ACH).length}</summary><div>${achHtml(me.achievements, true)}</div></details>
       ${showInstall ? `<div class="notice"><b>Añádela a tu pantalla de inicio</b> para entrar directo a tu equipo.
         ${ios ? 'En Safari: botón Compartir y «Añadir a pantalla de inicio».' : 'En Chrome: menú ⋮ y «Añadir a pantalla de inicio».'}
         <div class="row end"><button class="btn ghost small" id="hide-install">Entendido</button></div></div>` : ''}
       </div></div>`;
+  }
+  // Enlace de invitación a una liga privada (?liga=CODIGO)
+  function inviteNotice() {
+    const code = store.get('fcbv_invite');
+    if (!code || S.me.league) return '';
+    return `<div class="notice"><b>Te han invitado a una liga privada.</b><div class="row end"><button class="btn ghost small" id="inv-no">Ahora no</button><button class="btn primary small" id="inv-yes">Ver la liga</button></div></div>`;
   }
   function roundResultHtml(r) {
     const rows = (r.detail || []).map((d) => {
@@ -632,27 +976,27 @@
   function viewMercado() {
     const me = S.me;
     const ids = (me.market || []).filter((id) => S.players.has(id));
-    const { bal } = draftChanges();
-    const full = !S.draft.slots.some((s) => !s.player_id);
     const q = (S.flt.mq || '').toLowerCase();
     const list = ids.filter((id) => pName(id).toLowerCase().includes(q));
     return `<h1>Mercado</h1>
-      <div class="stats two"><div class="stat main"><b>${esc(fmtM(bal))}</b><span>${isDirty() ? 'Saldo previsto' : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para el próximo mercado</span></div></div>
-      <p class="lead">Los ${ids.length} de hoy, los mismos para todos. Cambian cada día a las 12:00.</p>
+      <div class="stats two"><div class="stat main"><b>${esc(fmtM2(me.free))}</b><span>${Number(me.free) < Number(me.balance) ? `Libres (saldo ${esc(fmtM2(me.balance))})` : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para resolver las pujas</span></div></div>
+      <p class="lead">Los ${ids.length} de hoy, los mismos para todos. Puja por quien quieras: a las 12:00 se lo lleva la puja más alta.</p>
+      ${bidResultsHtml()}
       <input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy" aria-label="Buscar en el mercado" value="${esc(S.flt.mq || '')}">
       ${lockNotice()}<div class="cards">
       ${list.map((id) => {
         const p = S.players.get(id), st = stat(id);
         let btn;
         if (me.player_id === id) btn = '<button class="btn line small" disabled>Eres tú</button>';
-        else if (draftIds().includes(id)) btn = '<button class="btn line small" disabled>En tu equipo</button>';
-        else if (full) btn = '<button class="btn line small" disabled>Quinteto completo: vende a alguien</button>';
-        else if (value(id) > bal) btn = '<button class="btn line small" disabled>Saldo insuficiente</button>';
-        else btn = `<button class="btn primary small" data-buy="${id}">Fichar por ${esc(fmtM(st.value))}</button>`;
+        else if (savedIds().includes(id)) btn = '<button class="btn line small" disabled>En tu equipo</button>';
+        else if (myBid(id)) btn = `<button class="btn line small bid-on" data-bid="${id}">Has pujado ${esc(fmtM2(myBid(id).amount))}. Cambiar</button>`;
+        else if (me.market_left[id] === 0) btn = '<button class="btn line small" disabled>No quedan copias libres</button>';
+        else btn = `<button class="btn primary small" data-bid="${id}">Pujar desde ${esc(fmtM(st.value))}</button>`;
+        const left = me.market_left[id];
         return `<div class="card pcard">${avatar(p, 'sm')}
           <div class="info" data-player="${id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
           ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(id)}</div>
-          <div class="val">${esc(fmtM(st.value))}</div><div class="acts">${btn}</div></div>`;
+          <div class="val">${esc(fmtM(st.value))}${left > 0 ? `<small class="muted">${left === 1 ? 'Queda 1' : `Quedan ${esc(left)}`}</small>` : ''}</div><div class="acts">${btn}</div></div>`;
       }).join('') || '<p class="muted">No hay jugadores que coincidan.</p>'}</div>`;
   }
   function countdown(ts) {
@@ -672,10 +1016,12 @@
     const sc = (m.result || '').split('-').map((x) => x.trim());
     const big = m.postponed ? 'Aplazado' : sc.length === 2 ? '' : m.match_time ? m.match_time.slice(0, 5) : 'Sin hora';
     return `<div class="game t-${esc(m.team)}">
-      <div class="game-teams"><div>${m.home ? ours : rival}${sc.length === 2 ? `<i>${esc(sc[0])}</i>` : ''}</div><div>${m.home ? rival : ours}${sc.length === 2 ? `<i>${esc(sc[1])}</i>` : ''}</div></div>
+      <div class="game-teams"><div>${m.home ? ours : rival}${sc.length === 2 ? `<i>${esc(sc[m.home ? 0 : 1])}</i>` : ''}</div><div>${m.home ? rival : ours}${sc.length === 2 ? `<i>${esc(sc[m.home ? 1 : 0])}</i>` : ''}</div></div>
       ${big ? `<div class="game-time${/^\d/.test(big) ? '' : ' txt'}">${esc(big)}</div>` : ''}
-      <div class="game-info"><span class="pill">${esc(team.short || '')}</span><span class="pill ${m.home ? 'home' : ''}">${m.home ? 'En casa' : 'Fuera'}</span><span>${esc(m.match_date ? fmtDay(m.match_date) : 'Fecha por confirmar')}</span>${m.venue ? `<span>${esc(m.venue)}</span>` : ''}</div></div>`;
+      <div class="game-info"><span class="pill">${esc(team.short || '')}</span><span class="pill ${m.home ? 'home' : ''}">${m.home ? 'En casa' : 'Fuera'}</span><span>${esc(m.match_date ? fmtDay(m.match_date) : 'Fecha por confirmar')}</span>${m.venue ? `<span>${esc(m.venue)}</span>` : ''}</div>${porraHtml(m)}</div>`;
   }
+  const porraIntro = (r) => (S.me && !S.me.is_admin && r.lock_at && new Date(r.lock_at).getTime() > now() && S.matches.some((m) => m.round_id === r.id && !m.postponed)
+    ? `<p class="small muted"><b>La porra:</b> ${esc(fmtEur(S.settings.porra_win))} por acertar si ganamos o perdemos y ${esc(fmtEur(S.settings.porra_margin))} más si aciertas la diferencia, con ${esc(fmtN(S.settings.porra_range))} puntos de margen. Se cierra con la jornada.</p>` : '');
   function viewPartidos() {
     const r = nextRound();
     const inRound = (rid) => S.matches.filter((m) => m.round_id === rid).sort((a, b) => `${a.match_date}${a.match_time}`.localeCompare(`${b.match_date}${b.match_time}`));
@@ -685,7 +1031,7 @@
     return `<h1>Partidos</h1>
       <p class="lead">Estos son los que puntúan. Revisa tu quinteto y tu capitán antes del cierre.</p>
       ${lockNotice()}
-      ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
+      ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${porraIntro(r)}${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}${porraIntro(r) ? '<button class="btn primary block" id="porra-save" disabled>Guardar porra</button>' : ''}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
       ${prev ? `<div class="card"><h2>Jornada anterior (${esc(prev.number)})</h2>${inRound(prev.id).map(matchHtml).join('')}</div>` : ''}
       ${later.length ? `<details class="adm"><summary>Próximas jornadas</summary><div>${later.map((x) => `<h3 style="margin-top:12px">Jornada ${esc(x.number)}</h3>${inRound(x.id).map(matchHtml).join('')}`).join('')}</div></details>` : ''}
       ${postponed.length ? `<details class="adm"><summary>Partidos aplazados</summary><div>${postponed.map(matchHtml).join('')}</div></details>` : ''}`;
@@ -704,6 +1050,7 @@
     list.sort((a, b) => (f.sort === 'name' ? a.display_name.localeCompare(b.display_name, 'es') : key[f.sort](a) - key[f.sort](b)));
     return `<h1>Jugadores</h1>
       <p class="lead">Toca a un jugador para ver de dónde salen sus puntos. Para fichar, ve al mercado.</p>
+      ${voteHtml()}
       <input class="search" id="pl-q" type="text" placeholder="Buscar jugador" aria-label="Buscar jugador" value="${esc(f.q)}">
       <div class="filters"><button data-team="all" class="${f.team === 'all' ? 'on' : ''}">Todos</button>${teams.map((t) => `<button data-team="${esc(t.id)}" class="${f.team === t.id ? 'on' : ''}">${esc(t.short)}</button>`).join('')}</div>
       <select id="pl-sort" aria-label="Ordenar por">${[['avg', 'Ordenar por media'], ['pts', 'Ordenar por puntos'], ['val', 'Ordenar por valor'], ['name', 'Ordenar por nombre']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -726,8 +1073,8 @@
       if (inDraft) {
         acts = `<button class="btn orange small" data-sell="${pid}" ${sellLocked(pid) ? 'disabled' : ''}>${sellLocked(pid) ? 'Fichado hoy' : `Vender por ${esc(fmtM(st.value))}`}</button>
           <button class="btn line small" data-cap="${pid}" ${ds && ds.captain ? 'disabled' : ''}>${ds && ds.captain ? 'Capitán' : 'Hacer capitán'}</button>`;
-      } else if (inMarket && view() === 'mercado' && S.me.player_id !== pid) {
-        acts = `<button class="btn primary small" data-buy="${pid}">Fichar por ${esc(fmtM(st.value))}</button>`;
+      } else if (inMarket && S.me.player_id !== pid && !savedIds().includes(pid) && S.me.market_left[pid] !== 0) {
+        acts = `<button class="btn primary small" data-bid="${pid}">${myBid(pid) ? `Has pujado ${esc(fmtM2(myBid(pid).amount))}. Cambiar` : `Pujar desde ${esc(fmtM(st.value))}`}</button>`;
       }
     }
     if (S.me && S.me.is_admin) acts += ` <button class="btn ghost small" data-edit-player="${pid}">Editar (admin)</button>`;
@@ -738,8 +1085,11 @@
         <div class="stat"><b>${esc(fmtM(st.value))}</b><span>Valor</span></div><div class="stat"><b>${esc(fmtN(st.total))}</b><span>Puntos</span></div>
         <div class="stat"><b>${esc(fmtN(st.avg_points))}</b><span>Media</span></div><div class="stat"><b>${esc(st.games_played)}</b><span>Partidos</span></div></div>
       ${acts ? `<div class="row" style="margin-bottom:12px">${acts}</div>` : ''}
+      <h3>¿Cuántos lo tienen?</h3>${ownHtml(pid)}
+      ${priceChart(pid)}
       <h3>Puntos por partido</h3>
       ${games.length ? games.map((g) => gameRow(g)).join('') : '<p class="muted">Todavía no tiene partidos.</p>'}`);
+    bindPrice();
   }
   function gameRow(g) {
     const pts = gPoints(g), r = roundOf(g.round_id);
@@ -754,26 +1104,31 @@
   // Clasificación
   // ------------------------------------------------------------------
   function viewClasificacion() {
+    const mine = !!(S.me && !S.me.is_admin);
+    const seg = mine ? `<div class="seg" role="group" aria-label="Qué clasificación ver"><button data-rank="general" class="${S.rank === 'general' ? 'on' : ''}" aria-pressed="${S.rank === 'general'}">General del club</button><button data-rank="liga" class="${S.rank === 'liga' ? 'on' : ''}" aria-pressed="${S.rank === 'liga'}">Mi liga</button></div>` : '';
+    if (mine && S.rank === 'liga') return `<h1>Clasificación</h1>${seg}${leagueHtml()}`;
     if (!S.ranking) {
       rpc('get_ranking').then((r) => { S.ranking = r; if (view() === 'clasificacion') render(); }).catch((e) => toast(e.message));
-      return '<h1>Clasificación</h1><p class="loading">Cargando…</p>';
+      return `<h1>Clasificación</h1>${seg}<p class="loading">Cargando…</p>`;
     }
-    const top = Math.max(1, ...S.ranking.map((r) => Number(r.total) || 0));
-    return `<h1>Clasificación</h1>
-      <p class="lead">Toca a un participante para ver su quinteto en la última jornada bloqueada.</p>
-      <div class="ranking">${S.ranking.map((r, i) => `<div class="rank ${S.me && r.id === S.me.id ? 'me' : ''}${i === 0 && Number(r.total) > 0 ? ' first' : ''}" style="--p:${Math.max(0, Number(r.total) || 0) / top}" data-part="${esc(r.id)}">
-        <span class="pos">${i + 1}</span><span class="who"><b>${esc(r.name)}</b><span class="sub">${r.last == null ? '' : `<span>Última jornada ${esc(fmtN(r.last))}</span>`}<span>Equipo ${esc(fmtM(r.team_value))}</span></span></span>
-        <span class="pts">${esc(fmtN(r.total))}</span></div>`).join('') || '<p class="muted">Todavía no hay nadie apuntado.</p>'}</div>`;
+    return `<h1>Clasificación</h1>${seg}
+      <p class="lead">${mine && !S.me.in_general ? 'Tú no sales aquí porque has elegido estar solo en tu liga.' : 'Toca a un participante para ver su quinteto en la última jornada cerrada y hacerle una oferta.'}</p>
+      ${rankRows(S.ranking)}<div style="margin-top:16px">${summaryHtml()}${hallHtml()}</div>`;
   }
   async function openParticipant(id) {
     try {
       const d = await rpc('get_participant', { p_id: id });
       const r = roundOf(d.round_id);
+      const canOffer = (pid) => pid && S.me && !S.me.is_admin && id !== S.me.id && pid !== S.me.player_id && !savedIds().includes(pid) && (S.players.get(pid) || {}).active;
       const res = S.results.filter((x) => x.participant_id === id).map((x) => ({ ...x, round: roundOf(x.round_id) })).filter((x) => x.round).sort((a, b) => b.round.week_start.localeCompare(a.round.week_start));
       openSheet(`<h2>${esc(d.name)}</h2>
-        ${r ? `<h3>Quinteto en la jornada ${esc(r.number)}</h3><ul class="bd">${d.lineup.map((l) => `<li><span>${l.player_id ? esc(pName(l.player_id)) : 'Posición vacía'}${l.captain ? ' (capitán)' : ''}</span><span>${l.player_id ? esc(fmtM(value(l.player_id))) : ''}</span></li>`).join('')}</ul>`
+        ${r ? `<h3>Quinteto en la jornada ${esc(r.number)}</h3><ul class="bd">${d.lineup.map((l) => `<li class="with-btn"><span>${l.player_id ? esc(pName(l.player_id)) : 'Posición vacía'}${l.captain ? ' (capitán)' : ''}</span><span>${l.player_id ? esc(fmtM(value(l.player_id))) : ''}${canOffer(l.player_id) ? ` <button class="btn ghost small" data-offer-for="${l.player_id}">Ofrecer</button>` : ''}</span></li>`).join('')}</ul>`
           : '<p class="muted">Su quinteto se verá cuando llegue el bloqueo de la primera jornada.</p>'}
+        <h3>Logros</h3>${achHtml(d.achievements)}
+        ${S.me && S.me.league && S.me.league.mine && id !== S.me.id && (S.league || []).some((x) => x.id === id) ? '<button class="btn line small" id="lg-kick" style="margin-bottom:14px">Sacar de mi liga</button>' : ''}
         <h3>Jornadas</h3>${res.map((x) => `<div class="round-row"><button class="round-head" data-toggle><b>Jornada ${esc(x.round.number)}</b><span>${esc(fmtN(x.points))} pts</span></button><div hidden>${roundResultHtml(x)}</div></div>`).join('') || '<p class="muted">Sin jornadas puntuadas todavía.</p>'}`);
+      $$('[data-offer-for]').forEach((b) => { b.onclick = () => bidSheet(Number(b.dataset.offerFor), { id, name: d.name }); });
+      const k = $('#lg-kick'); if (k) k.onclick = () => { if (!k.dataset.sure) { k.dataset.sure = 1; k.textContent = 'Pulsa otra vez para sacarlo'; return; } act('kick_from_league', { p_id: id }, 'Ya no está en tu liga.').catch((e) => toast(e.message)); };
     } catch (e) { toast(e.message); }
   }
 
@@ -790,21 +1145,28 @@
         <p>Por eso es necesario apuntarse con tu nombre y tu primer apellido de verdad (por ejemplo, Pol Roldan).</p></div>
       <div class="card"><h2>Cómo funciona, paso a paso</h2><ol class="steps">
         <li><b>Entras y recibes tu equipo.</b> Te apuntas con tu nombre, tu primer apellido y un PIN de 4 cifras. Te tocan 5 jugadores al azar (sin estrellas) y ${esc(fmtN(s.start_balance))} millones. Tu móvil recuerda tu cuenta; desde otro dispositivo entras con nombre y PIN.</li>
-        <li><b>Mira el mercado y los partidos.</b> Cada día salen ${esc(s.market_size)} jugadores al azar, los mismos para todos, y cambian a las 12:00. Solo puedes fichar a esos.</li>
-        <li><b>Prepara tu plantilla y guárdala.</b> Fichar, vender, mover posiciones y cambiar el capitán quedan como borrador hasta que pulsas «Guardar plantilla». Si sales sin guardar, los cambios se pierden.</li>
+        <li><b>Mira el mercado y los partidos.</b> Cada día salen ${esc(s.market_size)} jugadores al azar, los mismos para todos, y cambian a las 12:00. Pujas por quien quieras y se lo lleva la puja más alta.</li>
+        <li><b>Prepara tu plantilla y guárdala.</b> Vender, mover posiciones y cambiar el capitán quedan como borrador hasta que pulsas «Guardar plantilla». Si sales sin guardar, los cambios se pierden.</li>
         <li><b>Elige bien a tu capitán.</b> Suma el doble de puntos cada jornada.</li>
         <li><b>Cada jornada sumas puntos.</b> Cada jugador de tu quinteto suma según su partido y cada punto te da ${esc(fmtEur(s.prize_per_point))} de saldo. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos.</li>
-        <li><b>Gana quien más puntos acumule</b> en toda la temporada.</li></ol></div>
+        <li><b>Haz la porra</b> de cada partido del club y gana dinero para fichar.</li>
+        <li><b>Gana quien más puntos acumule</b> en toda la temporada, en la general del club y en tu liga privada si tienes.</li></ol></div>
       <div class="card"><h2>Todas las reglas</h2>
         <h3>1. Al entrar</h3><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media fantasy de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p>
         <h3>2. Quinteto y capitán</h3><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p>
-        <h3>3. Mercado diario</h3><p>Salen ${esc(s.market_size)} jugadores al azar de los tres equipos, los mismos para todos, y se renueva a las ${esc(s.market_hour)}:00. Fichar descuenta el valor del jugador de tu saldo; vender te suma su valor. No puedes gastar más de lo que tienes.</p>
+        <h3>3. Mercado y pujas</h3><p>Salen ${esc(s.market_size)} jugadores al azar, los mismos para todos. Pujas desde su valor, sin que nadie vea cuánto, y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p>
+        <h3>Cuántos pueden tener al mismo jugador</h3><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} participantes, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Quien ya no tiene copias libres no sale en el mercado. Nadie puede tener dos veces al mismo.</p>
+        <h3>Ofertas entre participantes</h3><p>En la clasificación, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p>
         <h3>4. Lo fichado hoy no se vende hoy</h3><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p>
         <h3>5. Guardar plantilla</h3><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p>
         <h3>6. Cierre de la jornada</h3><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p>
         <h3>7. Estados</h3><p>Disponible, en duda, lesionado o sancionado. Puedes fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.</p>
         <h3>8. Valor de mercado</h3><p>Depende de cómo está jugando ahora: ${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto de media en sus últimos ${esc(fmtN(s.value_games))} partidos, entre ${esc(fmtM(s.value_min))} y ${esc(fmtM(s.value_max))}. Si lleva menos de ${esc(fmtN(s.value_min_games))} partidos, los que faltan cuentan como ${esc(fmtN(s.value_fill))} puntos. Sube cuando está en racha y baja cuando no. El quinteto que te toca al entrar no vale más de ${esc(fmtM(s.initial_max_value))} en total.</p>
         <h3>9. Premio</h3><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p>
+        <h3>Porra</h3><p>Antes del cierre, di si cada equipo del club gana o pierde: ${esc(fmtEur(s.porra_win))} si aciertas y ${esc(fmtEur(s.porra_margin))} más si también clavas la diferencia, con ${esc(fmtN(s.porra_range))} puntos de margen. Da dinero, no puntos.</p>
+        <h3>Ligas privadas</h3><p>Puedes crear una o entrar con un código, como máximo en una. Es otra clasificación con el mismo equipo. Si estás en una, tú decides si sales también en la general.</p>
+        <h3>«Este finde no juego»</h3><p>Si juegas en el club, avísalo desde Mi quinteto: todos lo verán en tu ficha y en el mercado. Se quita solo al pasar la jornada.</p>
+        <h3>Jugador del mes</h3><p>Del día 1 al 7 se vota el del mes anterior, un voto por cuenta. No te puedes votar a ti mismo.</p>
         <h3>10. Jugadores es solo para consultar</h3><p>Desde esa pestaña no se ficha ni se vende.</p></div>
       <div class="card"><h2>Cómo se puntúa cada partido</h2><p class="small muted">Los datos salen de Basquet Hero (sénior) y del acta (Júnior, metido a mano). En la ficha de cada jugador puedes ver el desglose de cada partido.</p>
         <table class="tbl score-tbl">${row('Cada punto anotado', fmtSigned(w.pt))}${row('Cada triple anotado (extra)', fmtSigned(w.triple))}${row(wNum(w.tl_per, 1) > 1 ? `Cada ${fmtN(w.tl_per)} tiros libres fallados` : 'Cada tiro libre fallado', fmtSigned(w.tl_fail))}${row(freeFouls(w) ? `Cada falta a partir de la ${fmtN(freeFouls(w) + 1)}.ª` : 'Cada falta personal', fmtSigned(w.foul))}${row('Eliminado por 5 faltas (extra)', fmtSigned(w.fouled_out))}${row('+/- del jugador (sénior)', `${fmtSigned(w.pm_per10)} por cada 10${w.pm_cap != null ? `, como mucho ±${fmtN(w.pm_cap)}` : ''}`)}${row('Haber jugado', fmtSigned(w.played))}${row('Más de 20 minutos (sénior)', fmtSigned(w.min20))}${row('Victoria del equipo', w.win_min != null ? `${fmtSigned(w.win)} con ${fmtN(w.win_min)} minutos o más; ${fmtSigned(wNum(w.win_short, w.win))} con menos` : fmtSigned(w.win))}${row('Capitán', '×2')}</table>
@@ -821,7 +1183,7 @@
   // ------------------------------------------------------------------
   const ADM_SECS = [
     ['inicio', 'Resumen'], ['parts', 'Participantes'], ['rounds', 'Jornadas y puntos'], ['players', 'Jugadores y fotos'],
-    ['edits', 'Cambios de los jugadores'], ['matches', 'Calendario'], ['manual', 'Estadísticas a mano (Júnior)'], ['settings', 'Ajustes del juego'],
+    ['avail', 'Disponibilidad'], ['market', 'Pujas y ofertas'], ['leagues', 'Ligas y temporada'], ['edits', 'Cambios de los jugadores'], ['matches', 'Calendario'], ['manual', 'Estadísticas a mano (Júnior)'], ['settings', 'Ajustes del juego'],
   ];
   const byDisplay = (a, b) => a.display_name.localeCompare(b.display_name, 'es');
   function admLoad() {
@@ -838,6 +1200,13 @@
         .catch((e) => { A.edits = []; toast(e.message); })
         .finally(() => { A.loadingEdits = false; if (view() === 'admin') render(); });
     }
+    // Estas dos solo se piden al abrir su sección
+    [['market', 'admin_market_log', { bids: [], offers: [] }], ['leagues', 'admin_leagues', []]].forEach(([k, fn, none]) => {
+      if (A.sec !== k || A[k] || A[`loading_${k}`]) return;
+      A[`loading_${k}`] = true;
+      rpc(fn, { p_token: S.token }).then((r) => { A[k] = r; }).catch((e) => { A[k] = none; toast(e.message); })
+        .finally(() => { A[`loading_${k}`] = false; if (view() === 'admin') render(); });
+    });
   }
   function admPending() {
     const parts = (S.admin.participants || []).filter((x) => !x.is_admin);
@@ -874,7 +1243,7 @@
     const count = { parts: P.flagged.length, rounds: P.toScore.length, players: new Set([...P.noPos, ...P.noPhoto]).size, edits: P.recentEdits.length };
     const wrap = (title, html) => `<h1>${esc(title)}</h1><div class="card">${html}</div>`;
     const body = {
-      inicio: () => admHome(P), parts: admParts, rounds: admRounds, players: admPlayers, edits: admEdits,
+      inicio: () => admHome(P), parts: admParts, rounds: admRounds, avail: admAvail, market: admMarket, leagues: admLeagues, players: admPlayers, edits: admEdits,
       matches: () => wrap('Calendario', admMatches()), manual: () => wrap('Estadísticas a mano (Júnior)', admManual()), settings: () => wrap('Ajustes del juego', admSettings()),
     }[A.sec] || (() => admHome(P));
     return `<div class="adm-desk">
@@ -887,9 +1256,9 @@
       </nav>
       <section class="adm-main">${body()}</section></div>`;
   }
-  const EDIT_FIELD = { position: 'Posición', status: 'Estado', photo: 'Foto' };
+  const EDIT_FIELD = { position: 'Posición', status: 'Estado', photo: 'Foto', away: 'Este finde' };
   const editVal = (fld, v) => (v == null ? '—' : fld === 'position' ? (POS_LABEL[v] || v) : fld === 'status' ? (STATUS_LABEL[v] || v) : v);
-  const editWarn = (e) => e.field === 'status' && ['duda', 'lesionado', 'sancionado'].includes(e.new_value);
+  const editWarn = (e) => (e.field === 'away' && String(e.new_value).startsWith('No')) || e.field === 'status' && ['duda', 'lesionado', 'sancionado'].includes(e.new_value);
   const editLine = (e) => `<div class="adm-line${editWarn(e) ? ' warn' : ''}"><span><b>${esc(pName(e.player_id))}</b> · ${esc(EDIT_FIELD[e.field] || e.field)}: ${esc(editVal(e.field, e.old_value))} → <b>${esc(editVal(e.field, e.new_value))}</b></span><span class="small muted">${esc(fmtShort(e.at))}</span></div>`;
   function admHome(P) {
     const tile = (n, l, sec, warn) => `<button class="adm-tile${warn && n ? ' warn' : ''}" data-admsec="${sec}"><b>${n}</b><span>${esc(l)}</span></button>`;
@@ -920,6 +1289,29 @@
           ${S.admin.edits == null ? '<p class="loading">Cargando…</p>' : S.admin.edits.slice(0, 8).map(editLine).join('') || '<p class="small muted">Ningún jugador ha cambiado su ficha todavía.</p>'}
           ${(S.admin.edits || []).length > 8 ? '<div class="row end"><button class="btn ghost small" data-admsec="edits">Ver todos</button></div>' : ''}</div>
       </div>`;
+  }
+  // Quién puede jugar la próxima jornada: estado y «no juega», jugador a jugador y al momento
+  function admAvail() {
+    const r = nextRound();
+    return `<h1>Disponibilidad</h1><p class="lead">${r ? `Para la jornada ${esc(r.number)}, que se cierra el ${esc(fmtTs(r.lock_at))}. «No juega» caduca solo al pasar la jornada; el estado se queda hasta que se cambie.` : 'No hay ninguna jornada próxima: solo se puede cambiar el estado.'} Todos lo ven en la ficha y en el mercado.</p>
+      <div class="adm-grid adm-avail">${[...S.teams.values()].map((t) => { const l = [...S.players.values()].filter((p) => p.active && p.team === t.id).sort(byDisplay);
+        return l.length ? `<div class="card"><h3>${esc(t.short)}</h3><table class="tbl adm-tbl"><thead><tr><th>Jugador</th><th>Estado</th><th>Este finde</th></tr></thead><tbody>${l.map((p) => `<tr class="${isAway(p) || p.status !== 'disponible' ? 'row-warn' : ''}"><td><b>${esc(p.display_name)}</b></td><td><select data-av-status="${p.id}" aria-label="Estado de ${esc(p.display_name)}">${Object.entries(STATUS_LABEL).map(([k, x]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+          <td>${r ? `<button class="btn ${isAway(p) ? 'danger' : 'line'} small" data-av-away="${p.id}" aria-pressed="${isAway(p)}">${isAway(p) ? 'No juega' : 'Juega'}</button>` : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''; }).join('')}</div>`;
+  }
+  const BID_LABEL = { abierta: 'Abierta', ganada: 'Ganada', perdida: 'Perdida', cambiada: 'Cambiada', retirada: 'Retirada', anulada: 'Anulada', aceptada: 'Aceptada', rechazada: 'Rechazada', caducada: 'Caducada' };
+  function admMarket() {
+    const M = S.admin.market;
+    const head = '<h1>Pujas y ofertas</h1><p class="lead">Todo lo que se puja y se ofrece, también lo que se cambia o se retira. La cantidad de las pujas de hoy no se ve hasta que se resuelven a las 12:00, para que quien lleva el panel no juegue con ventaja.</p><div class="row" style="margin-bottom:10px"><button class="btn line small" data-admreload="market">Actualizar</button></div>';
+    if (!M) return `${head}<p class="loading">Cargando…</p>`;
+    const amt = (x) => (x.amount == null ? '<span class="muted">Cerrada</span>' : `${esc(fmtM2(x.amount))}`), who = (id, n) => `<button class="link" data-admpart="${esc(id)}">${esc(n)}</button>`;
+    const times = (x) => (x.amount != null && Number(x.amount) >= 1.7 * Number(x.value) ? ' class="row-warn"' : '');
+    return `${head}<div class="card"><h3>Pujas</h3>${M.bids.length ? `<div class="scroll"><table class="tbl adm-tbl"><thead><tr><th>Cuándo</th><th>Quién</th><th>Jugador</th><th class="n">Puja</th><th class="n">Valía</th><th>Cómo acabó</th></tr></thead><tbody>${M.bids.map((b) => `<tr><td class="small">${esc(fmtShort(b.at))}</td><td>${who(b.who_id, b.who)}</td><td>${esc(pName(b.player_id))}</td><td class="n">${amt(b)}</td><td class="n">${esc(fmtM(b.value))}</td><td>${esc(BID_LABEL[b.status])}${b.note ? ` <span class="small muted">${esc(b.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">Todavía no ha pujado nadie.</p>'}</div>
+      <div class="card"><h3>Ofertas entre participantes</h3>${M.offers.length ? `<div class="scroll"><table class="tbl adm-tbl"><thead><tr><th>Cuándo</th><th>Ofrece</th><th>A</th><th>Jugador</th><th class="n">Oferta</th><th class="n">Valía</th><th>Estado</th></tr></thead><tbody>${M.offers.map((o) => `<tr${times(o)}><td class="small">${esc(fmtShort(o.at))}</td><td>${who(o.buyer_id, o.buyer)}</td><td>${esc(o.seller)}</td><td>${esc(pName(o.player_id))}</td><td class="n">${amt(o)}</td><td class="n">${esc(fmtM(o.value))}</td><td>${esc(BID_LABEL[o.status])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">Todavía no hay ofertas.</p>'}</div>`;
+  }
+  function admLeagues() {
+    const L = S.admin.leagues;
+    return `<h1>Ligas y temporada</h1><div class="card"><h3>Ligas privadas</h3>${!L ? '<p class="loading">Cargando…</p>' : L.length ? `<table class="tbl adm-tbl"><thead><tr><th>Liga</th><th>Código</th><th>La creó</th><th>Miembros</th><th></th></tr></thead><tbody>${L.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.code)}</td><td>${esc(l.owner || '—')}</td><td>${esc(l.members.join(', '))}</td><td><button class="btn ghost small" data-lgdel="${l.id}">Borrar</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Nadie ha creado ninguna todavía.</p>'}</div>
+      <div class="card"><h3>Cerrar la temporada</h3><p class="small muted">Guarda en el salón de la fama al ganador de la general, el podio, su quinteto y el jugador más fichado. No borra ni reinicia nada, y si lo repites se actualiza.</p><button class="btn primary" id="season-close">Guardar en el salón de la fama</button></div>`;
   }
   function admEdits() {
     const E = S.admin.edits;
@@ -1005,7 +1397,7 @@
       <label>Rival</label><input id="m-rival" type="text" value="${esc(m.rival || '')}">
       <label>¿Dónde?</label><select id="m-home"><option value="1" ${m.home ? 'selected' : ''}>En casa</option><option value="0" ${!m.home ? 'selected' : ''}>Fuera</option></select>
       <label>Pabellón</label><input id="m-venue" type="text" value="${esc(m.venue || '')}">
-      <label>Resultado (opcional, p. ej. 68-73)</label><input id="m-result" type="text" value="${esc(m.result || '')}">
+      <label>Resultado, primero nuestros puntos (p. ej. 68-73)</label><input id="m-result" type="text" value="${esc(m.result || '')}">
       <label class="row"><input id="m-post" type="checkbox" ${m.postponed ? 'checked' : ''} style="width:auto;min-height:auto"> Aplazado (sin fecha todavía)</label>
       <div class="row end" style="margin-top:12px">${m.id ? `<button class="btn danger small" id="m-del">Borrar</button>` : ''}<button class="btn primary" id="m-save">Guardar</button></div>`);
     $('#m-save').onclick = () => adminCall('admin_save_match', {
@@ -1090,8 +1482,8 @@
     if (!ts) return '—';
     return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', '');
   };
-  const KIND_LABEL = { compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada', baja: 'Baja del club (venta automática)' };
-  const SOURCE_LABEL = { registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador', baja: 'Un jugador suyo dejó el club' };
+  const KIND_LABEL = { puja: 'Puja ganada', oferta_compra: 'Oferta: ficha', oferta_venta: 'Oferta: vende', porra: 'Porra acertada', compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada', baja: 'Baja del club (venta automática)' };
+  const SOURCE_LABEL = { puja: 'Ganó una puja', oferta_compra: 'Fichó con una oferta', oferta_venta: 'Vendió con una oferta', registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador', baja: 'Un jugador suyo dejó el club' };
   const flagBadge = (flags) => (flags && flags.length ? `<span class="badge alert">${flags.length} ${flags.length === 1 ? 'aviso' : 'avisos'}</span>` : '');
   const pLabel = (pid) => (pid ? `${esc(pName(pid))} <span class="small muted">${esc(teamShort((S.players.get(pid) || {}).team))}</span>` : '<span class="muted">Vacío</span>');
 
@@ -1154,7 +1546,7 @@
     }).join('');
     const opts = `<option value="">No juega en el club</option>${[...S.players.values()].sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')).map((p) => `<option value="${p.id}" ${p.id === d.player_id ? 'selected' : ''}>${esc(p.display_name)} (${esc(teamShort(p.team))})</option>`).join('')}`;
     return `<h2>${esc(d.name)}</h2>
-      <p class="small muted">${d.player_id ? `Es ${esc(pName(d.player_id))} (${esc(teamShort((S.players.get(d.player_id) || {}).team))}) · ` : 'No es jugador del club · '}apuntado el ${esc(fmtShort(d.created_at))}</p>
+      <p class="small muted">${d.player_id ? `Es ${esc(pName(d.player_id))} (${esc(teamShort((S.players.get(d.player_id) || {}).team))}) · ` : 'No es jugador del club · '}apuntado el ${esc(fmtShort(d.created_at))}${d.league ? ` · liga «${esc(d.league)}»` : ''}${d.in_general ? '' : ' · fuera de la general'}</p>
       ${d.flags.length ? `<div class="notice warn"><b>Avisos</b><ul style="margin:6px 0 0;padding-left:18px">${d.flags.map((f) => `<li>${esc(f.text)}</li>`).join('')}</ul></div>` : '<div class="notice">Sin avisos: su dinero cuadra con sus movimientos y no hay nada raro en su quinteto.</div>'}
       <div class="stats stats4"><div class="stat main"><b>${esc(fmtM(d.balance))}</b><span>Saldo</span></div><div class="stat"><b>${esc(fmtM(lineup.reduce((s, l) => s + Number(l.value || 0), 0)))}</b><span>Valor del equipo</span></div><div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div><div class="stat"><b>${d.sessions.length}</b><span>Sesiones</span></div></div>
 
@@ -1167,6 +1559,7 @@
         <tr><td>Ventas</td><td class="n">${Number(m.sold) > 0 ? '+' : ''}${esc(fmtM(m.sold))}</td></tr>
         <tr><td>Fichajes</td><td class="n">${Number(m.bought) > 0 ? '−' : ''}${esc(fmtM(m.bought))}</td></tr>
         <tr><td>Premios de jornada</td><td class="n">${esc(fmtSigned(m.prizes))} M</td></tr>
+        <tr><td>Porra</td><td class="n">${esc(fmtSigned(m.porra))} M</td></tr>
         <tr><td><b>Debería tener</b></td><td class="n"><b>${esc(fmtM(m.expected))}</b></td></tr>
         <tr><td><b>Tiene</b></td><td class="n"><b class="${Math.abs(diff) > 0.001 ? (diff > 0 ? 'neg-t' : '') : 'pos-t'}">${esc(fmtM(d.balance))}</b></td></tr></table>
       ${Math.abs(diff) > 0.001 ? `<p class="small ${diff > 0 ? 'neg-t' : 'muted'}">${diff > 0 ? `Tiene ${esc(fmtM(diff))} de más: no cuadra con sus movimientos.` : `Tiene ${esc(fmtM(-diff))} de menos. Es normal si algún premio salió negativo, porque el saldo nunca baja de 0.`}</p>` : ''}
@@ -1203,7 +1596,7 @@
   function admSettings() {
     const w = W(), s = S.settings;
     const wf = [['pt', 'Cada punto anotado'], ['triple', 'Cada triple (extra)'], ['tl_fail', 'Tiros libres fallados (resta)'], ['tl_per', '…cada cuántos fallados'], ['foul', 'Cada falta (resta)'], ['foul_free', 'Faltas que no restan'], ['fouled_out', 'Eliminado por 5 faltas'], ['pm_per10', '+/- (por cada 10)'], ['pm_cap', 'Tope del +/- (±)'], ['played', 'Haber jugado'], ['min20', 'Más de 20 minutos'], ['win', 'Victoria'], ['win_min', 'Minutos para la victoria entera'], ['win_short', 'Victoria con menos minutos']];
-    const ef = [['start_balance', 'Saldo inicial (M)'], ['prize_per_point', 'Premio por punto (M)'], ['value_base', 'Valor base (M)'], ['value_per_point', 'Valor por punto de media (M)'], ['value_games', 'Partidos que cuentan para el valor'], ['value_min_games', 'Mínimo de partidos para el valor'], ['value_fill', 'Puntos de los partidos que faltan'], ['value_min', 'Valor mínimo (M)'], ['value_max', 'Valor máximo (M)'], ['initial_max_value', 'Tope del quinteto inicial (M)'], ['star_avg', 'Media de estrella'], ['empty_slot', 'Puntos por hueco vacío'], ['market_size', 'Jugadores en el mercado'], ['lock_hours', 'Horas de bloqueo antes del primer partido']];
+    const ef = [['start_balance', 'Saldo inicial (M)'], ['prize_per_point', 'Premio por punto (M)'], ['value_base', 'Valor base (M)'], ['value_per_point', 'Valor por punto de media (M)'], ['value_games', 'Partidos que cuentan para el valor'], ['value_min_games', 'Mínimo de partidos para el valor'], ['value_fill', 'Puntos de los partidos que faltan'], ['value_min', 'Valor mínimo (M)'], ['value_max', 'Valor máximo (M)'], ['initial_max_value', 'Tope del quinteto inicial (M)'], ['star_avg', 'Media de estrella'], ['empty_slot', 'Puntos por hueco vacío'], ['market_size', 'Jugadores en el mercado'], ['copies_share', 'Copias: 1 de cada … participantes'], ['copies_min', 'Copias mínimas de un jugador'], ['offer_max', 'Oferta máxima (veces el valor)'], ['porra_win', 'Porra: acertar quién gana (M)'], ['porra_margin', 'Porra: acertar la diferencia (M)'], ['porra_range', 'Porra: margen de la diferencia (puntos)'], ['lock_hours', 'Horas de bloqueo antes del primer partido']];
     return `<h3>Fórmula de puntos</h3><p class="small muted">Los cambios no tocan las jornadas ya puntuadas.</p><div class="grid2">${wf.map(([k, l]) => `<div><label>${l}</label><input type="number" step="0.5" data-w="${k}" value="${esc(w[k])}"></div>`).join('')}</div>
       <div class="row end" style="margin-top:10px"><button class="btn primary small" id="save-w">Guardar fórmula</button></div>
       <hr class="hr"><h3>Economía y horarios</h3><div class="grid2">${ef.map(([k, l]) => `<div><label>${l}</label><input type="number" step="any" data-s="${k}" value="${esc(s[k])}"></div>`).join('')}</div>
@@ -1253,16 +1646,29 @@
       $$('[data-seeing]').forEach((b) => { b.onclick = () => { S.seeing = b.dataset.seeing; S.sel = null; render(); }; });
       const hi = $('#hide-install'); if (hi) hi.onclick = () => { store.set('fcbv_install_hidden', '1'); render(); };
       const md = $('#my-data'); if (md) md.onclick = () => playerSetup(0, () => toast('Tus datos están al día.'));
+      const aw = $('#my-away'); if (aw) aw.onclick = async () => {
+        const to = !isAway(S.players.get(S.me.player_id)); aw.disabled = true;
+        try { await rpc('set_my_away', { p_token: S.token, p_away: to }); await loadPublic(); render(); toast(to ? 'Avisado: todos lo verán en tu ficha y en el mercado.' : 'Vuelves a estar disponible.'); } catch (e) { aw.disabled = false; toast(e.message); }
+      };
+      const iy = $('#inv-yes'); if (iy) { iy.onclick = () => { S.rank = 'liga'; location.hash = '#clasificacion'; }; $('#inv-no').onclick = () => { store.set('fcbv_invite', null); render(); }; }
+      bindOffers();
     }
+    if (v === 'partidos') bindPorra();
     if (v === 'mercado') {
       const q = $('#mk-q'); q.oninput = () => { S.flt.mq = q.value; render(); const n = $('#mk-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     }
     if (v === 'jugadores') {
       const q = $('#pl-q'); q.oninput = () => { S.flt.q = q.value; render(); const n = $('#pl-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
       $$('[data-team]').forEach((b) => { b.onclick = () => { S.flt.team = b.dataset.team; render(); }; });
+      const vo = $('#vote-open'); if (vo) vo.onclick = voteSheet;
       $('#pl-sort').onchange = (e) => { S.flt.sort = e.target.value; render(); };
     }
-    if (v === 'clasificacion') $$('[data-part]').forEach((r) => { r.onclick = () => openParticipant(r.dataset.part); });
+    if (v === 'clasificacion') {
+      $$('[data-part]').forEach((r) => { r.onclick = () => openParticipant(r.dataset.part); });
+      $$('[data-rank]').forEach((b) => { b.onclick = () => { S.rank = b.dataset.rank; render(); }; });
+      const si = $('#sum-img'); if (si) si.onclick = () => showSummaryImage().catch(() => toast('No se ha podido crear la imagen.'));
+      bindLeague();
+    }
     if (v === 'admin') bindAdmin();
   }
 
@@ -1276,7 +1682,7 @@
       render();
     }; });
     $$('[data-admreload]').forEach((b) => { b.onclick = () => {
-      if (b.dataset.admreload === 'parts') { A.participants = null; if (A.sel) openAdminParticipant(A.sel); } else A.edits = null;
+      if (b.dataset.admreload === 'parts') { A.participants = null; if (A.sel) openAdminParticipant(A.sel); } else A[b.dataset.admreload] = null;
       render();
     }; });
     const keepFocus = (sel) => { const n = $(sel); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
@@ -1285,9 +1691,16 @@
     const ap = $('#pl-apending'); if (ap) ap.onchange = () => { A.plPending = ap.checked; render(); };
     const pe = $('[data-admpending]'); if (pe) pe.onclick = () => { A.sec = 'players'; A.plPending = true; render(); window.scrollTo(0, 0); };
     bindPartDetail();
+    const avail = (id, st, away) => adminCall('admin_set_availability', { p_token: S.token, p_player: id, p_status: st, p_away: away }, `${pName(id)}: guardado.`).then(() => { A.edits = null; }).catch(() => {});
+    $$('[data-av-status]').forEach((s) => { s.onchange = () => avail(Number(s.dataset.avStatus), s.value, null); });
+    $$('[data-av-away]').forEach((b) => { b.onclick = () => avail(Number(b.dataset.avAway), null, !isAway(S.players.get(Number(b.dataset.avAway)))); });
+    const sure = (b, t) => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = t; return false; };
+    $$('[data-lgdel]').forEach((b) => { b.onclick = () => { if (sure(b, 'Pulsa otra vez')) adminCall('admin_delete_league', { p_token: S.token, p_id: Number(b.dataset.lgdel) }, 'Liga borrada.').then(() => { A.leagues = null; render(); }).catch(() => {}); }; });
+    const sc = $('#season-close'); if (sc) sc.onclick = () => { if (sure(sc, 'Pulsa otra vez para guardarla')) adminCall('admin_close_season', { p_token: S.token }, 'Guardada en el salón de la fama.').catch(() => {}); };
     $$('[data-score]').forEach((b) => { b.onclick = () => {
       const r = roundOf(Number(b.dataset.score));
-      openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p><p class="small muted">Comprueba antes que están las estadísticas del Júnior.</p><div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
+      const noRes = S.matches.filter((m) => m.round_id === r.id && !m.postponed && !/^\s*\d+\s*-\s*\d+\s*$/.test(m.result || '')).map((m) => teamShort(m.team));
+      openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p><p class="small muted">Comprueba antes que están las estadísticas del Júnior.</p>${noRes.length ? `<p class="notice warn"><b>Falta el resultado de ${esc(noRes.join(', '))}.</b> Sin él, la porra de ese partido no se paga. Se pone en Calendario.</p>` : ''}<div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
       $('#do-score').onclick = () => adminCall('admin_score_round', { p_token: S.token, p_round: r.id }, 'Jornada puntuada.');
     }; });
     $$('[data-setlock]').forEach((b) => { b.onclick = () => { const val = $(`#lock-${b.dataset.setlock}`).value; adminCall('admin_set_lock', { p_token: S.token, p_round: Number(b.dataset.setlock), p_lock: val ? new Date(val).toISOString() : null }, 'Bloqueo guardado.'); }; });
@@ -1308,12 +1721,14 @@
 
   // Clics comunes (en la página y en la hoja)
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-player],[data-sell],[data-cap],[data-buy],[data-toggle],[data-adjust],[data-edit-player]');
+    const t = e.target.closest('[data-player],[data-sell],[data-cap],[data-bid],[data-remind],[data-sharelock],[data-toggle],[data-adjust],[data-edit-player]');
     if (!t) return;
     if (t.dataset.player) return openPlayer(Number(t.dataset.player));
     if (t.dataset.sell) return draftSell(Number(t.dataset.sell));
     if (t.dataset.cap) return draftCaptain(Number(t.dataset.cap));
-    if (t.dataset.buy) return draftBuy(Number(t.dataset.buy));
+    if (t.dataset.bid) return bidSheet(Number(t.dataset.bid));
+    if (t.hasAttribute('data-remind')) return calendarLock();
+    if (t.hasAttribute('data-sharelock')) return shareLock();
     if (t.hasAttribute('data-toggle')) { const n = t.nextElementSibling; if (n) n.hidden = !n.hidden; return; }
     if (t.dataset.editPlayer) return playerForm(Number(t.dataset.editPlayer));
     if (t.dataset.adjust) {
@@ -1339,10 +1754,9 @@
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || !S.me) return;
     try {
-      const keep = isDirty() ? S.draft : null;
-      await loadPublic(); S.me = await rpc('me', { p_token: S.token });
-      if (keep) S.draft = keep; else initDraft();
-      S.ranking = null; render();
+      // Con una ventana abierta (una puja a medias, por ejemplo) no se repinta nada debajo
+      await loadPublic(); applyMe(await rpc('me', { p_token: S.token }));
+      S.ranking = null; S.league = null; if ($('#sheet').hidden) render();
     } catch { /* sin conexión */ }
   });
   setInterval(() => { const c = $('#mk-count'); if (c && S.me) c.textContent = countdown(S.me.next_market); }, 30000);
@@ -1353,6 +1767,8 @@
   // ------------------------------------------------------------------
   // Arranque
   // ------------------------------------------------------------------
+  const invite = new URLSearchParams(location.search).get('liga');
+  if (invite) { store.set('fcbv_invite', invite.slice(0, 8)); history.replaceState(null, '', location.pathname + location.hash); }
   (async () => {
     try {
       await loadPublic();
