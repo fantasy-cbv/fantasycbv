@@ -335,3 +335,8 @@
 **Pide:** el correo a la FCBQ como jugadores del Vila-seca: juego interno del club, sin comercializar; si algún día se amplía o se automatiza con una API suya, se les volverá a pedir permiso.
 **Hecho:** correo reescrito así (sin hablar en nombre del club). No se ha enviado nada.
 **Archivos:** ninguno.
+
+## 2026-12-22 19:00
+**Pide:** que el correo a la FCBQ pida ya acceso automático (API o exportación), aunque sea solo para el club, para no meter las actas a mano y tener más datos (minutos, tiros intentados, etc.).
+**Hecho:** correo reescrito pidiendo acceso automático, solo para los partidos del club, uso interno y sin comercializar; con la lista de datos que interesan (los del acta más minutos, +/-, tiros intentados, rebotes, asistencias, recuperaciones, pérdidas y tapones si los tienen). No se ha enviado nada.
+**Archivos:** ninguno.
