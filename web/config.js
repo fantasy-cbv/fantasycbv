@@ -5,7 +5,7 @@
 // - REAL (proyecto fantasy-cb-vilaseca): la liga de verdad. La usa la web publicada.
 // - PRUEBAS (proyecto fantasy-cbv-pruebas): para probar sin tocar la liga. La usa la web
 //   cuando se abre en el propio ordenador (localhost). Para probar contra la real en local,
-//   añade ?bd=real a la dirección.
+//   añade ?bd=real a la dirección. Y para ver la de pruebas en la web publicada, ?bd=pruebas.
 (function () {
   var REAL = {
     SUPABASE_URL: 'https://fblbmhtzrnucpdkdckzq.supabase.co',
@@ -18,5 +18,6 @@
   };
   var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var forzarReal = /[?&]bd=real\b/.test(location.search);
-  window.FANTASY_CONFIG = local && !forzarReal ? PRUEBAS : REAL;
+  var forzarPruebas = /[?&]bd=pruebas\b/.test(location.search);
+  window.FANTASY_CONFIG = forzarPruebas || (local && !forzarReal) ? PRUEBAS : REAL;
 })();

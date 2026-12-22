@@ -673,7 +673,8 @@
     x.strokeStyle = '#ffffffb0'; x.lineWidth = 5; x.beginPath(); x.moveTo(190, 450); x.lineTo(890, 450); x.lineTo(1040, 1250); x.lineTo(40, 1250); x.closePath(); x.stroke();
     x.beginPath(); x.moveTo(420, 450); x.lineTo(390, 760); x.lineTo(690, 760); x.lineTo(660, 450); x.stroke();
     x.beginPath(); x.ellipse(540, 760, 150, 70, 0, 0, Math.PI); x.stroke();
-    x.beginPath(); x.moveTo(170, 450); x.bezierCurveTo(150, 1000, 930, 1000, 910, 450); x.stroke();
+    x.beginPath(); x.moveTo(205, 450); x.lineTo(205, 560); x.ellipse(540, 560, 335, 410, 0, Math.PI, 0, true); x.lineTo(875, 450); x.stroke();
+    x.fillStyle = '#ffffffb0'; x.beginPath(); x.ellipse(540, 505, 26, 12, 0, 0, 7); x.lineWidth = 4; x.stroke(); x.lineWidth = 5;
     const spots = [[540, 640], [230, 760], [850, 760], [330, 1060], [750, 1060]];
     for (let i = 0; i < s.ideal.length && i < 5; i++) {
       const it = s.ideal[i], p = S.players.get(it.player_id) || {}, [cx, cy] = spots[i], cap = i === 0;
