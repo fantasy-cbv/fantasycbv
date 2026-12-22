@@ -109,3 +109,8 @@
 **Pide:** Aplicar la puntuación del estudio de Marc, aprobada con Pol, con dos cambios: el eliminado por 5 faltas sigue en −2, y los tiros libres fallados restan −0,5 por cada 2 (1 no resta, 3 restan −0,5, 4 restan −1).
 **Hecho:** Nuevo `calc_points` en `01`: faltas desde la 3.ª, tiros libres por parejas, +/- con tope de ±2 y victoria +2 con 10 minutos o más (+1 con menos; sin minutos, +2). Las claves nuevas son opcionales, así que las jornadas antiguas no cambian. Estrella desde 7,5. `06_puntuacion.sql` pone los ajustes. En la web: desglose, tabla de reglas (ahora se lee bien a 320 px) y campos nuevos en Ajustes del panel. Probado en Docker: 164 de 164 partidos iguales con los pesos antiguos; con los nuevos, masculino 4,7 → 5,6, femenino 2,4 → 3,5 y negativos de 34 a 15. El desglose de la web coincide con la base. Subido (a89b8f5) y aplicados 01, 02 y 06 en la real sin errores; comprobadas las funciones de Marc. Docs actualizadas y mensaje a Marc.
 **Archivos:** `supabase/01_schema.sql`, `supabase/06_puntuacion.sql`, `web/app.js`, `web/styles.css`, `CLAUDE.md`, `docs/ESPECIFICACION.md`, `docs/ESTUDIO_PUNTUACION.md`, `mensajes/para-marc.md`, `registro/quintana.md`
+
+## 2026-12-22 11:40
+**Pide:** Qué ha hecho Marc.
+**Hecho:** Explicados los 8 commits de Marc: la jornada 1 pasa a la semana del 4 de enero (aplicado en la real, 0196d0e) y sus propuestas para hablar con Pol, también en PDF: ligas privadas, mercado con pujas y 12 ideas de mejora. Comprobadas en la real, solo leyendo, las jornadas y los ajustes. Marcados como leídos sus 6 mensajes. Pendiente de que Quintana y Pol decidan qué se hace.
+**Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
