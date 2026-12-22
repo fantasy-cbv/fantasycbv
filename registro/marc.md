@@ -405,3 +405,8 @@
 **Pide:** una pestaña para ver su perfil, un menú de abajo más simple, poder recortar la foto al subirla y, después, volver a borrar su cuenta para registrarse de nuevo.
 **Hecho:** menú de abajo con 5 pestañas: Quinteto, Mercado (con «Mercado de hoy / Todos los jugadores»), Jornada («Partidos y porra / Resultados»), Clasif. y Perfil. Perfil nuevo: nombre y equipo, puntos, puesto en el club y saldo, tu ficha de jugador (cambiar datos, «Este finde no juego»), tu liga (invitar, o entrar/crear), tus jornadas, logros, instalar la app, reglas y cerrar sesión (el «Salir» de arriba solo lo ve el administrador). Al elegir una foto se abre una ventana para encuadrarla en el círculo (arrastrar, barra o dos dedos para acercar), también en el panel. Probado a 375 y 320 en la base de pruebas. Script `supabase/una_vez/2026-12-22_borrar_cuenta_marc_biesa.sql` para borrar su segunda cuenta de prueba («Marc Biesa», enlazada a la ficha 12) y dejar la ficha 12 sin posición ni foto.
 **Archivos:** web/app.js, web/index.html, web/styles.css, supabase/una_vez/2026-12-22_borrar_cuenta_marc_biesa.sql, registro/marc.md
+
+## 2026-12-22 20:40
+**Pide:** borrar otra vez su cuenta de prueba para volver a registrarse.
+**Hecho:** ejecutado en la real `supabase/una_vez/2026-12-22_borrar_cuenta_marc_biesa.sql` desde origin/main (commit 1844fdd). Borrada la cuenta «Marc Biesa»; la ficha 12 vuelve a estar sin posición, disponible y sin foto. Quedan Admin Fantasy y David Quintana. `find_players_for_name` sigue funcionando.
+**Archivos:** registro/marc.md
