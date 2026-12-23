@@ -420,3 +420,8 @@
 **Pide:** que en la pantalla de inicio la primera opción sea «Ya tengo cuenta».
 **Hecho:** «Ya tengo cuenta» va primero y sale marcada al abrir la web; «Soy nuevo» queda al lado. Probado a 375 y 320.
 **Archivos:** web/app.js, registro/marc.md
+
+## 2026-12-23 17:09
+**Pide:** mirar la respuesta de la FCBQ en el correo del proyecto.
+**Hecho:** leída y explicada. No autorizan la extracción automática; remiten al portal Open Data para clubs y piden una breve descripción de la app. Preparado un borrador de respuesta, sin enviar. La página de Open Data bloquea a Claude (403) y no se ha insistido: la tiene que abrir una persona. Avisado de que dentro de la app los menores saldrían con el nombre completo (`pubName` solo se usa en las imágenes), y a la FCBQ se le dijo que solo sale el nombre de pila; todavía no hay menores cargados.
+**Archivos:** CLAUDE.md, registro/marc.md, mensajes/para-quintana.md
