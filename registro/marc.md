@@ -440,3 +440,8 @@
 **Pide:** enviar el correo a la FCBQ, respondiendo al suyo.
 **Hecho:** enviado desde el correo del proyecto, en el mismo hilo, a la Secretaria de la FCBQ. Queda esperar respuesta. Pendiente antes de meter menores: que en toda la app salgan solo con el nombre de pila, porque se lo hemos dicho a la FCBQ.
 **Archivos:** registro/marc.md, mensajes/para-quintana.md
+
+## 2026-12-23 20:21
+**Pide:** un vídeo vertical en motion graphics, con su voz, para anunciar el cambio a la nueva aplicación y el canal de WhatsApp.
+**Hecho:** vídeo de 45 s (1080 × 1920) con pantallas de la app y la liga de ejemplo: quinteto, mercado, liga privada, entrada con nombre y PIN, «empezamos todos de cero», jornada 1 la semana del 4 de enero y canal de WhatsApp. No sale ningún menor. El enlace del canal hay que ponerlo junto al vídeo. Está en el ordenador de Marc, no en el repositorio.
+**Archivos:** ninguno del repositorio.
