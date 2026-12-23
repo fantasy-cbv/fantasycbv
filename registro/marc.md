@@ -435,3 +435,8 @@
 **Pide:** un correo para la FCBQ que explique bien el proyecto, a ver si dan otra solución sin coste.
 **Hecho:** borrador en catalán, sin enviar: qué es el juego, cómo se meten los datos de las actas (sin mencionar Basquet Hero, por decisión de Marc), menores, y cuatro alternativas (calendario que se actualice solo, porque hay cambios de horario durante la temporada, actas en formato de datos, permiso limitado a una consulta semanal, o condiciones especiales de Open Data).
 **Archivos:** registro/marc.md
+
+## 2026-12-23 17:14
+**Pide:** enviar el correo a la FCBQ, respondiendo al suyo.
+**Hecho:** enviado desde el correo del proyecto, en el mismo hilo, a la Secretaria de la FCBQ. Queda esperar respuesta. Pendiente antes de meter menores: que en toda la app salgan solo con el nombre de pila, porque se lo hemos dicho a la FCBQ.
+**Archivos:** registro/marc.md, mensajes/para-quintana.md
