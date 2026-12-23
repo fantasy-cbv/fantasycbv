@@ -430,3 +430,8 @@
 **Pide:** enseña la página de Open Data de la FCBQ.
 **Hecho:** explicado: es de pago (25 €+IVA al mes, 30 €+IVA con actas, precios de 2021-22), lo contrata y firma el club y pide trabajo técnico con la FCBQ. Recomendación de Claude: no contratarlo por ahora, lanzar con las actas y preguntar si el club ya lo tiene. Marc lo descarta por ahora porque cuesta dinero: se sigue con las actas a mano.
 **Archivos:** CLAUDE.md, registro/marc.md, mensajes/para-quintana.md
+
+## 2026-12-23 17:12
+**Pide:** un correo para la FCBQ que explique bien el proyecto, a ver si dan otra solución sin coste.
+**Hecho:** borrador en catalán, sin enviar: qué es el juego, qué datos usa y de dónde salen, menores, y cuatro alternativas (exportación del calendario, actas en formato de datos, permiso limitado a una consulta semanal, o condiciones especiales de Open Data).
+**Archivos:** registro/marc.md
