@@ -433,5 +433,5 @@
 
 ## 2026-12-23 17:12
 **Pide:** un correo para la FCBQ que explique bien el proyecto, a ver si dan otra solución sin coste.
-**Hecho:** borrador en catalán, sin enviar: qué es el juego, qué datos usa y de dónde salen, menores, y cuatro alternativas (exportación del calendario, actas en formato de datos, permiso limitado a una consulta semanal, o condiciones especiales de Open Data).
+**Hecho:** borrador en catalán, sin enviar: qué es el juego, cómo se meten los datos de las actas (sin mencionar Basquet Hero, por decisión de Marc), menores, y cuatro alternativas (exportación del calendario, actas en formato de datos, permiso limitado a una consulta semanal, o condiciones especiales de Open Data).
 **Archivos:** registro/marc.md
