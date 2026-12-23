@@ -425,3 +425,8 @@
 **Pide:** mirar la respuesta de la FCBQ en el correo del proyecto.
 **Hecho:** leída y explicada. No autorizan la extracción automática; remiten al portal Open Data para clubs y piden una breve descripción de la app. Preparado un borrador de respuesta, sin enviar. La página de Open Data bloquea a Claude (403) y no se ha insistido: la tiene que abrir una persona. Avisado de que dentro de la app los menores saldrían con el nombre completo (`pubName` solo se usa en las imágenes), y a la FCBQ se le dijo que solo sale el nombre de pila; todavía no hay menores cargados.
 **Archivos:** CLAUDE.md, registro/marc.md, mensajes/para-quintana.md
+
+## 2026-12-23 17:10
+**Pide:** enseña la página de Open Data de la FCBQ.
+**Hecho:** explicado: es de pago (25 €+IVA al mes, 30 €+IVA con actas, precios de 2021-22), lo contrata y firma el club y pide trabajo técnico con la FCBQ. Recomendación de Claude: no contratarlo por ahora, lanzar con las actas y preguntar si el club ya lo tiene. Falta que Marc decida.
+**Archivos:** CLAUDE.md, registro/marc.md, mensajes/para-quintana.md
