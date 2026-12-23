@@ -445,3 +445,8 @@
 **Pide:** un vídeo vertical en motion graphics, con su voz, para anunciar el cambio a la nueva aplicación y el canal de WhatsApp.
 **Hecho:** vídeo de 45 s (1080 × 1920) con pantallas de la app y la liga de ejemplo: quinteto, mercado, liga privada, entrada con nombre y PIN, «empezamos todos de cero», jornada 1 la semana del 4 de enero y canal de WhatsApp. No sale ningún menor. El enlace del canal hay que ponerlo junto al vídeo. Está en el ordenador de Marc, no en el repositorio.
 **Archivos:** ninguno del repositorio.
+
+## 2026-12-23 23:15
+**Pide:** que el vídeo de la nueva app lleve también las voces de Quintana y Pol, para que salgan los tres desarrolladores.
+**Hecho:** versión 2 del vídeo (51 s, vertical) con las tres voces repartidas. Cada uno se presenta, una etiqueta con su nombre indica quién habla y los tres se despiden a la vez. Las voces son clones hechos con VoiceStudio en el ordenador de Marc. Todavía sin publicar.
+**Archivos:** ninguno del repositorio (el vídeo está en la carpeta de edición de Marc).
