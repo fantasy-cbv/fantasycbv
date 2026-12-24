@@ -189,3 +189,8 @@
 **Pide:** comprobar si está el conector oficial de Supabase que ha instalado desde la tienda de Claude.
 **Hecho:** está y conecta. Solo ve el proyecto `fantasy-cb-vilaseca` (la real) y entra con permiso para escribir (usuario `postgres`), a diferencia de `supabase-fantasy`, que es de solo lectura. Para consultar se usa la de solo lectura; para cambiar algo, permiso de Quintana y el procedimiento de `CLAUDE.md`. Solo se ha leído: 0 participantes, 0 ligas, 0 pujas y 0 jornadas puntuadas, así que el ensayo de Marc no dejó nada.
 **Archivos:** registro/quintana.md.
+
+## 2026-12-24 19:26
+**Pide:** borrar la conexión `supabase-fantasy` y quedarse solo con el conector oficial de Supabase.
+**Hecho:** quitada del ordenador de Quintana, con su acceso guardado. Queda solo el conector oficial, que puede escribir: se usa para leer, y para cambiar algo en la real hace falta el permiso de Quintana y seguir el procedimiento de `CLAUDE.md`.
+**Archivos:** registro/quintana.md.
