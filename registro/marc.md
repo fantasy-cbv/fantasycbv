@@ -570,3 +570,8 @@
 **Pide:** otra opción para el nombre de la app.
 **Hecho:** comparada con «Quinteto CB Vila-seca». Sigue pendiente de decidir; no se ha cambiado nada.
 **Archivos:** ninguno.
+
+## 2026-12-24 19:48
+**Pide:** cambiar el nombre a «Quinteto CB Vila-seca».
+**Hecho:** cambiado en la app (título, cabecera, entrada, Reglas, icono instalado, calendario, textos para compartir) y en las imágenes de WhatsApp. Debajo del nombre pone «El juego tipo fantasy del club». Probado a 320, 375 y 1280 px y en el panel, sin errores. La base de datos no se toca. Hecho también un icono con una Q para el canal de WhatsApp, que está fuera del repositorio. Falta cambiar el canal y rehacer el vídeo.
+**Archivos:** web/app.js, web/index.html, web/manifest.json, web/styles.css, CLAUDE.md, LEEME.md, docs/ESPECIFICACION.md, mensajes/para-quintana.md.

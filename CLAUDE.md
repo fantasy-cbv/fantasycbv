@@ -70,6 +70,8 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 
 ## Decisiones ya tomadas (no reabrir sin preguntar)
 
+**Nombre (Marc, 24/12):** el juego se llama **«Quinteto CB Vila-seca»** (corto: «Quinteto CBV»), no «Fantasy»: esa palabra está registrada por otros. «Fantasy» solo se usa para describirlo («el juego tipo fantasy del club»). Siguen igual, porque son nombres internos: la cuenta «Admin Fantasy», el repositorio, el enlace y los proyectos de Supabase.
+
 **Plataforma**
 - Web independiente: Supabase (base de datos y funciones), GitHub Pages (web estática, carpeta `web/`, publicada por la Action `publicar-web.yml`; decidido por Marc el 18/12 en lugar de Vercel) y GitHub Actions (importación semanal). Las rutas de la web son relativas porque Pages la sirve en `/fantasycbv/`. Se descartó alojarla como artefacto de Claude porque obligaba a cada participante a tener cuenta de Claude y ser editor.
 - Entrada con **nombre + primer apellido + PIN de 4 cifras**. El dispositivo recuerda la sesión (token en localStorage). En otro dispositivo se entra con nombre y PIN. Bloqueo de 15 minutos tras 5 intentos fallidos. Los administradores pueden cambiar un PIN.

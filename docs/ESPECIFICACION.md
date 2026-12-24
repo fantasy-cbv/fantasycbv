@@ -1,4 +1,4 @@
-# Prompt Fantasy CB Vila-seca
+# Quinteto CB Vila-seca (antes «Fantasy CB Vila-seca»)
 
 Dec 18, 2026 · @David
 

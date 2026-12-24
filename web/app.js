@@ -1,4 +1,4 @@
-/* Fantasy CB Vila-seca · web
+/* Quinteto CB Vila-seca · web
    Todo el estado vive en el servidor (Supabase). Aquí solo se muestra y se prepara
    el borrador de la plantilla, que no cuenta hasta pulsar «Guardar plantilla». */
 (() => {
@@ -610,15 +610,15 @@
     const r = nextRound(); if (!r) return;
     const ms = S.matches.filter((m) => m.round_id === r.id && !m.postponed).map((m) => `• ${(S.teams.get(m.team) || {}).short || m.team} ${m.home ? 'vs' : 'en casa de'} ${m.rival || 'rival por confirmar'}`);
     const out = [...S.players.values()].filter((p) => p.active && isAway(p)).map((p) => p.display_name);
-    shareText(`La jornada ${r.number} del Fantasy se cierra el ${fmtTs(r.lock_at)}. Guarda tu quinteto, elige capitán y haz la porra.\n${ms.join('\n')}${out.length ? `\nNo juegan: ${out.join(', ')}` : ''}\n${appUrl()}`);
+    shareText(`La jornada ${r.number} de Quinteto CB Vila-seca se cierra el ${fmtTs(r.lock_at)}. Guarda tu quinteto, elige capitán y haz la porra.\n${ms.join('\n')}${out.length ? `\nNo juegan: ${out.join(', ')}` : ''}\n${appUrl()}`);
   }
   // Un evento para el calendario del móvil, con dos avisos: 12 y 2 horas antes
   function calendarLock() {
     const r = nextRound(); if (!r) return;
     const z = (t) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ''), end = new Date(r.lock_at).getTime();
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fantasy CB Vila-seca//ES', 'BEGIN:VEVENT', `UID:cierre-${r.id}@fantasy-cbv`, `DTSTAMP:${z(now())}`, `DTSTART:${z(end - 9e5)}`, `DTEND:${z(end)}`,
-      `SUMMARY:Se cierra la jornada ${r.number} del Fantasy`, `DESCRIPTION:Guarda tu quinteto y tu capitán: ${appUrl()}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre del Fantasy', 'TRIGGER:-PT12H', 'END:VALARM',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre del Fantasy', 'TRIGGER:-PT2H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Quinteto CB Vila-seca//ES', 'BEGIN:VEVENT', `UID:cierre-${r.id}@fantasy-cbv`, `DTSTAMP:${z(now())}`, `DTSTART:${z(end - 9e5)}`, `DTEND:${z(end)}`,
+      `SUMMARY:Se cierra la jornada ${r.number} de Quinteto CBV`, `DESCRIPTION:Guarda tu quinteto y tu capitán: ${appUrl()}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre de la jornada de Quinteto CBV', 'TRIGGER:-PT12H', 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre de la jornada de Quinteto CBV', 'TRIGGER:-PT2H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     download(new Blob([ics], { type: 'text/calendar' }), `cierre-jornada-${r.number}.ics`);
   }
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -677,7 +677,7 @@
     const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0b226b'); g.addColorStop(1, '#07164a'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
     x.lineCap = 'round'; for (let i = 0; i < 7; i++) { x.strokeStyle = i % 2 ? '#ffc233' : '#2f86ff'; x.globalAlpha = 0.9 - i * 0.1; x.lineWidth = i % 2 ? 6 : 12; x.beginPath(); x.moveTo(-20, 40 + i * 24); x.quadraticCurveTo(420, 50 + i * 22, 800 - i * 70, 10 + i * 30); x.stroke(); } x.globalAlpha = 1;
     const img = new Image(); img.src = 'escudo.png'; try { await img.decode(); x.fillStyle = '#fff'; x.beginPath(); x.arc(930, 130, 88, 0, 7); x.fill(); x.save(); x.beginPath(); x.arc(930, 130, 82, 0, 7); x.clip(); x.drawImage(img, 848, 48, 164, 164); x.restore(); } catch { /* sin escudo */ }
-    T('Fantasy CB Vila-seca', 70, 262, 38, 600, '#a9c1f5'); T(`Jornada ${s.number}`, 66, 350, 96, 900);
+    T('Quinteto CB Vila-seca', 70, 262, 38, 600, '#a9c1f5'); T(`Jornada ${s.number}`, 66, 350, 96, 900);
     const star = s.ideal[0];
     if (star) { box(70, 390, 940, 190, '#ffc233'); T('Jugador de la jornada', 112, 452, 34, 600, '#07164a'); T(pubName(star.player_id), 112, 530, 66, 900, '#07164a', 'left', 620); T(`${fmtN(star.points)}`, 970, 506, 96, 900, '#07164a', 'right', 220); T('puntos', 970, 556, 30, 600, '#07164a', 'right'); }
     box(70, 610, 940, 410, '#143083'); T('Quinteto ideal', 112, 676, 44, 800); T(`${fmtN(s.ideal_total)} puntos`, 970, 676, 40, 800, '#ffc233', 'right');
@@ -715,7 +715,7 @@
     const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0b226b'); g.addColorStop(1, '#07164a'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
     x.lineCap = 'round'; for (let i = 0; i < 7; i++) { x.strokeStyle = i % 2 ? '#ffc233' : '#2f86ff'; x.globalAlpha = 0.9 - i * 0.1; x.lineWidth = i % 2 ? 6 : 12; x.beginPath(); x.moveTo(-20, 40 + i * 24); x.quadraticCurveTo(420, 50 + i * 22, 800 - i * 70, 10 + i * 30); x.stroke(); } x.globalAlpha = 1;
     try { const i = await K.img('escudo.png'); x.fillStyle = '#fff'; x.beginPath(); x.arc(930, 130, 88, 0, 7); x.fill(); x.save(); x.beginPath(); x.arc(930, 130, 82, 0, 7); x.clip(); x.drawImage(i, 848, 48, 164, 164); x.restore(); } catch { /* sin escudo */ }
-    K.T('Fantasy CB Vila-seca', 70, 262, 38, 600, '#a9c1f5');
+    K.T('Quinteto CB Vila-seca', 70, 262, 38, 600, '#a9c1f5');
     await draw(K);
     K.T(appUrl().replace(/^https?:\/\/|\/$/g, ''), 540, 1312, 30, 600, '#a9c1f5', 'center');
     return new Promise((r) => { c.toBlob(r, 'image/png'); });
@@ -808,12 +808,12 @@
       return `<div class="card share-card"><h3>${esc(it.title)}</h3><p class="small muted">${esc(it.desc)}</p>
         <div class="share-prev">${!it.key ? `<p class="muted">${esc(it.none)}</p>` : !im || im.loading ? '<p class="loading">Creando la imagen…</p>' : im.error ? '<p class="muted">No se ha podido crear.</p>' : `<img src="${im.url}" alt="${esc(it.title)}">`}</div>
         ${im && im.blob ? `<div class="row"><button class="btn primary small" data-img-copy="${it.k}">Copiar</button><button class="btn line small" data-img-dl="${it.k}">Descargar</button></div>` : ''}</div>`; };
-    return `<h1>Imágenes para WhatsApp</h1><p class="lead">Para la comunidad del Fantasy. «Copiar» y pégala en WhatsApp Web con Ctrl+V, o descárgala y mándala desde el móvil. Se rehacen solas cuando cambian los datos.</p>
+    return `<h1>Imágenes para WhatsApp</h1><p class="lead">Para la comunidad de Quinteto CB Vila-seca. «Copiar» y pégala en WhatsApp Web con Ctrl+V, o descárgala y mándala desde el móvil. Se rehacen solas cuando cambian los datos.</p>
       <div class="share-grid">${items.map(card).join('')}</div>`;
   }
   function bindShare() {
     const A = S.admin, im = (k) => (A.imgs || {})[k];
-    $$('[data-img-dl]').forEach((b) => { b.onclick = () => { const k = b.dataset.imgDl; download(im(k).blob, `fantasy-${k}.png`); }; });
+    $$('[data-img-dl]').forEach((b) => { b.onclick = () => { const k = b.dataset.imgDl; download(im(k).blob, `quinteto-${k}.png`); }; });
     $$('[data-img-copy]').forEach((b) => { b.onclick = async () => {
       try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': im(b.dataset.imgCopy).blob })]); toast('Imagen copiada. Pégala en WhatsApp con Ctrl+V.'); }
       catch { toast('Este navegador no deja copiar imágenes: usa «Descargar».'); }
@@ -877,7 +877,7 @@
   }
   function bindLeague() {
     const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = async () => { b.disabled = true; try { await fn(b); } catch (e) { toast(e.message); } if (b.isConnected) b.disabled = false; }; };
-    on('#lg-share', () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`));
+    on('#lg-share', () => shareText(`Únete a mi liga «${S.me.league.name}» de Quinteto CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`));
     on('#lg-out', async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez: pierdes tu equipo'; return; } await act('leave_league', {}, 'Has salido de la liga.'); });
   }
 
@@ -910,8 +910,8 @@
       <section class="hero">
         <svg class="wing" viewBox="0 0 400 190" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path pathLength="1" style="--i:${i}" d="M${-20 + i * 26} ${22 + i * 21}C${120 + i * 14} ${20 + i * 21} ${236 + i * 8} ${26 + i * 17} ${322 + i * 2} ${64 + i * 8}"/>`).join('')}</svg>
         <img src="escudo.png" class="hero-logo" alt="Escudo del CB Vila-seca">
-        <h1>Fantasy CB&nbsp;Vila-seca</h1>
-        <p>Cinco jugadores del club, ${esc(fmtN(S.settings.start_balance))} millones y un capitán que puntúa doble. Cada fin de semana, sus partidos son tus puntos.</p>
+        <h1>Quinteto CB&nbsp;Vila-seca</h1>
+        <p>El juego tipo fantasy del club. Cinco jugadores, ${esc(fmtN(S.settings.start_balance))} millones y un capitán que puntúa doble. Cada fin de semana, sus partidos son tus puntos.</p>
       </section>
       <div class="card">
         <div class="seg" role="tablist">
@@ -1285,7 +1285,7 @@
         <p class="coinc-lead">${l.mine ? `Pasa el código a tus colegas para que entren en «${esc(l.name)}».` : `Estás en «${esc(l.name)}». La verás la primera en Clasificación.`}</p>
         ${l.mine ? `<p class="lg-code">${esc(l.code)}</p><button class="btn primary block" id="lc-share">Enviar la invitación por WhatsApp</button>` : ''}
         <button class="btn line block" id="lc-ok" style="margin-top:12px">${l.mine ? 'Luego' : 'Vale'}</button></div>`);
-      const sh = $('#lc-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${l.name}» del Fantasy CB Vila-seca con el código ${l.code}: ${inviteLink(l.code)}`);
+      const sh = $('#lc-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${l.name}» de Quinteto CB Vila-seca con el código ${l.code}: ${inviteLink(l.code)}`);
       $('#lc-ok').onclick = done;
     };
     draw();
@@ -1463,7 +1463,7 @@
     const pts = gPoints(g), r = roundOf(g.round_id);
     const bd = breakdown(g).map(([l, v, k]) => `<li class="${k || ''} ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}"><span>${esc(l)}</span><span>${esc(fmtSigned(v))}</span></li>`).join('');
     const adminAdj = S.me && S.me.is_admin && g.frozen_points == null ? `<button class="btn ghost small" data-adjust="${g.id}">Ajustar puntos (admin)</button>` : '';
-    return `<div class="round-row"><button class="round-head" data-toggle><span>J${esc(g.league_j)} ${g.home ? 'vs' : '@'} ${esc(g.rival || '')} · ${g.win ? 'V' : 'D'} ${esc(g.score || '')}${r ? `<br><span class="small muted">Jornada fantasy ${esc(r.number)}</span>` : '<br><span class="small muted">Antes de empezar el fantasy</span>'}</span>
+    return `<div class="round-row"><button class="round-head" data-toggle><span>J${esc(g.league_j)} ${g.home ? 'vs' : '@'} ${esc(g.rival || '')} · ${g.win ? 'V' : 'D'} ${esc(g.score || '')}${r ? `<br><span class="small muted">Jornada ${esc(r.number)}</span>` : '<br><span class="small muted">Antes de empezar el juego</span>'}</span>
       <span class="chip ${chipClass(pts)}" style="border-radius:99px;align-self:center">${esc(fmtN(pts))}</span></button>
       <div hidden><ul class="bd">${bd}<li class="tot"><span>Total</span><span>${esc(fmtN(pts))}</span></li></ul>${adminAdj}</div></div>`;
   }
@@ -1532,7 +1532,7 @@
     const w = W(), s = S.settings;
     const row = (l, v) => `<tr><td>${l}</td><td${String(v).length > 8 ? ' class="long"' : ''}>${esc(v)}</td></tr>`;
     return `${S.me && !S.me.is_admin ? '<a class="back" href="#perfil">‹ Perfil</a>' : ''}<h1>Reglas</h1>
-      <p class="lead">Cómo funciona el fantasy del CB Vila-seca, para que cualquiera que entre por primera vez sepa jugar.</p>
+      <p class="lead">Cómo funciona Quinteto, el juego tipo fantasy del CB Vila-seca, para que cualquiera que entre por primera vez sepa jugar.</p>
       <div class="card"><h2>Cómo funciona, paso a paso</h2><ol class="steps">
         <li><b>Entras y recibes tu equipo.</b> Te apuntas con tu nombre, tu primer apellido y un PIN de 4 cifras, y entras en la liga de tus colegas con su código o creas la tuya. Te tocan 5 jugadores al azar (sin estrellas) y ${esc(fmtN(s.start_balance))} millones. Tu móvil recuerda tu cuenta; desde otro dispositivo entras con nombre y PIN.</li>
         <li><b>Mira el mercado y los partidos.</b> Cada día salen ${esc(s.market_size)} jugadores al azar en tu liga, los mismos para todos los que estáis en ella, y cambian a las 12:00. Pujas por quien quieras y se lo lleva la puja más alta.</li>
@@ -1543,14 +1543,14 @@
         <li><b>Gana quien más puntos acumule</b> en toda la temporada, en tu liga y en la general del club.</li></ol></div>
       <div class="notice gold-n"><b>Nadie puede tenerse a sí mismo.</b> Si juegas en el club, no puedes ficharte ni tocarte en el reparto. Los demás sí pueden ficharte. Por eso hay que apuntarse con el nombre y el primer apellido de verdad, por ejemplo Pol Roldan.</div>
       <div class="card"><h2>Todas las reglas</h2><p class="small muted">Toca un apartado para leerlo.</p>
-        <details class="rule"><summary>1. Al entrar</summary><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media fantasy de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado, equipos que ya han acabado su liga ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p></details>
+        <details class="rule"><summary>1. Al entrar</summary><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado, equipos que ya han acabado su liga ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p></details>
         <details class="rule"><summary>2. Quinteto y capitán</summary><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p></details>
         <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar en cada liga, los mismos para todos sus miembros. Solo compites con la gente de tu liga. Pujas desde su valor, sin que nadie vea cuánto, y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
         <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} personas de tu liga, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me && S.me.copies_cap ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Las otras ligas no cuentan. Quien ya no tiene copias libres no sale en el mercado, y tampoco los equipos que ya han acabado su liga. Nadie puede tener dos veces al mismo.</p></details>
         <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación de tu liga, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p></details>
         <details class="rule"><summary>4. Lo fichado hoy no se vende hoy</summary><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p></details>
         <details class="rule"><summary>5. Guardar plantilla</summary><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p></details>
-        <details class="rule"><summary>6. Jornadas y cierre</summary><p>Cada jornada del fantasy junta los partidos del club de una semana, de lunes a domingo, aunque cada categoría vaya por una jornada distinta de su liga. Si un equipo descansa, sus jugadores suman 0. Si juega dos veces, cuentan los dos partidos.</p><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra en su primera liga con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>
+        <details class="rule"><summary>6. Jornadas y cierre</summary><p>Cada jornada del juego junta los partidos del club de una semana, de lunes a domingo, aunque cada categoría vaya por una jornada distinta de su liga. Si un equipo descansa, sus jugadores suman 0. Si juega dos veces, cuentan los dos partidos.</p><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra en su primera liga con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>
         <details class="rule"><summary>7. Estados</summary><p>Disponible, en duda, lesionado o sancionado. Puedes fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.</p></details>
         <details class="rule"><summary>8. Valor de mercado</summary><p>Depende de cómo está jugando ahora: ${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto de media en sus últimos ${esc(fmtN(s.value_games))} partidos, entre ${esc(fmtM(s.value_min))} y ${esc(fmtM(s.value_max))}. Si lleva menos de ${esc(fmtN(s.value_min_games))} partidos, los que faltan cuentan como ${esc(fmtN(s.value_fill))} puntos. Sube cuando está en racha y baja cuando no. El quinteto que te toca al entrar no vale más de ${esc(fmtM(s.initial_max_value))} en total.</p></details>
         <details class="rule"><summary>9. Premio</summary><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p></details>
@@ -2133,7 +2133,7 @@
         const to = !isAway(S.players.get(S.me.player_id)); aw.disabled = true;
         try { await rpc('set_my_away', { p_token: S.token, p_away: to }); await loadPublic(); render(); toast(to ? 'Avisado: todos lo verán en tu ficha y en el mercado.' : 'Vuelves a estar disponible.'); } catch (e) { aw.disabled = false; toast(e.message); }
       };
-      const sh = $('#pf-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`);
+      const sh = $('#pf-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${S.me.league.name}» de Quinteto CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`);
       $('#pf-out').onclick = () => $('#btn-logout').click();
     }
     if (v === 'mercado') {

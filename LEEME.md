@@ -1,4 +1,4 @@
-# Fantasy CB Vila-seca: cómo ponerla en marcha
+# Quinteto CB Vila-seca: cómo ponerla en marcha
 
 Son 4 pasos, en unos 30 minutos. Todo es gratis. Solo hace falta un ordenador y un correo.
 
