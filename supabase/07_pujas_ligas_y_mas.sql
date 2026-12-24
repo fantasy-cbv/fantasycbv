@@ -102,6 +102,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_name text; v_val numeric; v_holes int; v_used int; v_free numeric;
 begin
   if p.is_admin then raise exception 'La cuenta de administrador no juega.'; end if;
+  if p.league_id is null then raise exception 'Para jugar, primero entra en una liga o crea la tuya.'; end if;
   select display_name into v_name from players where id = p_player and active;
   if not found then raise exception 'Ese jugador no existe.'; end if;
   if p.player_id = p_player then raise exception 'Nadie puede tenerse a sí mismo: no puedes ficharte.'; end if;
@@ -137,7 +138,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Pujas: cerradas, desde el valor del jugador, y se resuelven a las 12:00
+-- Pujas: cerradas, desde el valor del jugador, y se resuelven a las 12:00. Cada liga tiene su mercado:
+-- solo se compite con los de la misma liga, y en cada una hay un ganador.
 -- ---------------------------------------------------------------------
 create or replace function place_bid(p_token uuid, p_player int, p_amount numeric, p_drop int default null) returns json
 language plpgsql security definer set search_path = public as $$
@@ -147,16 +149,17 @@ begin
   perform ensure_snapshots();
   perform game_lock();
   select * into p from participants where id = p.id;
-  if not exists (select 1 from market_days where day = v_day and player_id = p_player) then
+  if p.league_id is null then raise exception 'Para jugar, primero entra en una liga o crea la tuya.'; end if;
+  if not exists (select 1 from market_days where day = v_day and league_id = p.league_id and player_id = p_player) then
     raise exception 'Ese jugador no está hoy en el mercado.';
   end if;
-  if copies_of(p_player) >= copies_cap() then raise exception 'Ya lo tiene el máximo de participantes: no quedan copias libres.'; end if;
+  if copies_of(p_player, p.league_id) >= copies_cap(p.league_id) then raise exception 'Ya lo tiene el máximo de gente en tu liga: no quedan copias libres.'; end if;
   -- Si ya había pujado por él, la puja nueva sustituye a la de antes (y cuenta desde ahora en caso de empate)
   update bids set status = 'cambiada', resolved_at = now()
    where participant_id = p.id and player_id = p_player and day = v_day and status = 'abierta';
   perform check_purchase(p, p_player, v_amount, p_drop);
-  insert into bids (day, player_id, participant_id, amount, value, drop_player)
-  values (v_day, p_player, p.id, v_amount, player_value(p_player), p_drop);
+  insert into bids (day, player_id, participant_id, amount, value, drop_player, league_id)
+  values (v_day, p_player, p.id, v_amount, player_value(p_player), p_drop, p.league_id);
   return me(p_token);
 end $$;
 
@@ -173,21 +176,21 @@ begin
   return me(p_token);
 end $$;
 
--- Resuelve las pujas de un día. La más alta se lo lleva; con empate, quien pujó antes. Si a quien
+-- Resuelve las pujas de un día, liga por liga. La más alta se lo lleva; con empate, quien pujó antes. Si a quien
 -- ganaba no le llega o no tiene sitio, pasa a la siguiente. Quien pierde no paga nada.
 create or replace function resolve_auction(p_day date) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_ts timestamptz := market_open_ts(p_day + 1); v_pl int; b bids; v_price numeric; v_err text;
+declare v_ts timestamptz := market_open_ts(p_day + 1); v_pl int; v_lg int; b bids; v_price numeric; v_err text;
 begin
-  for v_pl in select distinct player_id from bids where day = p_day and status = 'abierta' order by 1 loop
+  for v_pl, v_lg in select distinct player_id, league_id from bids where day = p_day and status = 'abierta' order by 1, 2 loop
     v_price := null;
     -- Solo pasa si alguien se ha apuntado hoy y le ha tocado la última copia
-    if copies_of(v_pl) >= copies_cap() then
+    if v_lg is null or copies_of(v_pl, v_lg) >= copies_cap(v_lg) then
       update bids set status = 'anulada', note = 'No quedaban copias libres', resolved_at = v_ts
-       where day = p_day and player_id = v_pl and status = 'abierta';
+       where day = p_day and player_id = v_pl and league_id is not distinct from v_lg and status = 'abierta';
       continue;
     end if;
-    for b in select * from bids where day = p_day and player_id = v_pl and status = 'abierta' order by amount desc, at, id loop
+    for b in select * from bids where day = p_day and player_id = v_pl and league_id is not distinct from v_lg and status = 'abierta' order by amount desc, at, id loop
       exit when v_price is not null;
       v_err := sign_player(b.participant_id, v_pl, b.amount, b.drop_player, v_ts, 'puja');
       if v_err is null then
@@ -199,12 +202,12 @@ begin
       end if;
     end loop;
     update bids set status = 'perdida', price = v_price, resolved_at = v_ts
-     where day = p_day and player_id = v_pl and status = 'abierta';
+     where day = p_day and player_id = v_pl and league_id is not distinct from v_lg and status = 'abierta';
   end loop;
 end $$;
 
 -- ---------------------------------------------------------------------
--- Ofertas entre participantes. Solo por jugadores que se le vieron en el último quinteto cerrado:
+-- Ofertas entre participantes de una misma liga. Solo por jugadores que se le vieron en el último quinteto cerrado:
 -- así ofrecer no sirve para averiguar el quinteto que está preparando.
 -- ---------------------------------------------------------------------
 create or replace function make_offer(p_token uuid, p_seller uuid, p_player int, p_amount numeric, p_drop int default null) returns json
@@ -216,8 +219,11 @@ begin
   perform game_lock();
   select * into p from participants where id = p.id;
   if p_seller = p.id then raise exception 'No puedes hacerte una oferta a ti mismo.'; end if;
+  if not exists (select 1 from participants where id = p_seller and league_id = p.league_id) then
+    raise exception 'Solo puedes hacer ofertas a gente de tu liga.';
+  end if;
   select rl.round_id into v_round from round_lineups rl join rounds r on r.id = rl.round_id
-   where rl.participant_id = p_seller order by r.week_start desc limit 1;
+   where rl.participant_id = p_seller and rl.league_id = p.league_id order by r.week_start desc limit 1;
   if not exists (select 1 from round_lineups where round_id = v_round and participant_id = p_seller and player_id = p_player) then
     raise exception 'Solo puedes ofrecer por jugadores de su último quinteto cerrado.';
   end if;
@@ -288,8 +294,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Ligas privadas: una como máximo por participante. La general del club es opcional.
--- Son clasificaciones aparte: el equipo, el saldo y el mercado son los mismos en todas.
+-- Ligas privadas: una como máximo por participante, y hace falta para jugar. Al entrar se reparte el equipo
+-- (start_team, en 02). La general del club no es una liga: es la clasificación de todos.
 -- ---------------------------------------------------------------------
 create or replace function create_league(p_token uuid, p_name text) returns json
 language plpgsql security definer set search_path = public as $$
@@ -297,6 +303,7 @@ declare p participants; v_name text := regexp_replace(trim(coalesce(p_name, ''))
   v_abc text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';  -- sin letras que se confundan
 begin
   p := auth(p_token);
+  perform ensure_snapshots();
   perform game_lock();
   select * into p from participants where id = p.id;
   if p.is_admin then raise exception 'La cuenta de administrador no juega.'; end if;
@@ -308,6 +315,7 @@ begin
   end loop;
   insert into leagues (name, code, owner) values (v_name, v_code, p.id) returning id into v_id;
   update participants set league_id = v_id, league_joined = now() where id = p.id;
+  perform start_team(p.id);
   return me(p_token);
 end $$;
 
@@ -316,6 +324,7 @@ language plpgsql security definer set search_path = public as $$
 declare p participants; v_id int;
 begin
   p := auth(p_token);
+  perform ensure_snapshots();
   perform game_lock();
   select * into p from participants where id = p.id;
   if p.is_admin then raise exception 'La cuenta de administrador no juega.'; end if;
@@ -324,17 +333,23 @@ begin
   if p.league_id = v_id then raise exception 'Ya estás en esa liga.'; end if;
   if p.league_id is not null then raise exception 'Ya estás en una liga privada. Sal de ella antes de entrar en otra.'; end if;
   update participants set league_id = v_id, league_joined = now() where id = p.id;
+  perform start_team(p.id);
   return me(p_token);
 end $$;
 
--- Saca a alguien de su liga: vuelve a contar en la general, para no quedarse sin clasificación.
+-- Saca a alguien de su liga: se queda sin equipo hasta que entre en otra, donde empieza de cero. Sus puntos
+-- siguen en la general. Antes hay que llamar a ensure_snapshots(), por si hay una foto pendiente.
 -- Si era quien la creó, pasa al más antiguo; si no queda nadie, la liga desaparece.
 create or replace function drop_from_league(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_l int;
 begin
   select league_id into v_l from participants where id = p_id;
-  update participants set league_id = null, league_joined = null, in_general = true where id = p_id;
+  update bids set status = 'anulada', note = 'Has salido de la liga', resolved_at = now() where participant_id = p_id and status = 'abierta';
+  update offers set status = 'anulada', answered_at = now() where p_id in (buyer, seller) and status = 'abierta';
+  delete from lineup where participant_id = p_id;
+  update participants set league_id = null, league_joined = null, balance = setting_num('start_balance') where id = p_id;
+  perform log_lineup(p_id, 'salida');
   if not exists (select 1 from participants where league_id = v_l) then
     delete from leagues where id = v_l;
   else
@@ -348,6 +363,7 @@ language plpgsql security definer set search_path = public as $$
 declare p participants;
 begin
   p := auth(p_token);
+  perform ensure_snapshots();
   perform game_lock();
   select * into p from participants where id = p.id;
   if p.league_id is null then raise exception 'No estás en ninguna liga privada.'; end if;
@@ -360,6 +376,7 @@ language plpgsql security definer set search_path = public as $$
 declare p participants;
 begin
   p := auth(p_token);
+  perform ensure_snapshots();
   perform game_lock();
   if p_id = p.id or not exists (select 1 from leagues l join participants x on x.league_id = l.id where l.owner = p.id and x.id = p_id) then
     raise exception 'Solo quien creó la liga puede sacar a alguien.';
@@ -368,17 +385,8 @@ begin
   return me(p_token);
 end $$;
 
-create or replace function set_general(p_token uuid, p_on boolean) returns json
-language plpgsql security definer set search_path = public as $$
-declare p participants;
-begin
-  p := auth(p_token);
-  if not p_on and p.league_id is null then
-    raise exception 'Para salir de la general tienes que estar en una liga privada; si no, no contarías en ninguna.';
-  end if;
-  update participants set in_general = p_on where id = p.id;
-  return me(p_token);
-end $$;
+drop function if exists set_general(uuid, boolean);   -- la general ya no se elige: están todos
+alter table participants drop column if exists in_general;
 
 -- La clasificación de mi liga privada (solo la ven sus miembros)
 create or replace function get_my_league(p_token uuid) returns json
@@ -404,7 +412,9 @@ create or replace function admin_delete_league(p_token uuid, p_id int) returns v
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
-  update participants set league_id = null, league_joined = null, in_general = true where league_id = p_id;
+  perform ensure_snapshots();
+  perform game_lock();
+  perform drop_from_league(id) from participants where league_id = p_id;
   delete from leagues where id = p_id;
 end $$;
 
@@ -462,6 +472,7 @@ declare p participants; v_round int;
 begin
   p := auth(p_token);
   if p.is_admin then raise exception 'La cuenta de administrador no juega.'; end if;
+  if p.league_id is null then raise exception 'Para jugar, primero entra en una liga o crea la tuya.'; end if;
   select m.round_id into v_round from matches m join rounds_v r on r.id = m.round_id
    where m.id = p_match and not m.postponed and r.status = 'pending' and r.lock_at > now();
   if not found then raise exception 'La porra de ese partido ya está cerrada.'; end if;
@@ -482,13 +493,15 @@ create or replace function pay_picks(p_round int) returns void
 language plpgsql security definer set search_path = public as $$
 declare r record; v_diff int; v_win boolean; v_mar boolean; v_paid numeric;
 begin
-  for r in select k.*, m.result from picks k join matches m on m.id = k.match_id
+  for r in select k.*, m.result, exists (select 1 from participants p where p.id = k.participant_id and k.at >= team_since(p)) as same_team
+             from picks k join matches m on m.id = k.match_id
             where m.round_id = p_round and not m.postponed and k.paid is null
               and m.result ~ '^\s*\d+\s*-\s*\d+\s*$' loop
     v_diff := split_part(r.result, '-', 1)::int - split_part(r.result, '-', 2)::int;
     v_win := (v_diff > 0) = r.win and v_diff <> 0;
     v_mar := v_win and r.margin is not null and abs(r.margin - abs(v_diff)) <= setting_num('porra_range');
     v_paid := case when v_win then setting_num('porra_win') else 0 end + case when v_mar then setting_num('porra_margin') else 0 end;
+    if not r.same_team then v_paid := 0; end if;   -- la hizo con el equipo de otra liga
     update picks set hit_win = v_win, hit_margin = v_mar, paid = v_paid where match_id = r.match_id and participant_id = r.participant_id;
     if v_paid > 0 then
       update participants set balance = balance + v_paid where id = r.participant_id;
@@ -549,7 +562,7 @@ language sql stable security definer set search_path = public as $$
            max(rr.points) filter (where ro.id = r.id) as pts
       from r cross join participants pa
       left join round_results rr on rr.participant_id = pa.id left join rounds ro on ro.id = rr.round_id
-     where not pa.is_admin and pa.in_general group by pa.id, pa.name),
+     where not pa.is_admin group by pa.id, pa.name),
   k as (select *, rank() over (order by before desc) - rank() over (order by after desc) as moved from t),
   first_round as (select not exists (select 1 from round_results rr join rounds ro on ro.id = rr.round_id, r where ro.week_start < r.week_start) as yes)
   select json_build_object('round_id', r.id, 'number', r.number,
@@ -659,7 +672,7 @@ begin
   perform ensure_snapshots();
   return json_build_object(
     'bids', (select coalesce(json_agg(json_build_object('at', b.at, 'day', b.day, 'player_id', b.player_id,
-        'who_id', b.participant_id, 'who', pa.name, 'amount', case when b.status <> 'abierta' and b.day < market_day() then b.amount end,
+        'who_id', b.participant_id, 'who', pa.name, 'league', (select name from leagues where id = b.league_id), 'amount', case when b.status <> 'abierta' and b.day < market_day() then b.amount end,
         'value', b.value, 'status', b.status, 'note', b.note) order by b.id desc), '[]'::json)
       from (select * from bids order by id desc limit 300) b join participants pa on pa.id = b.participant_id),
     'offers', (select coalesce(json_agg(json_build_object('at', o.at, 'player_id', o.player_id, 'buyer', x.name, 'seller', y.name,
@@ -678,13 +691,14 @@ begin
   select * into p from participants where id = p_id;
   return jsonb_build_object(
     'free', p.balance - committed(p_id),       -- saldo sin contar lo reservado en pujas y ofertas
-    'market_left', (select coalesce(jsonb_object_agg(player_id, greatest(0, copies_cap() - copies_of(player_id))), '{}') from market_days where day = v_day),
-    'copies_cap', copies_cap(),
+    'market_left', (select coalesce(jsonb_object_agg(player_id, greatest(0, copies_cap(league_id) - copies_of(player_id, league_id))), '{}')
+                      from market_days where day = v_day and league_id = p.league_id),
+    'copies_cap', case when p.league_id is not null then copies_cap(p.league_id) end,   -- en su liga
     'bids', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_id, 'amount', amount, 'drop', drop_player) order by id), '[]')
                from bids where participant_id = p_id and status = 'abierta'),
     'bid_results', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_id, 'amount', amount, 'status', status,
                        'price', price, 'note', note, 'drop', drop_player, 'at', resolved_at) order by resolved_at desc, id), '[]')
-               from bids where participant_id = p_id and status in ('ganada','perdida','anulada') and day >= v_day - 2),
+               from bids where participant_id = p_id and status in ('ganada','perdida','anulada') and league_id = p.league_id and day >= v_day - 2),
     'offers_in', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'player_id', o.player_id, 'amount', o.amount,
                        'who', b.name, 'expires_at', o.expires_at) order by o.id), '[]')
                from offers o join participants b on b.id = o.buyer
@@ -694,7 +708,6 @@ begin
                        'expires_at', o.expires_at, 'status', case when o.status = 'abierta' and o.expires_at <= now() then 'caducada' else o.status end) order by o.id desc), '[]')
                from offers o join participants s on s.id = o.seller
               where o.buyer = p_id and o.status <> 'retirada' and coalesce(o.answered_at, o.expires_at) > now() - interval '3 days'),
-    'in_general', p.in_general,
     'league', (select jsonb_build_object('id', l.id, 'name', l.name, 'code', l.code, 'mine', l.owner = p_id) from leagues l where l.id = p.league_id),
     'picks', (select coalesce(jsonb_agg(jsonb_build_object('match_id', match_id, 'win', win, 'margin', margin,
                        'hit_win', hit_win, 'hit_margin', hit_margin, 'paid', paid)), '[]') from picks where participant_id = p_id),
@@ -716,7 +729,7 @@ revoke execute on function game_lock(), give_achievement(uuid, text, int), achie
 grant execute on function place_bid(uuid, int, numeric, int), cancel_bid(uuid, int),
   make_offer(uuid, uuid, int, numeric, int), cancel_offer(uuid, bigint), answer_offer(uuid, bigint, boolean),
   create_league(uuid, text), join_league(uuid, text), leave_league(uuid), kick_from_league(uuid, uuid),
-  set_general(uuid, boolean), get_my_league(uuid), admin_leagues(uuid), admin_delete_league(uuid, int),
+  get_my_league(uuid), admin_leagues(uuid), admin_delete_league(uuid, int),
   set_my_away(uuid, boolean), admin_set_availability(uuid, int, text, boolean),
   save_pick(uuid, int, boolean, int), round_summary(int), get_ownership(),
   vote_player(uuid, int), get_hall(), admin_close_season(uuid), admin_market_log(uuid)

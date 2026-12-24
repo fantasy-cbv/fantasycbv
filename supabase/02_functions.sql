@@ -56,7 +56,8 @@ declare
   v_bypos boolean;
   v_try   int := 0;
   v_cap   int;
-  v_copies int := copies_cap();
+  v_league int := (select league_id from participants where id = p_id);
+  v_copies int := copies_cap(v_league);
   i       int;
 begin
   select player_id into v_self from participants where id = p_id;
@@ -73,8 +74,9 @@ begin
        and p.id is distinct from v_self
        and p.away_round is distinct from next_round_id()
        and p.team in (select t.id from teams t where team_can_score(t.id, now()))
-       -- con copias libres, dejando una para quien gane la puja de hoy
-       and copies_of(p.id) + (exists (select 1 from market_days m where m.day = market_day() and m.player_id = p.id))::int < v_copies;
+       -- con copias libres en su liga, dejando una para quien gane la puja de hoy
+       and copies_of(p.id, v_league) + (exists (select 1 from market_days m where m.day = market_day() and m.league_id = v_league
+                                           and m.player_id = p.id))::int < v_copies;
   -- Si no quedan bastantes, se reparte sin mirar las copias ni los partidos: nadie se queda sin equipo al entrar
   if (select count(*) from _elig) < 5 then
     insert into _elig
@@ -86,16 +88,17 @@ begin
          and not exists (select 1 from _elig e where e.id = p.id);
   end if;
 
+  -- El azar depende de la persona, no del momento: salir y volver a entrar no sirve para buscar un reparto mejor
   v_bypos := (select count(distinct position) from _elig where position is not null) = 5;
 
   loop
     v_try := v_try + 1;
     if v_bypos then
       v_ids := array(
-        select (select e.id from _elig e where e.position = t.pos order by random() limit 1)
+        select (select e.id from _elig e where e.position = t.pos order by md5(p_id::text || v_try || ':' || e.id) limit 1)
           from unnest(v_pos) with ordinality as t(pos, ord) order by t.ord);
     else
-      v_ids := array(select id from _elig order by random() limit 5);
+      v_ids := array(select id from _elig order by md5(p_id::text || v_try || ':' || id) limit 5);
     end if;
     select coalesce(sum(value), 0) into v_total from _elig where id = any(v_ids);
     exit when v_total <= v_max or v_try >= 200;
@@ -116,6 +119,33 @@ begin
    where l.participant_id = p_id order by s.avg_points desc limit 1;
   update lineup set captain = (slot = v_cap) where participant_id = p_id;
 end $$;
+
+-- Empieza a jugar en la liga en la que acaba de entrar: saldo inicial y equipo nuevo.
+-- Si entra con la jornada en juego, su quinteto cuenta para esa jornada, salvo que ya tuviera la foto
+-- hecha con el equipo de otra liga: en cada jornada puntúa un solo equipo.
+create or replace function start_team(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_round int; v_league int := (select league_id from participants where id = p_id);
+begin
+  update participants set balance = setting_num('start_balance') where id = p_id;
+  perform ensure_market(v_league);
+  perform draw_initial_team(p_id);
+  perform log_lineup(p_id, 'registro');
+  v_round := current_locked_round();
+  if v_round is not null and exists (select 1 from round_snapshots where round_id = v_round) then
+    insert into round_lineups (round_id, participant_id, slot, player_id, captain, league_id)
+      select v_round, p_id, s.slot, l.player_id, coalesce(l.captain, false), v_league
+        from generate_series(1,5) as s(slot)
+        left join lineup l on l.participant_id = p_id and l.slot = s.slot
+    on conflict do nothing;
+  end if;
+end $$;
+
+-- Movimientos de dinero del equipo de ahora: al cambiar de liga se empieza de cero
+create or replace function team_since(p participants) returns timestamptz
+language sql stable as $$
+  select case when p.league_id is null then 'infinity'::timestamptz else coalesce(p.league_joined, '-infinity'::timestamptz) end
+$$;
 
 -- ---------------------------------------------------------------------
 -- Enlace participante ↔ jugador del club
@@ -182,7 +212,6 @@ declare
   v_player int;
   v_id     uuid;
   v_token  uuid;
-  v_round  int;
   v_admin  boolean;
 begin
   if coalesce(p_pin, '') !~ '^\d{4}$' then
@@ -227,25 +256,7 @@ begin
           case when v_admin then null else v_player end, setting_num('start_balance'))
   returning id into v_id;
 
-  -- La cuenta de administrador no juega: sin quinteto y fuera de las jornadas
-  if v_admin then
-    insert into sessions (participant_id) values (v_id) returning token into v_token;
-    return json_build_object('token', v_token);
-  end if;
-
-  perform draw_initial_team(v_id);
-  perform log_lineup(v_id, 'registro');
-
-  -- Si entra durante el bloqueo, su quinteto inicial cuenta para esa jornada
-  v_round := current_locked_round();
-  if v_round is not null and exists (select 1 from round_snapshots where round_id = v_round) then
-    insert into round_lineups (round_id, participant_id, slot, player_id, captain)
-      select v_round, v_id, s.slot, l.player_id, coalesce(l.captain, false)
-        from generate_series(1,5) as s(slot)
-        left join lineup l on l.participant_id = v_id and l.slot = s.slot
-    on conflict do nothing;
-  end if;
-
+  -- El equipo se reparte al entrar en una liga (create_league y join_league, en 07)
   insert into sessions (participant_id) values (v_id) returning token into v_token;
   return json_build_object('token', v_token);
 end $$;
@@ -298,7 +309,7 @@ begin
         from lineup l where l.participant_id = p.id), '[]'::json),
     'market', coalesce((select json_agg(m.player_id order by md5(v_day::text || ':' || m.player_id::text))
                           from market_days m join players pl on pl.id = m.player_id
-                         where m.day = v_day and pl.active), '[]'::json),
+                         where m.day = v_day and m.league_id = p.league_id and pl.active), '[]'::json),
     'market_day', v_day,
     'next_market', market_open_ts(v_day + 1),
     'locked_round', current_locked_round(),
@@ -309,7 +320,7 @@ begin
     -- Jugadores que tenía y que han dejado el club en las últimas 2 semanas (se le vendieron solos)
     'retired_sales', coalesce((
       select json_agg(json_build_object('player_id', t.player_id, 'amount', t.amount, 'at', t.at) order by t.at desc)
-        from transactions t where t.participant_id = p.id and t.kind = 'baja' and t.at > now() - interval '14 days'), '[]'::json),
+        from transactions t where t.participant_id = p.id and t.kind = 'baja' and t.at >= team_since(p) and t.at > now() - interval '14 days'), '[]'::json),
     'server_time', now()
   ) || me_extra(p.id))::json;   -- pujas, ofertas, liga, porra, logros y voto (07)
 end $$;
@@ -339,6 +350,7 @@ begin
   perform game_lock();
   select * into p from participants where id = p.id;
   v_open := market_open_ts(v_day);
+  if p.league_id is null then raise exception 'Para jugar, primero entra en una liga o crea la tuya.'; end if;
 
   if jsonb_typeof(p_slots) <> 'array' or jsonb_array_length(p_slots) <> 5 then
     raise exception 'Plantilla no válida.';
@@ -403,17 +415,20 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Clasificación y quintetos de los demás (solo jornadas ya bloqueadas)
 -- ---------------------------------------------------------------------
--- p_league null = la general del club (solo quien ha querido estar); si no, los de esa liga privada
+-- p_league null = la general: todo el club, con todos sus puntos. Si no, los de esa liga privada, con los
+-- puntos hechos en ella.
 create or replace function ranking_json(p_league int) returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(r order by r.total desc, r.name), '[]'::json) from (
     select p.id, p.name, p.player_id,
-           coalesce((select sum(points) from round_results rr where rr.participant_id = p.id), 0) as total,
+           coalesce((select sum(points) from round_results rr where rr.participant_id = p.id
+                        and (p_league is null or rr.league_id = p_league)), 0) as total,
            (select rr.points from round_results rr join rounds ro on ro.id = rr.round_id
-             where rr.participant_id = p.id order by ro.week_start desc limit 1) as last,
+             where rr.participant_id = p.id and (p_league is null or rr.league_id = p_league) order by ro.week_start desc limit 1) as last,
            coalesce((select sum(player_value(l.player_id)) from lineup l where l.participant_id = p.id), 0) as team_value
       from participants p
-     where not p.is_admin and case when p_league is null then p.in_general else p.league_id = p_league end) r
+     where not p.is_admin and case when p_league is null then p.league_id is not null or exists (select 1 from round_results x where x.participant_id = p.id)
+                                      else p.league_id = p_league end) r
 $$;
 
 create or replace function get_ranking() returns json
@@ -421,14 +436,15 @@ language sql stable security definer set search_path = public as $$ select ranki
 
 create or replace function get_participant(p_id uuid) returns json
 language plpgsql stable security definer set search_path = public as $$
-declare v_round int; v_name text;
+declare v_round int; v_name text; v_league int;
 begin
-  select name into v_name from participants where id = p_id;
+  select name, league_id into v_name, v_league from participants where id = p_id;
   if not found then raise exception 'Participante no encontrado.'; end if;
   select rl.round_id into v_round from round_lineups rl join rounds r on r.id = rl.round_id
    where rl.participant_id = p_id order by r.week_start desc limit 1;
   return json_build_object(
     'name', v_name,
+    'league_id', v_league,   -- las ofertas son solo entre los de una misma liga
     'round_id', v_round,
     'lineup', coalesce((select json_agg(json_build_object('slot', slot, 'player_id', player_id, 'captain', captain) order by slot)
                  from round_lineups where round_id = v_round and participant_id = p_id), '[]'::json),
@@ -669,6 +685,7 @@ declare
   v_prize  numeric := setting_num('prize_per_point');
   v_empty  numeric := setting_num('empty_slot');
   v_part   uuid;
+  v_league int;
   v_detail jsonb;
   v_total  numeric;
   v_nempty int;
@@ -689,7 +706,7 @@ begin
                                                plus_minus, minutes, win, adj, v_w)
    where round_id = p_round;
 
-  for v_part in select distinct participant_id from round_lineups where round_id = p_round loop
+  for v_part, v_league in select distinct participant_id, league_id from round_lineups where round_id = p_round loop
     select coalesce(jsonb_agg(jsonb_build_object(
              'slot', rl.slot, 'player_id', rl.player_id, 'captain', rl.captain,
              'points', coalesce(pp.pts, 0),
@@ -704,10 +721,12 @@ begin
      where rl.round_id = p_round and rl.participant_id = v_part;
 
     v_total := v_total + v_nempty * v_empty;
-    v_money := round(v_total * v_prize, 3);
+    -- El premio es para el equipo que jugó: si después ha cambiado de liga, suma los puntos pero no cobra
+    v_money := case when exists (select 1 from participants where id = v_part and league_id = v_league)
+                    then round(v_total * v_prize, 3) else 0 end;
 
-    insert into round_results (round_id, participant_id, points, empty_slots, money, detail)
-    values (p_round, v_part, v_total, v_nempty, v_money, v_detail);
+    insert into round_results (round_id, participant_id, points, empty_slots, money, detail, league_id)
+    values (p_round, v_part, v_total, v_nempty, v_money, v_detail, v_league);
     update participants set balance = greatest(0, balance + v_money) where id = v_part;
     insert into transactions (participant_id, kind, amount) values (v_part, 'premio', v_money);
     v_count := v_count + 1;
@@ -813,7 +832,7 @@ begin
 
   -- Saldo: el saldo inicial más todos sus movimientos tiene que dar su saldo actual.
   -- Puede tener menos (el saldo nunca baja de 0 al cobrar un premio negativo), pero nunca más.
-  v_exp := setting_num('start_balance') + coalesce((select sum(amount) from transactions where participant_id = p_id), 0);
+  v_exp := setting_num('start_balance') + coalesce((select sum(amount) from transactions where participant_id = p_id and at >= team_since(p)), 0);
   if p.balance > v_exp + 0.001 then
     v_flags := v_flags || jsonb_build_object('code', 'saldo', 'text',
       format('Tiene %s M más de lo que sale de sus movimientos.', replace(round(p.balance - v_exp, 2)::text, '.', ',')));
@@ -891,14 +910,14 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
   return coalesce((select json_agg(x order by x.is_admin desc, x.name) from (
-    select pa.id, pa.name, pa.is_admin, pa.player_id, pa.balance, pa.created_at, pa.in_general,
+    select pa.id, pa.name, pa.is_admin, pa.player_id, pa.balance, pa.created_at,
            (select lg.name from leagues lg where lg.id = pa.league_id) as league,
            (select max(s.last_seen) from sessions s where s.participant_id = pa.id) as last_seen,
            coalesce((select sum(player_value(l.player_id)) from lineup l where l.participant_id = pa.id), 0) as team_value,
            coalesce((select sum(rr.points) from round_results rr where rr.participant_id = pa.id), 0) as total,
            (select count(*) from transactions t where t.participant_id = pa.id and t.kind in ('compra','venta','puja','oferta_compra','oferta_venta')) as moves,
            (select count(*) from lineup_log g where g.participant_id = pa.id and g.source = 'guardado') as saves,
-           5 - (select count(*) from lineup l where l.participant_id = pa.id) as empty_slots,
+           case when pa.league_id is null then 0 else 5 - (select count(*) from lineup l where l.participant_id = pa.id) end as empty_slots,
            participant_flags(pa.id) as flags
       from participants pa) x), '[]'::json);
 end $$;
@@ -914,7 +933,7 @@ begin
   return json_build_object(
     'id', p.id, 'name', p.name, 'is_admin', p.is_admin, 'player_id', p.player_id,
     'balance', p.balance, 'created_at', p.created_at,
-    'league', (select name from leagues where id = p.league_id), 'in_general', p.in_general,
+    'league', (select name from leagues where id = p.league_id),
     'failed_logins', p.failed_logins, 'locked_until', p.locked_until,
     'money', (select json_build_object(
         'start', v_start,
@@ -923,7 +942,7 @@ begin
         'prizes', coalesce(sum(amount) filter (where kind = 'premio'), 0),
         'porra', coalesce(sum(amount) filter (where kind = 'porra'), 0),
         'expected', v_start + coalesce(sum(amount), 0))
-      from transactions where participant_id = p_id),
+      from transactions where participant_id = p_id and at >= team_since(p)),
     'lineup', coalesce((select json_agg(json_build_object(
         'slot', l.slot, 'player_id', l.player_id, 'captain', l.captain,
         'acquired_at', l.acquired_at, 'initial', l.initial, 'value', player_value(l.player_id)) order by l.slot)
@@ -1041,7 +1060,7 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Permisos de ejecución
 -- ---------------------------------------------------------------------
-revoke execute on function auth(uuid), require_admin(uuid), draw_initial_team(uuid),
+revoke execute on function auth(uuid), require_admin(uuid), draw_initial_team(uuid), start_team(uuid), ensure_market(int),
   round_for_date(date), ensure_snapshots(), import_bh(jsonb),
   log_lineup(uuid, text), participant_flags(uuid)
   from public, anon, authenticated;
