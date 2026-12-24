@@ -164,3 +164,8 @@
 **Pide:** mientras Marc sube su parte, plantear una opción de clausulazos y dar opinión.
 **Hecho:** propuesta en `docs/ESTUDIO_CLAUSULAZOS.md`, sin programar nada. Simuladas temporadas enteras con los jugadores y el calendario reales, con y sin clausulazos. Recomendado: sí, a 2 veces el valor, 3 por persona y temporada, uno hecho y uno recibido por jornada, hasta 48 h antes del cierre y desde el 25/1; sin proteger al capitán y sin recompensas nuevas de momento. Falta que lo decidan los tres. Visto al mirar lo de Marc (solo lectura): la publicación de su web falló en GitHub y la base real ya tiene su SQL; avisado, sin tocar nada.
 **Archivos:** docs/ESTUDIO_CLAUSULAZOS.md, CLAUDE.md, mensajes/para-marc.md, registro/quintana.md.
+
+## 2026-12-24 19:16
+**Pide:** instalar la conexión directa (MCP) de Supabase.
+**Hecho:** leída la guía de Supabase. Añadida la conexión `supabase-fantasy` solo en el ordenador de Quintana (no está en el repositorio), limitada al proyecto `fantasy-cb-vilaseca` y en solo lectura, como recomienda Supabase para bases reales. Sirve para mirar y comprobar; los cambios en la real siguen el procedimiento de `CLAUDE.md`. Falta que Quintana la autorice en su navegador y probarla. Visto también que Marc ha vuelto a lanzar la publicación de su web (commit 00f0eff).
+**Archivos:** registro/quintana.md.
