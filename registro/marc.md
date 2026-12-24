@@ -515,3 +515,8 @@
 **Pide:** Confirmar si con Quintana se limitó el número de jugadores.
 **Hecho:** Confirmado en el código, la especificación y los ajustes de la base real (`copies_share` = 3, `copies_min` = 2): a un jugador lo tiene como mucho 1 de cada 3 participantes, mínimo 2. Solo consulta.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-24 18:39
+**Pide:** Que el límite de repetidos sea dentro de cada liga privada y no en la general, donde puede haber equipos iguales.
+**Hecho:** Revisado el código: hoy el límite es global y en cada puja gana una sola persona de todo el club. Propuesta: límite y puja por liga privada, sin límite en la general. Pendiente de su sí; sin cambios todavía.
+**Archivos:** `registro/marc.md`
