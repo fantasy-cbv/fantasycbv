@@ -222,9 +222,11 @@
     if (!list.length) return '<span class="small muted">Sin partidos todavía</span>';
     return `<div class="chips">${list.map((g) => { const p = gPoints(g); return `<span class="chip ${chipClass(p)}" title="J${g.league_j}">${esc(fmtN(p))}</span>`; }).join('')}</div>`;
   }
-  function badge(p) {
+  function badge(p, r = planRound()) {
+    const rest = restText(p.team, r);
     let b = p.status !== 'disponible' ? `<span class="badge ${p.status}">${STATUS_LABEL[p.status]}</span>` : '';
-    if (isAway(p)) b += `<span class="badge away">No juega la J${esc(nextRound().number)}</span>`;
+    if (rest) b += `<span class="badge rest">${esc(rest)}</span>`;
+    else if (isAway(p)) b += `<span class="badge away">No juega la J${esc(nextRound().number)}</span>`;
     if (S.me && S.me.player_id === p.id) b += '<span class="badge you">Tú</span>';
     return b;
   }
@@ -257,6 +259,23 @@
     if (!r.length) return '';
     return `<div class="notice warn">${r.map((t) => `<b>${esc(pName(t.player_id))}</b> ha dejado el club: sale de tu quinteto y te hemos devuelto su valor, ${esc(fmtM(t.amount))}.`).join('<br>')}
       ${(S.me.lineup || []).length < 5 ? ' Tienes un hueco libre: si no lo llenas, cada hueco vacío resta 4 puntos.' : ''}</div>`;
+  }
+  // La jornada para la que vale lo que se guarde ahora
+  function planRound() {
+    const r = nextRound();
+    return r && new Date(r.lock_at).getTime() <= now() ? roundAfter(r) : r;
+  }
+  // Cada categoría tiene su calendario: en una jornada fantasy (una semana) puede que un equipo no juegue.
+  // '' = juega; si no, qué le pasa. Con el calendario sin meter hasta el final no se puede decir que descanse.
+  function restText(team, r) {
+    if (!r) return '';
+    const ms = S.matches.filter((m) => m.team === team);
+    if (ms.some((m) => m.round_id === r.id && !m.postponed)) return '';
+    const end = new Date(`${r.week_start}T12:00:00Z`); end.setUTCDate(end.getUTCDate() + 6);
+    const last = end.toISOString().slice(0, 10), total = (S.teams.get(team) || {}).league_rounds;
+    if (ms.some((m) => !m.postponed && m.match_date > last)) return `Descansa la J${r.number}`;
+    if (!total || !ms.some((m) => m.league_j >= total)) return `Sin partido en la J${r.number}`;
+    return ms.some((m) => !m.result && (m.postponed || !m.match_date)) ? `Sin partido en la J${r.number}` : 'Ya no le quedan partidos';
   }
   // La jornada con partidos que viene después de r
   const roundAfter = (r) => S.rounds.find((x) => r && x.week_start > r.week_start && x.status === 'pending' && x.lock_at) || null;
@@ -1116,7 +1135,7 @@
       ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
         <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
         <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
-      ${playing ? courtHtml(me.locked_lineup, true) : courtHtml(S.draft.slots)}
+      ${playing ? courtHtml(me.locked_lineup, true, null, live) : courtHtml(S.draft.slots, false, null, planRound())}
       <p class="hint">${playing ? `Este es el quinteto que puntúa en la jornada ${esc(live.number)}. Ya no cambia.` : S.sel != null ? 'Ahora toca otro hueco para intercambiarlos.' : 'Toca a dos jugadores para intercambiarlos. Nada cuenta hasta que guardes la plantilla.'}</p>
       </div><div class="duo-side">
       ${holes && !playing ? `<div class="notice warn"><b>${holes === 1 ? 'Tienes una posición vacía.' : `Tienes ${holes} posiciones vacías.`}</b> Cada hueco resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada. <a href="#mercado">Ir al mercado</a></div>` : ''}
@@ -1172,14 +1191,20 @@
       it(!dirty, dirty ? 'Guarda los cambios de tu plantilla' : 'Plantilla guardada', '<button class="btn primary small" data-save-now>Guardar</button>'),
       ms.length ? it(done === ms.length, done === ms.length ? 'Porra hecha' : `Haz la porra (${done} de ${ms.length})`, '<a class="btn gold small" href="#partidos">Porra</a>') : '',
     ];
+    const mine = S.draft.slots.filter((s) => s.player_id && S.players.has(s.player_id));
+    const out = mine.filter((s) => restText(S.players.get(s.player_id).team, r)), cap = out.find((s) => s.captain);
+    if (out.length) {
+      items.push(`<li class="rest"><span class="tick" aria-hidden="true"></span><span><b>${out.length === mine.length ? 'Ninguno de tus jugadores tiene partido' : `${out.length} de tus ${mine.length} jugadores no ${out.length === 1 ? 'tiene' : 'tienen'} partido`}</b> y ${out.length === 1 ? 'sumará' : 'sumarán'} 0: ${esc(out.map((s) => pName(s.player_id)).join(', '))}.${cap ? ` <b>${esc(pName(cap.player_id))} es tu capitán</b>: si lo cambias, el ×2 lo aprovecha otro.` : ''}</span></li>`);
+    }
     const all = !holes && !dirty && (!ms.length || done === ms.length);
-    if (info) return { r, all, pending: (holes ? 1 : 0) + (dirty ? 1 : 0) + (ms.length && done < ms.length ? 1 : 0) };
+    if (info) return { r, all, out: out.length, of: mine.length, pending: (holes ? 1 : 0) + (dirty ? 1 : 0) + (ms.length && done < ms.length ? 1 : 0) };
     return `<div class="todo${all ? ' all' : ''}"><p class="todo-t">${all ? `Todo listo para la jornada ${esc(r.number)}` : `Para la jornada ${esc(r.number)}`}</p><ul>${items.join('')}</ul></div>`;
   }
   // Mi quinteto solo enseña una línea con lo que falta; la lista va en una ventana (Marc, 22/12)
   function todoMini(holes, dirty) {
-    const t = todoHtml(holes, dirty, true); if (!t || t.all) return '';
-    return `<button class="todo-mini" id="todo-open"><span class="todo-dot">${t.pending}</span><span>${t.pending === 1 ? 'Te falta 1 cosa' : `Te faltan ${t.pending} cosas`} para la jornada ${esc(t.r.number)}</span><span class="todo-go" aria-hidden="true">›</span></button>`;
+    const t = todoHtml(holes, dirty, true); if (!t || (t.all && !t.out)) return '';
+    const need = t.pending === 1 ? 'Te falta 1 cosa' : `Te faltan ${t.pending} cosas`, out = `${t.out} de tus ${t.of} no ${t.out === 1 ? 'tiene' : 'tienen'} partido`;
+    return `<button class="todo-mini" id="todo-open"><span class="todo-dot">${t.pending || '!'}</span><span>${t.all ? `${out} en la jornada ${esc(t.r.number)}` : `${need} para la jornada ${esc(t.r.number)}${t.out ? `<br><small>${out}</small>` : ''}`}</span><span class="todo-go" aria-hidden="true">›</span></button>`;
   }
   function todoSheet() {
     const holes = S.draft.slots.filter((x) => !x.player_id).length;
@@ -1283,7 +1308,7 @@
       <ul class="bd">${rows}<li class="tot"><span>Total</span><span>${esc(fmtN(r.points))}</span></li></ul>`;
   }
   let courtSeen = false; // la entrada de la pista solo se anima la primera vez
-  function courtHtml(slots, fixed = false, sub = null) {
+  function courtHtml(slots, fixed = false, sub = null, r = null) {
     const L = COURT_LINES;
     const intro = !courtSeen; courtSeen = true;
     const spots = slots.map((s, i) => {
@@ -1293,7 +1318,7 @@
       const on = !fixed && S.sel === s.slot ? ' sel' : '';
       const act = fixed ? (p ? `data-player="${p.id}"` : 'disabled') : `data-slot="${s.slot}"`;
       if (!p) return `<button class="spot empty${on}" style="${st}" ${act}>${avatar(null)}<span class="nm">Vacío</span><span class="ps">${esc(POS_LABEL[POS[i]])}</span></button>`;
-      return `<button class="spot${on}${s.captain ? ' is-cap' : ''}" style="${st}" ${act}>${avatar(p)}${s.captain ? '<span class="cap">Capitán ×2</span>' : ''}<span class="nm">${esc(p.display_name)}</span><span class="ps">${sub ? esc(sub(s, p)) : `${esc(POS_LABEL[POS[i]])}, ${esc(fmtM(value(p.id)))}`}</span></button>`;
+      return `<button class="spot${on}${s.captain ? ' is-cap' : ''}" style="${st}" ${act}>${avatar(p)}${s.captain ? '<span class="cap">Capitán ×2</span>' : ''}<span class="nm">${esc(p.display_name)}</span>${r && restText(p.team, r) ? '<span class="ps rest">No tiene partido</span>' : `<span class="ps">${sub ? esc(sub(s, p)) : `${esc(POS_LABEL[POS[i]])}, ${esc(fmtM(value(p.id)))}`}</span>`}</button>`;
     }).join('');
     return `<div class="court${intro ? ' intro' : ''}">
       <svg viewBox="0 0 100 120" aria-hidden="true">
@@ -1312,7 +1337,7 @@
     const vc = Number(st.value_change) || 0;
     return `<div class="card pcard${s.captain ? ' is-cap' : ''}">
       ${avatar(p, 'sm')}
-      <div class="info" data-player="${p.id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
+      <div class="info" data-player="${p.id}"><div class="nm">${esc(p.display_name)}${fixed ? badge(p, nextRound()) : badge(p)}</div>
         ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(p.id)}</div>
       <div class="val">${esc(fmtM(st.value))}${Math.abs(vc) >= 0.05 ? `<small class="${vc > 0 ? 'up' : 'down'}">${vc > 0 ? '▲' : '▼'} ${esc(fmtM(Math.abs(vc)))}</small>` : ''}</div>
       ${fixed ? '' : `<div class="acts">
@@ -1331,9 +1356,9 @@
     const list = ids.filter((id) => pName(id).toLowerCase().includes(q));
     return `<h1>Mercado</h1>${subNav([['mercado', 'Mercado de hoy'], ['jugadores', 'Todos los jugadores']], 'mercado')}
       <div class="stats two"><div class="stat main"><b>${esc(fmtM2(me.free))}</b><span>${Number(me.free) < Number(me.balance) ? `Libres (saldo ${esc(fmtM2(me.balance))})` : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para resolver las pujas</span></div></div>
-      <ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Nadie ve tu puja.</li><li><b>A las 12:00</b> se lo lleva la puja más alta.</li></ol>
+      ${ids.length ? `<ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Nadie ve tu puja.</li><li><b>A las 12:00</b> se lo lleva la puja más alta.</li></ol>` : ''}
       ${bidResultsHtml()}
-      <input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy" aria-label="Buscar en el mercado" value="${esc(S.flt.mq || '')}">
+      ${ids.length ? `<input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy" aria-label="Buscar en el mercado" value="${esc(S.flt.mq || '')}">` : ''}
       ${lockNotice()}<div class="cards">
       ${list.map((id) => {
         const p = S.players.get(id), st = stat(id);
@@ -1348,7 +1373,7 @@
           <div class="info" data-player="${id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
           ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(id)}</div>
           <div class="val">${esc(fmtM(st.value))}${left > 0 ? `<small class="muted">${left === 1 ? 'Queda 1' : `Quedan ${esc(left)}`}</small>` : ''}</div><div class="acts">${btn}</div></div>`;
-      }).join('') || '<p class="muted">No hay jugadores que coincidan.</p>'}</div>`;
+      }).join('') || `<p class="muted">${ids.length ? 'No hay jugadores que coincidan.' : 'Hoy no sale nadie: a ningún jugador con copias libres le quedan partidos.'}</p>`}</div>`;
   }
   function countdown(ts) {
     const ms = new Date(ts).getTime() - now();
@@ -1525,14 +1550,14 @@
         <li><b>Gana quien más puntos acumule</b> en toda la temporada, en la general del club y en tu liga privada si tienes.</li></ol></div>
       <div class="notice gold-n"><b>Nadie puede tenerse a sí mismo.</b> Si juegas en el club, no puedes ficharte ni tocarte en el reparto. Los demás sí pueden ficharte. Por eso hay que apuntarse con el nombre y el primer apellido de verdad, por ejemplo Pol Roldan.</div>
       <div class="card"><h2>Todas las reglas</h2><p class="small muted">Toca un apartado para leerlo.</p>
-        <details class="rule"><summary>1. Al entrar</summary><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media fantasy de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p></details>
+        <details class="rule"><summary>1. Al entrar</summary><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media fantasy de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado, equipos que ya han acabado su liga ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p></details>
         <details class="rule"><summary>2. Quinteto y capitán</summary><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p></details>
         <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar, los mismos para todos. Pujas desde su valor, sin que nadie vea cuánto, y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
-        <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} participantes, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Quien ya no tiene copias libres no sale en el mercado. Nadie puede tener dos veces al mismo.</p></details>
+        <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} participantes, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Quien ya no tiene copias libres no sale en el mercado, y tampoco los equipos que ya han acabado su liga. Nadie puede tener dos veces al mismo.</p></details>
         <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p></details>
         <details class="rule"><summary>4. Lo fichado hoy no se vende hoy</summary><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p></details>
         <details class="rule"><summary>5. Guardar plantilla</summary><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p></details>
-        <details class="rule"><summary>6. Cierre de la jornada</summary><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>
+        <details class="rule"><summary>6. Jornadas y cierre</summary><p>Cada jornada del fantasy junta los partidos del club de una semana, de lunes a domingo, aunque cada categoría vaya por una jornada distinta de su liga. Si un equipo descansa, sus jugadores suman 0. Si juega dos veces, cuentan los dos partidos.</p><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>
         <details class="rule"><summary>7. Estados</summary><p>Disponible, en duda, lesionado o sancionado. Puedes fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.</p></details>
         <details class="rule"><summary>8. Valor de mercado</summary><p>Depende de cómo está jugando ahora: ${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto de media en sus últimos ${esc(fmtN(s.value_games))} partidos, entre ${esc(fmtM(s.value_min))} y ${esc(fmtM(s.value_max))}. Si lleva menos de ${esc(fmtN(s.value_min_games))} partidos, los que faltan cuentan como ${esc(fmtN(s.value_fill))} puntos. Sube cuando está en racha y baja cuando no. El quinteto que te toca al entrar no vale más de ${esc(fmtM(s.initial_max_value))} en total.</p></details>
         <details class="rule"><summary>9. Premio</summary><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p></details>
@@ -1781,7 +1806,13 @@
   function admMatches() {
     const list = S.matches.slice().sort((a, b) => (a.team + String(a.league_j).padStart(3, '0')).localeCompare(b.team + String(b.league_j).padStart(3, '0')));
     return `<div class="row end"><button class="btn primary small" data-match-edit="new">Añadir partido</button></div>
-      ${[...S.teams.values()].map((t) => `<h3 style="margin-top:12px">${esc(t.short)}</h3>${list.filter((m) => m.team === t.id).map((m) => `<div class="match row" style="justify-content:space-between"><span><b>J${esc(m.league_j)}</b> ${m.home ? 'vs' : '@'} ${esc(m.rival || '?')}<br><span class="small muted">${esc(m.match_date || 'sin fecha')} ${esc((m.match_time || '').slice(0, 5))}${m.result ? ` · ${esc(m.result)}` : ''}${m.postponed ? ' · aplazado' : ''}</span></span><button class="btn ghost small" data-match-edit="${m.id}">Editar</button></div>`).join('') || '<p class="small muted">Sin partidos.</p>'}`).join('')}`;
+      ${[...S.teams.values()].map((t) => `<h3 style="margin-top:12px">${esc(t.short)}</h3>${t.league_rounds ? `<p class="small muted">Su liga tiene ${esc(t.league_rounds)} jornadas. ${missingRounds(t) ? `Sin partido apuntado: ${esc(missingRounds(t))}. Si no son descansos, faltan por meter.` : 'Están todas.'}</p>` : ''}${list.filter((m) => m.team === t.id).map((m) => `<div class="match row" style="justify-content:space-between"><span><b>J${esc(m.league_j)}</b> ${m.home ? 'vs' : '@'} ${esc(m.rival || '?')}<br><span class="small muted">${esc(m.match_date || 'sin fecha')} ${esc((m.match_time || '').slice(0, 5))}${m.result ? ` · ${esc(m.result)}` : ''}${m.postponed ? ' · aplazado' : ''}</span></span><button class="btn ghost small" data-match-edit="${m.id}">Editar</button></div>`).join('') || '<p class="small muted">Sin partidos.</p>'}`).join('')}`;
+  }
+  // Jornadas de su liga que no están en el calendario: descansos o partidos sin meter
+  function missingRounds(t) {
+    const have = new Set(S.matches.filter((m) => m.team === t.id).map((m) => m.league_j)), out = [];
+    for (let j = 1; j <= (t.league_rounds || 0); j++) if (!have.has(j)) { const l = out[out.length - 1]; if (l && l[1] === j - 1) l[1] = j; else out.push([j, j]); }
+    return out.map(([a, b]) => (a === b ? `J${a}` : `J${a} a J${b}`)).join(', ');
   }
   function matchForm(m) {
     m = m || { team: 'JF', league_j: '', home: true, postponed: false };
@@ -2113,7 +2144,7 @@
       $('#pf-out').onclick = () => $('#btn-logout').click();
     }
     if (v === 'mercado') {
-      const q = $('#mk-q'); q.oninput = () => { S.flt.mq = q.value; render(); const n = $('#mk-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+      const q = $('#mk-q'); if (q) q.oninput = () => { S.flt.mq = q.value; render(); const n = $('#mk-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     }
     if (v === 'jugadores') {
       const q = $('#pl-q'); q.oninput = () => { S.flt.q = q.value; render(); const n = $('#pl-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };

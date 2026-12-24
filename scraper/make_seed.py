@@ -16,10 +16,10 @@ HOME_VENUE = {"SM": "La Pineda - Pavelló Municipal · Av. Amadeu Vives, 27, La 
 
 out = ["-- Datos iniciales generados desde Basquet Hero (18/12/2026). Ejecutar después de 02_functions.sql.",
        "begin;",
-       "insert into teams (id, name, short, league, has_pm_min) values",
-       "  ('SM','CB Vila-seca','Sénior M','2a Territorial Sènior Masculí · Grup 02 Tarragona', true),",
-       "  ('SF','Mi Alcampo CB Vila-seca','Sénior F','1a Territorial Sènior Femení · Grup Únic Tarragona', true),",
-       "  ('JF','CB Vila-seca Blau 2010','Júnior F','C.T. Júnior Femení Promoció', false)",
+       "insert into teams (id, name, short, league, has_pm_min, league_rounds) values",
+       "  ('SM','CB Vila-seca','Sénior M','2a Territorial Sènior Masculí · Grup 02 Tarragona', false, 26),",
+       "  ('SF','Mi Alcampo CB Vila-seca','Sénior F','1a Territorial Sènior Femení · Grup Únic Tarragona', false, 22),",
+       "  ('JF','CB Vila-seca Blau 2010','Júnior F','C.T. Júnior Femení Promoció', false, null)",
        "on conflict (id) do nothing;", ""]
 
 past = {}

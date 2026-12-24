@@ -61,7 +61,8 @@ declare
 begin
   select player_id into v_self from participants where id = p_id;
 
-  -- Elegibles: sin estrellas, sin lesionados ni sancionados, con al menos 2 partidos, y no él mismo
+  -- Elegibles: sin estrellas, sin lesionados ni sancionados, con al menos 2 partidos, no él mismo y de un
+  -- equipo al que le queden partidos
   create temp table if not exists _elig (id int, position text, value numeric, avgp numeric) on commit drop;
   delete from _elig where true;  -- Supabase no deja hacer DELETE sin WHERE desde la web
   insert into _elig
@@ -71,9 +72,10 @@ begin
        and s.avg_points < v_star and s.games_played >= 2
        and p.id is distinct from v_self
        and p.away_round is distinct from next_round_id()
+       and p.team in (select t.id from teams t where team_can_score(t.id, now()))
        -- con copias libres, dejando una para quien gane la puja de hoy
        and copies_of(p.id) + (exists (select 1 from market_days m where m.day = market_day() and m.player_id = p.id))::int < v_copies;
-  -- Si no quedan bastantes, se reparte sin mirar las copias: nadie se queda sin equipo al entrar
+  -- Si no quedan bastantes, se reparte sin mirar las copias ni los partidos: nadie se queda sin equipo al entrar
   if (select count(*) from _elig) < 5 then
     insert into _elig
       select p.id, p.position, s.value, s.avg_points

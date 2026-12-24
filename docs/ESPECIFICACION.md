@@ -178,7 +178,8 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 5. Con los puntos del Júnior ya metidos, la app puntúa cada quinteto, ingresa el premio, actualiza los valores de mercado y la clasificación.
 
 - **Por comprobar antes de construir:** que la tarea programada puede leer Basquet Hero y escribir en la base de datos de la app de forma fiable.
-- **Aplazados:** si un partido no se ha jugado, ese jugador queda pendiente y se puntúa cuando se juegue, dentro de su jornada.
+- **Aplazados:** un partido aplazado puntúa en la jornada de la semana en que se juegue de verdad.
+- **Semanas distintas en cada categoría (24/12):** una jornada del fantasy son los partidos del club de lunes a domingo, vaya cada equipo por la jornada de liga que vaya. Si un equipo descansa, sus jugadores suman 0 (no el −4 del hueco vacío) y la app lo avisa. Si juega dos veces, cuentan los dos partidos. Cuando un equipo acaba su liga, sus jugadores dejan de salir en el mercado y en el reparto inicial; quien los tenga los puede vender por su valor.
 
 **Panel de administrador (solo organizadores):**
 

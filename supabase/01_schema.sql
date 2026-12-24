@@ -75,6 +75,12 @@ create table if not exists teams (
   has_pm_min  boolean not null default false  -- desde el 22/12 nadie lleva +/- ni minutos (salen de las actas)
 );
 
+-- Jornadas que tiene la liga de cada equipo (cada categoría tiene las suyas). Sirve para saber si su
+-- calendario está metido hasta el final; sin este número, se da por hecho que aún le quedan partidos.
+alter table teams add column if not exists league_rounds int;
+update teams set league_rounds = case id when 'SM' then 26 when 'SF' then 22 end
+ where league_rounds is null and id in ('SM', 'SF');
+
 create table if not exists players (
   id            serial primary key,
   team          text not null references teams(id),
@@ -481,6 +487,19 @@ language sql stable as $$
    order by week_start limit 1
 $$;
 
+-- ¿Puede puntuar todavía alguien de este equipo si entra en un quinteto a esa hora? Sí, si le queda algún
+-- partido en una jornada que se cierre después. Con el calendario a medias (no está la última jornada de
+-- su liga, o hay partidos sin fecha) no se sabe, y se da por hecho que sí. Un aplazado no cuenta hasta que
+-- tiene fecha nueva: si no, uno que nunca se juegue los dejaría en el mercado para siempre.
+create or replace function team_can_score(p_team text, p_from timestamptz) returns boolean
+language sql stable as $$
+  select not exists (select 1 from matches m join teams t on t.id = m.team
+                      where m.team = p_team and m.league_j >= t.league_rounds)
+      or exists (select 1 from matches m where m.team = p_team and m.match_date is null and m.result is null and not m.postponed)
+      or exists (select 1 from matches m join rounds_v v on v.id = m.round_id
+                  where m.team = p_team and not m.postponed and v.status = 'pending' and v.lock_at >= p_from)
+$$;
+
 -- Copias de cada jugador: cuántos participantes lo tienen y cuántos lo pueden tener como mucho
 create or replace function copies_of(pid int) returns int
 language sql stable as $$ select count(*)::int from lineup where player_id = pid $$;
@@ -534,11 +553,13 @@ begin
     insert into round_snapshots (round_id) values (r.id) on conflict do nothing;
   end loop;
 
-  -- Mercado de hoy: al azar pero fijo, sin los jugadores que ya no tienen copias libres
+  -- Mercado de hoy: al azar pero fijo, sin los jugadores que ya no tienen copias libres ni los de equipos
+  -- a los que ya no les quedará ningún partido cuando se resuelvan las pujas de hoy
   if not exists (select 1 from market_days where day = v_day) then
     insert into market_days (day, player_id)
       select v_day, p.id from players p
        where p.active and copies_of(p.id) < copies_cap()
+         and p.team in (select t.id from teams t where team_can_score(t.id, market_open_ts(v_day + 1)))
        order by md5(v_day::text || ':' || p.id::text)
        limit setting_num('market_size')::int
     on conflict do nothing;

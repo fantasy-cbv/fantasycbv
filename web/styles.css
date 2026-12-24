@@ -409,6 +409,15 @@ button.link { border: 0; background: none; padding: 0; color: var(--hielo); font
 
 /* Pujas, ofertas, porra, ligas, logros y resumen (22/12) */
 .badge.away { background: var(--red); color: #fff; }
+.badge.rest { background: #ffe0a0; color: #5a3b00; }
+.spot .ps.rest { color: #ffe0a0; font-weight: 700; }
+.pcard .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.pcard .nm .badge { margin-left: 0; }
+.todo li.rest { padding: 10px 0; }
+.todo li.rest > span:nth-child(2) { font-weight: 500; }
+.todo li.rest .tick { border-color: #ffe0a0; background: none; }
+.todo li.rest .tick::after { content: '!'; color: #ffe0a0; font-weight: 800; }
+.todo-mini small { color: #ffe0a0; font-size: 14px; }
 .bid-in { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 6px; }
 .bid-in input { font-size: 20px; font-weight: 700; }
 .bid-in .btn { padding: 8px 11px; }
