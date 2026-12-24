@@ -580,3 +580,8 @@
 **Pide:** rehacer el vídeo de presentación con el nombre nuevo.
 **Hecho:** versión 7 (53 s, vertical). La primera frase, de Marc, dice ahora «El juego del Vilaseca cambia de casa, y de nombre. ¡Ahora se llama Quinteto!». Cambiados los textos, la cabecera de las pantallas y el icono del canal (la Q). Las voces de Quintana y Pol son las mismas. No se ha publicado.
 **Archivos:** ninguno del repositorio.
+
+## 2026-12-25 00:32
+**Pide:** revisar que no salga «Fantasy» como nombre en ningún archivo.
+**Hecho:** la web del juego está bien: solo sale «tipo fantasy», para explicar qué es. Cambiados los títulos que quedaban en las normas y en la especificación. Los tres PDF antiguos de `docs` siguen con el nombre viejo.
+**Archivos:** CLAUDE.md, docs/ESPECIFICACION.md.

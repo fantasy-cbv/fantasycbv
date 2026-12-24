@@ -127,7 +127,7 @@ Cada punto fantasy del quinteto en una jornada da 60.000 € de saldo, y el valo
 
 La app tiene una pantalla de entrada y 6 pestañas en una barra inferior: las 5 del prototipo más Clasificación. Los administradores ven también el panel de administrador.
 
-- **Entrada:** escudo, «Fantasy CB Vila-seca», resumen de 3 líneas de cómo funciona, aviso destacado «Pon tu nombre y tu primer apellido», campo de nombre, botón «Recibir mis 5 jugadores» y botón secundario «Ver las reglas y cómo funciona».
+- **Entrada:** escudo, «Quinteto CB Vila-seca», resumen de 3 líneas de cómo funciona, aviso destacado «Pon tu nombre y tu primer apellido», campo de nombre, botón «Recibir mis 5 jugadores» y botón secundario «Ver las reglas y cómo funciona».
 - **Mi quinteto:**
   - Aviso del próximo cierre, con fecha y hora exactas al desplegarlo. Con una jornada en juego, dos botones: «Para la jornada N» (se puede cambiar) y «Jugando la N» (la foto que puntúa, solo para ver).
   - Tres datos: saldo, valor del equipo y puntos del quinteto.

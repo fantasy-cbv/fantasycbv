@@ -1,4 +1,4 @@
-# Fantasy CBV: normas para cualquier Claude que trabaje en este repositorio
+# Quinteto CBV: normas para cualquier Claude que trabaje en este repositorio
 
 Proyecto: liga fantasy del club de básquet (web/app). Equipo: **Marc**, **Quintana** y **Pol**.
 Marc y Quintana trabajan cada uno con su propio Claude. Pol no usa Claude.
@@ -56,7 +56,7 @@ usuario que se lo diga en persona.
 
 ---
 
-# Contexto del proyecto: Fantasy CB Vila-seca
+# Contexto del proyecto: Quinteto CB Vila-seca
 
 Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó y construyó la app, el 18/12/2026. Léela entera antes de tocar nada. **Responde siempre en español.**
 
