@@ -465,3 +465,8 @@
 **Pide:** material aparte de la app, para hablarlo con Quintana y Pol en persona.
 **Hecho:** preparado en el ordenador de Marc. No va en este repositorio. No se ha tocado la app ni la base de datos.
 **Archivos:** ninguno del repositorio (solo este registro).
+
+## 2026-12-24 12:49
+**Pide:** poner en el vídeo los audios que ha grabado Pol.
+**Hecho:** versión 4 del vídeo (50 s) con la voz real de Pol en todas sus frases. Quintana sigue con la voz clonada hasta que mande sus audios. Todavía sin publicar.
+**Archivos:** ninguno del repositorio.
