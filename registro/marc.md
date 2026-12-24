@@ -510,3 +510,8 @@
 **Pide:** Usar el icono F en el canal de WhatsApp y poner la descripción.
 **Hecho:** Canal configurado desde el WhatsApp de Marc: nombre «Fantasy CB Vila-seca», descripción con el enlace a la app e icono F (balón con la estela girando). No se ha publicado ningún mensaje ni el vídeo.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-24 18:37
+**Pide:** Confirmar si con Quintana se limitó el número de jugadores.
+**Hecho:** Confirmado en el código, la especificación y los ajustes de la base real (`copies_share` = 3, `copies_min` = 2): a un jugador lo tiene como mucho 1 de cada 3 participantes, mínimo 2. Solo consulta.
+**Archivos:** `registro/marc.md`
