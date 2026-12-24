@@ -460,3 +460,8 @@
 **Pide:** el guion del vídeo, porque Quintana y Pol van a grabar sus frases con su voz real. La de Marc se queda como está.
 **Hecho:** guion separado por persona, con consejos para grabar. Cuando lleguen los audios se monta la versión 4.
 **Archivos:** ninguno del repositorio.
+
+## 2026-12-24 12:40
+**Pide:** material aparte de la app, para hablarlo con Quintana y Pol en persona.
+**Hecho:** preparado en el ordenador de Marc. No va en este repositorio. No se ha tocado la app ni la base de datos.
+**Archivos:** ninguno del repositorio (solo este registro).
