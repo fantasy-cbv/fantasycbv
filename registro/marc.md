@@ -505,3 +505,8 @@
 **Pide:** Más logos para el canal: de los tres primeros solo se salva un poco el balón con estela.
 **Hecho:** Seis variantes de esa idea (A a F), probadas a tamaño pequeño. Pendiente de que elijan.
 **Archivos:** `registro/marc.md` (los iconos están fuera del repo)
+
+## 2026-12-24 18:34
+**Pide:** Usar el icono F en el canal de WhatsApp y poner la descripción.
+**Hecho:** Canal configurado desde el WhatsApp de Marc: nombre «Fantasy CB Vila-seca», descripción con el enlace a la app e icono F (balón con la estela girando). No se ha publicado ningún mensaje ni el vídeo.
+**Archivos:** `registro/marc.md`
