@@ -179,3 +179,8 @@
 **Pide:** no ve la conexión de Supabase (MCP) en el proyecto.
 **Hecho:** comprobado que está y funciona. No sale en la carpeta porque se guardó en la configuración personal de Quintana para este proyecto, no en un archivo del repositorio. Consulta de prueba correcta, en solo lectura, sobre la base real: 0 participantes, 1 administrador, 0 ligas, 28 jugadores, 44 partidos, 164 estadísticas y 15 jornadas; siguen las funciones de todos. No se ha cambiado nada.
 **Archivos:** registro/quintana.md.
+
+## 2026-12-24 19:22
+**Pide:** usar la conexión con Supabase para algo y ver que funciona.
+**Hecho:** consultas de solo lectura en la base real: valor de los jugadores y quién sube y baja, primera jornada (solo juega el masculino, 9/1 a las 19:30; cierre a las 07:30) y revisión de seguridad. De las 23 tablas, ninguna se puede escribir desde fuera y 15 (cuentas, sesiones, quintetos, pujas...) tampoco se pueden leer; las 21 funciones `admin_*` pasan por `require_admin`. Supabase no da ningún aviso crítico: 49 son las funciones que llama la web, a propósito, y 25 son funciones auxiliares sin `search_path` fijo, de poca importancia. No se ha cambiado nada.
+**Archivos:** registro/quintana.md.
