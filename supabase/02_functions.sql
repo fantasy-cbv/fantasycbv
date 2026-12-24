@@ -471,11 +471,7 @@ begin
     delete from lineup where participant_id = r.participant_id and player_id = p_id;
     update participants set balance = balance + v_val where id = r.participant_id;
     insert into transactions (participant_id, kind, player_id, amount) values (r.participant_id, 'baja', p_id, v_val);
-    if r.captain then   -- el capitán pasa al de mejor media
-      update lineup set captain = true where participant_id = r.participant_id and slot = (
-        select l.slot from lineup l join player_stats s on s.id = l.player_id
-         where l.participant_id = r.participant_id order by s.avg_points desc limit 1);
-    end if;
+    perform fix_captain(r.participant_id);   -- si era el capitán, pasa al de mejor media (07)
     perform log_lineup(r.participant_id, 'baja');
     v_n := v_n + 1;
   end loop;
@@ -499,61 +495,115 @@ end $$;
 create or replace function admin_add_player(p_token uuid, p_team text, p_dorsal text,
   p_name text, p_position text) returns int
 language plpgsql security definer set search_path = public as $$
-declare v_id int;
+declare v_id int; v_old players;
 begin
   perform require_admin(p_token);
+  if coalesce(trim(p_dorsal), '') = '' or coalesce(trim(p_name), '') = '' then raise exception 'Escribe el dorsal y el nombre.'; end if;
+  select * into v_old from players where team = p_team and dorsal = trim(p_dorsal);
+  if found then
+    raise exception 'El dorsal % de ese equipo ya es de %.', trim(p_dorsal), v_old.display_name || case when v_old.active then '' else ', que está de baja' end;
+  end if;
   insert into players (team, dorsal, bh_name, display_name, position)
   values (p_team, trim(p_dorsal), null, trim(p_name), nullif(p_position, ''))
   returning id into v_id;
   return v_id;
 end $$;
 
--- Crea o edita un partido del calendario y lo asigna a su jornada fantasy
+-- Un resultado como se escribe aquí («68-73», primero nuestros puntos): ¿se ha ganado? null si no hay resultado
+create or replace function result_win(p_result text) returns boolean
+language sql immutable as $$
+  select case when p_result ~ '^\s*\d+\s*-\s*\d+\s*$'
+              then split_part(p_result, '-', 1)::int > split_part(p_result, '-', 2)::int end
+$$;
+
+-- Crea o edita un partido del calendario y lo asigna a su jornada fantasy.
+-- Si ya tiene acta, el resultado, el rival y la victoria pasan también a las estadísticas de los jugadores.
 create or replace function admin_save_match(p_token uuid, p_id int, p_team text, p_league_j int,
   p_date date, p_time time, p_home boolean, p_rival text, p_venue text, p_result text,
   p_postponed boolean) returns int
 language plpgsql security definer set search_path = public as $$
-declare v_id int; v_round int;
+declare v_id int; v_round int; v_old matches; v_dup matches; v_frozen boolean;
 begin
   perform require_admin(p_token);
+  perform ensure_snapshots();   -- las pujas y el cierre que ya tocaban van antes que el cambio
+  if coalesce(p_league_j, 0) < 1 then raise exception 'Escribe el número de jornada de su liga.'; end if;
+  if p_result is not null and result_win(p_result) is null then
+    raise exception 'El resultado se escribe así: 68-73, primero nuestros puntos.';
+  end if;
+  select * into v_dup from matches where team = p_team and league_j = p_league_j and id is distinct from p_id;
+  if found then
+    raise exception 'Ese equipo ya tiene la J% en el calendario (contra %). Búscala en la lista y pulsa «Editar».', p_league_j, coalesce(v_dup.rival, 'rival por confirmar');
+  end if;
   v_round := case when coalesce(p_postponed, false) then null else round_for_date(p_date) end;
   if p_id is null then
     insert into matches (team, league_j, round_id, match_date, match_time, home, rival, venue, result, postponed)
     values (p_team, p_league_j, v_round, p_date, p_time, p_home, p_rival, p_venue, p_result, coalesce(p_postponed, false))
-    on conflict (team, league_j) do update set
-      round_id = excluded.round_id, match_date = excluded.match_date, match_time = excluded.match_time,
-      home = excluded.home, rival = excluded.rival, venue = excluded.venue,
-      result = excluded.result, postponed = excluded.postponed
     returning id into v_id;
   else
+    select * into v_old from matches where id = p_id;
+    if not found then raise exception 'Ese partido ya no existe.'; end if;
+    v_frozen := exists (select 1 from games where team = v_old.team and league_j = v_old.league_j and frozen_points is not null);
+    if v_frozen and (v_old.team <> p_team or v_old.league_j <> p_league_j or v_old.round_id is distinct from v_round) then
+      raise exception 'Ese partido ya está puntuado: no se puede cambiar de equipo ni de jornada.';
+    end if;
+    if v_old.team <> p_team and exists (select 1 from games where team = v_old.team and league_j = v_old.league_j) then
+      raise exception 'Ese partido ya tiene acta: no se le puede cambiar el equipo.';
+    end if;
+    update games set league_j = p_league_j where team = v_old.team and league_j = v_old.league_j and v_old.league_j <> p_league_j;
     update matches set team = p_team, league_j = p_league_j, round_id = v_round,
       match_date = p_date, match_time = p_time, home = p_home, rival = p_rival,
       venue = p_venue, result = p_result, postponed = coalesce(p_postponed, false)
      where id = p_id returning id into v_id;
   end if;
-  -- Las estadísticas de ese partido pasan a su jornada (si no está ya puntuada)
-  update games g set round_id = v_round
+  -- Las estadísticas de ese partido pasan a su jornada, con su resultado (si no está ya puntuada)
+  update games g set round_id = v_round, home = p_home, rival = p_rival,
+         score = coalesce(p_result, g.score), win = coalesce(result_win(p_result), g.win)
    where g.team = p_team and g.league_j = p_league_j and g.frozen_points is null;
   return v_id;
 end $$;
 
+-- Borra un partido y las estadísticas que tuviera: si no, seguirían dando puntos
 create or replace function admin_delete_match(p_token uuid, p_id int) returns void
 language plpgsql security definer set search_path = public as $$
+declare v_m matches;
 begin
   perform require_admin(p_token);
+  perform ensure_snapshots();
+  select * into v_m from matches where id = p_id;
+  if exists (select 1 from games where team = v_m.team and league_j = v_m.league_j and frozen_points is not null) then
+    raise exception 'Ese partido ya está puntuado y no se puede borrar.';
+  end if;
+  delete from games where team = v_m.team and league_j = v_m.league_j;
   delete from matches where id = p_id;
 end $$;
+
+-- Una casilla del acta: vacía cuenta como 0
+create or replace function stat_num(e jsonb, k text) returns int
+language sql immutable as $$ select coalesce(nullif(trim(e->>k), '')::int, 0) $$;
 
 -- Estadísticas metidas a mano (Júnior, o corregir cualquier partido)
 -- p_rows = [{"player_id":1,"played":true,"pts":10,"triples":1,"tl_missed":2,"fouls":3}, ...]
 create or replace function admin_save_manual_stats(p_token uuid, p_team text, p_league_j int,
   p_win boolean, p_rows jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_m matches; v_has boolean; e jsonb;
+declare v_m matches; v_has boolean; e jsonb; v_win boolean;
 begin
   perform require_admin(p_token);
+  perform ensure_snapshots();   -- las pujas de las 12:00 se resuelven con los valores de antes del acta
   select * into v_m from matches where team = p_team and league_j = p_league_j;
   if not found then raise exception 'Primero crea el partido en el calendario.'; end if;
+  if exists (select 1 from games where team = p_team and league_j = p_league_j and frozen_points is not null) then
+    raise exception 'Ese partido ya está puntuado: su acta no se puede cambiar.';
+  end if;
+  v_win := coalesce(result_win(v_m.result), p_win, false);   -- si hay resultado, manda el resultado
+  for e in select * from jsonb_array_elements(p_rows) loop
+    continue when not coalesce((e->>'played')::boolean, false);
+    if least(stat_num(e, 'pts'), stat_num(e, 'triples'), stat_num(e, 'tl_missed'), stat_num(e, 'fouls')) < 0
+       or stat_num(e, 'fouls') > 5 or stat_num(e, 'triples') * 3 > stat_num(e, 'pts') then
+      raise exception 'Revisa los datos de %: las faltas son como mucho 5 y los triples no pueden sumar más que sus puntos.',
+        (select display_name from players where id = (e->>'player_id')::int);
+    end if;
+  end loop;
   select has_pm_min into v_has from teams where id = p_team;
   for e in select * from jsonb_array_elements(p_rows) loop
     if not coalesce((e->>'played')::boolean, false) then
@@ -564,11 +614,10 @@ begin
     insert into games (player_id, team, league_j, round_id, played, pts, triples, tl_missed, fouls,
                        plus_minus, minutes, win, home, rival, score, source)
     values ((e->>'player_id')::int, p_team, p_league_j, v_m.round_id, true,
-            coalesce((e->>'pts')::int, 0), coalesce((e->>'triples')::int, 0),
-            coalesce((e->>'tl_missed')::int, 0), coalesce((e->>'fouls')::int, 0),
+            stat_num(e, 'pts'), stat_num(e, 'triples'), stat_num(e, 'tl_missed'), stat_num(e, 'fouls'),
             case when v_has then nullif(e->>'plus_minus','')::int end,
             case when v_has then nullif(e->>'minutes','')::int end,
-            coalesce(p_win, false), v_m.home, v_m.rival, v_m.result, 'manual')
+            v_win, v_m.home, v_m.rival, v_m.result, 'manual')
     on conflict (player_id, league_j) do update set
       played = true, pts = excluded.pts, triples = excluded.triples, tl_missed = excluded.tl_missed,
       fouls = excluded.fouls, plus_minus = excluded.plus_minus, minutes = excluded.minutes,
@@ -591,11 +640,22 @@ begin
   if not found then raise exception 'Ese partido ya está puntuado y no se puede cambiar.'; end if;
 end $$;
 
+-- Cambia la hora de cierre (null = automática). Si la jornada ya estaba cerrada y la hora nueva aún no ha
+-- llegado, se vuelve a abrir: se borra la foto de los quintetos y se hará otra a esa hora.
 create or replace function admin_set_lock(p_token uuid, p_round int, p_lock timestamptz) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
+  perform ensure_snapshots();
+  perform game_lock();
+  if exists (select 1 from rounds where id = p_round and status = 'scored') then
+    raise exception 'Esa jornada ya está puntuada.';
+  end if;
   update rounds set lock_override = p_lock where id = p_round;
+  if round_lock_ts(p_round, p_lock) > now() then
+    delete from round_lineups where round_id = p_round;
+    delete from round_snapshots where round_id = p_round;
+  end if;
 end $$;
 
 -- Puntúa una jornada: paga el premio y suma los puntos a la clasificación
@@ -774,7 +834,7 @@ begin
      and exists (select 1 from players pl where pl.id = t.player_id and pl.active);  -- una baja posterior cambia el mercado de días pasados
   if v_n > 0 then
     v_flags := v_flags || jsonb_build_object('code', 'fuera_mercado', 'text',
-      format('%s fichaje(s) de jugadores que no salen en el mercado de ese día. Puede deberse a que después se activó o desactivó algún jugador; compruébalo.', v_n));
+      format(case when v_n = 1 then '%s fichaje de un jugador que no sale' else '%s fichajes de jugadores que no salen' end || ' en el mercado de ese día. Puede deberse a que después se activó o desactivó algún jugador; compruébalo.', v_n));
   end if;
 
   -- Vender en el mismo mercado a alguien recién fichado (las reglas no lo dejan)
@@ -784,7 +844,7 @@ begin
                     and c.player_id = v.player_id and c.at < v.at and market_day(c.at) = market_day(v.at));
   if v_n > 0 then
     v_flags := v_flags || jsonb_build_object('code', 'venta_mismo_dia', 'text',
-      format('%s venta(s) de un jugador fichado ese mismo día.', v_n));
+      format(case when v_n = 1 then '%s venta' else '%s ventas' end || ' de un jugador fichado ese mismo día.', v_n));
   end if;
 
   -- Tratos repetidos con la misma persona, o muy por encima del valor: ¿se pasan dinero?
@@ -796,7 +856,7 @@ begin
   select count(*) into v_n from offers o where o.status = 'aceptada' and p_id in (o.buyer, o.seller) and o.amount >= 1.7 * o.value;
   if v_n > 0 then
     v_flags := v_flags || jsonb_build_object('code', 'oferta_alta', 'text',
-      format('%s oferta(s) cerradas muy por encima del valor del jugador.', v_n));
+      format(case when v_n = 1 then '%s oferta cerrada' else '%s ofertas cerradas' end || ' muy por encima del valor del jugador.', v_n));
   end if;
 
   -- PIN incorrecto varias veces
@@ -901,11 +961,13 @@ end $$;
 -- Vincula a un participante con su ficha de jugador (regla «nadie puede tenerse a sí mismo»)
 create or replace function admin_link_player(p_token uuid, p_id uuid, p_player int) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_val numeric;
+declare v_val numeric; v_other text;
 begin
   perform require_admin(p_token);
   perform ensure_snapshots();
   perform game_lock();
+  select name into v_other from participants where player_id = p_player and id <> p_id limit 1;
+  if found then raise exception 'Esa ficha ya es de la cuenta de %. Quítasela antes a esa cuenta.', v_other; end if;
   update participants set player_id = p_player where id = p_id;
   update bids set status = 'anulada', note = 'Eres tú', resolved_at = now()
    where participant_id = p_id and player_id = p_player and status = 'abierta';
@@ -914,12 +976,7 @@ begin
     delete from lineup where participant_id = p_id and player_id = p_player;
     update participants set balance = balance + v_val where id = p_id;
     insert into transactions (participant_id, kind, player_id, amount) values (p_id, 'venta', p_player, v_val);
-    -- si era el capitán, pasa a serlo el de mejor media
-    if not exists (select 1 from lineup where participant_id = p_id and captain) then
-      update lineup set captain = true where participant_id = p_id and slot = (
-        select l.slot from lineup l join player_stats s on s.id = l.player_id
-         where l.participant_id = p_id order by s.avg_points desc limit 1);
-    end if;
+    perform fix_captain(p_id);   -- si era el capitán, pasa a serlo el de mejor media (07)
     perform log_lineup(p_id, 'admin');
   end if;
 end $$;

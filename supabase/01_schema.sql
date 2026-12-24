@@ -381,17 +381,27 @@ language sql stable as $$
                 g.plus_minus, g.minutes, g.win, g.adj, setting_json('weights')))
 $$;
 
--- Jornadas con número, bloqueo y desbloqueo calculados
+-- Hora a la que toca cerrar una jornada: la puesta a mano o lock_hours antes del primer partido
+create or replace function round_lock_ts(p_round int, p_override timestamptz) returns timestamptz
+language sql stable as $$
+  select coalesce(p_override,
+    (select min(match_ts(m.match_date, m.match_time)) from matches m where m.round_id = p_round and not m.postponed)
+    - make_interval(hours => setting_num('lock_hours')::int))
+$$;
+
+-- Jornadas con número, bloqueo y desbloqueo calculados (arreglos del 24/12, tras simular 3 jornadas):
+--   · Una vez hecha la foto, la jornada sigue cerrada aunque se aplace el partido que marcaba el cierre:
+--     los quintetos ya se han visto. Solo la reabre un administrador (admin_set_lock).
+--   · Una semana sin partidos (por ejemplo, tras teclear mal una fecha) no cuenta para la numeración.
 create or replace view rounds_v with (security_invoker = on) as
 select r.id, r.week_start, r.status, r.weights, r.scored_at, r.lock_override,
        dense_rank() over (order by r.week_start)::int as number,
-       coalesce(r.lock_override,
-         (select min(match_ts(m.match_date, m.match_time)) from matches m
-           where m.round_id = r.id and not m.postponed)
-         - make_interval(hours => setting_num('lock_hours')::int)) as lock_at,
+       case when s.taken_at < round_lock_ts(r.id, r.lock_override) then s.taken_at
+            else round_lock_ts(r.id, r.lock_override) end as lock_at,
        (select (max(m.match_date) + 1)::timestamp at time zone 'Europe/Madrid'
           from matches m where m.round_id = r.id and not m.postponed) as unlock_at
-from rounds r;
+from rounds r left join round_snapshots s on s.round_id = r.id
+where r.status = 'scored' or s.round_id is not null or exists (select 1 from matches m where m.round_id = r.id);
 
 -- Valor de mercado (economía de Marc, aprobada el 20/12): sale de la media de los últimos
 -- partidos jugados. Con menos de value_min_games partidos, los que faltan cuentan como value_fill

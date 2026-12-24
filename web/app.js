@@ -107,11 +107,24 @@
     return data;
   }
 
+  // Supabase devuelve como mucho 1.000 filas por petición: las tablas que crecen cada jornada se piden por partes
+  async function allRows(table, ...order) {
+    const data = [];
+    for (;;) {
+      let q = sb.from(table).select('*');
+      order.forEach((col) => { q = q.order(col); });
+      const r = await q.range(data.length, data.length + 999);
+      if (r.error) return r;
+      data.push(...r.data);
+      if (r.data.length < 1000) return { data };
+    }
+  }
+
   async function loadPublic() {
     const q = await Promise.all([
-      sb.from('players').select('*'), sb.from('player_stats').select('*'), sb.from('games').select('*'),
+      sb.from('players').select('*'), sb.from('player_stats').select('*'), allRows('games', 'id'),
       sb.from('matches').select('*'), sb.from('rounds_v').select('*'), sb.from('settings').select('*'),
-      sb.from('teams').select('*'), sb.from('round_results').select('*'), sb.from('round_snapshots').select('round_id'),
+      sb.from('teams').select('*'), allRows('round_results', 'round_id', 'participant_id'), sb.from('round_snapshots').select('round_id'),
       sb.rpc('get_ownership'), sb.rpc('get_hall'),
     ]);
     const err = q.find((r) => r.error);
@@ -235,7 +248,7 @@
     }
     const soon = new Date(r.lock_at).getTime() - now() < 24 * 3.6e6;
     return `<details class="clock${soon ? ' is-locked' : ''}"${soon ? ' open' : ''}><summary><span>La jornada ${esc(r.number)} se cierra en</span><b>${esc(countdown(r.lock_at))}</b></summary>
-      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>, 12 horas antes del primer partido. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p>
+      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>${r.lock_override ? '' : `, ${esc(S.settings.lock_hours)} horas antes del primer partido`}. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p>
       <div class="row clock-acts"><button class="btn ghost small" data-remind>Recordármelo</button><button class="btn ghost small" data-sharelock>Avisar al grupo</button></div></details>`;
   }
   // Jugadores del quinteto que han dejado el club: se vendieron solos
@@ -328,11 +341,13 @@
     if (cap && (!oldCap || oldCap.player_id !== cap.player_id)) lines.push(`<li><span>Nuevo capitán: ${esc(pName(cap.player_id))}</span><span>×2</span></li>`);
     if (!lines.length) lines.push('<li><span>Cambios de posición</span><span></span></li>');
     const empties = S.draft.slots.filter((s) => !s.player_id).length;
+    const drops = empties ? [...S.me.bids, ...S.me.offers_out.filter((o) => o.status === 'abierta')].filter((b) => b.drop && draftIds().includes(b.drop)) : [];
     openSheet(`
       <h2>¿Guardar la plantilla?</h2>
       ${isLocked() ? `<p class="small muted">La jornada ${esc((roundOf(S.me.locked_round) || {}).number)} ya está en juego y puntúa con el quinteto de antes. Estos cambios valen para la siguiente.</p>` : ''}
       <ul class="bd">${lines.join('')}<li class="tot"><span>Saldo final</span><span>${esc(fmtM(bal))}</span></li></ul>
       ${empties ? `<p class="notice warn">${empties === 1 ? 'Te queda 1 posición vacía' : `Te quedan ${empties} posiciones vacías`}. Cada una resta ${esc(Math.abs(S.settings.empty_slot))} puntos en la jornada.</p>` : ''}
+      ${drops.map((b) => `<p class="notice warn">Si te llevas a ${esc(pName(b.player_id))}, venderás a <b>${esc(pName(b.drop))}</b> aunque ahora tengas hueco. Si no quieres, cambia esa ${b.who ? 'oferta' : 'puja'}.</p>`).join('')}
       ${bal < 0 ? '<p class="err">No tienes saldo suficiente.</p>' : ''}
       <div class="row end"><button class="btn ghost" data-close>Seguir editando</button>
       <button class="btn primary" id="do-save" ${bal < 0 ? 'disabled' : ''}>Guardar plantilla</button></div>`);
@@ -451,7 +466,13 @@
     return (inn ? `<div class="card gold"><h3>${me.offers_in.length === 1 ? 'Tienes una oferta' : `Tienes ${me.offers_in.length} ofertas`}</h3>${inn}</div>` : '')
       + (out ? `<div class="card"><h3>Ofertas que has hecho</h3><ul class="bd">${out}</ul></div>` : '');
   }
+  // La tarjeta de la oferta va debajo de la pista: arriba, una línea lleva hasta ella
+  function offerMini() {
+    const l = S.me.offers_in; if (!l.length) return '';
+    return `<button class="todo-mini" id="offer-open"><span class="todo-dot">${l.length}</span><span>${l.length === 1 ? `${esc(l[0].who)} te ofrece ${esc(fmtM2(l[0].amount))} por ${esc(pName(l[0].player_id))}` : 'Tienes ofertas sin contestar'}</span><span class="todo-go" aria-hidden="true">›</span></button>`;
+  }
   function bindOffers() {
+    const go = $('#offer-open'); if (go) go.onclick = () => $('.offer').closest('.card').scrollIntoView({ behavior: 'smooth', block: 'center' });
     const run = (b, fn, id, args, ok) => { b.onclick = async () => {
       if (fn === 'answer_offer' && isDirty()) return toast('Antes guarda o descarta los cambios de tu plantilla.');
       if (args.p_accept && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para venderlo'; return; }
@@ -539,13 +560,15 @@
     const boxes = $$('[data-porra]'); if (!boxes.length) return;
     S.porra = S.porra || {};
     const cur = (b) => { const k = pickOf(Number(b.dataset.porra)); return S.porra[b.dataset.porra] || { win: k ? k.win : null, margin: k && k.margin ? k.margin : '' }; };
-    const mark = () => { $('#porra-save').disabled = !Object.values(S.porra).some((d) => d.win != null); };
+    // Puede haber dos botones: el de la jornada y el de «Próximas jornadas» (con una en juego solo está este)
+    const saves = $$('[data-porra-save]');
+    const mark = () => { const none = !Object.values(S.porra).some((d) => d.win != null); saves.forEach((x) => { x.disabled = none; }); };
     boxes.forEach((b) => {
       $$('[data-w]', b).forEach((x) => { x.onclick = () => { const w = x.dataset.w === '1'; S.porra[b.dataset.porra] = { ...cur(b), win: w }; $$('[data-w]', b).forEach((y) => { y.classList.toggle('on', y === x); y.setAttribute('aria-pressed', y === x); }); mark(); }; });
       $('input', b).oninput = (e) => { S.porra[b.dataset.porra] = { ...cur(b), margin: e.target.value }; mark(); };
     });
     mark();
-    $('#porra-save').onclick = async (e) => {
+    const save = async (e) => {
       e.target.disabled = true;
       try {
         let me;
@@ -553,6 +576,7 @@
         S.porra = null; if (me) applyMe(me); render(); toast('Porra guardada. La puedes cambiar hasta el cierre.');
       } catch (x) { e.target.disabled = false; toast(x.message); }
     };
+    saves.forEach((x) => { x.onclick = save; });
   }
 
   // ------------------------------------------------------------------
@@ -1088,7 +1112,7 @@
         <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>Valor del equipo</span></div>
         <div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
       </div>
-      ${retiredNotice()}${inviteNotice()}${todoMini(holes, dirty)}${lockNotice()}
+      ${retiredNotice()}${inviteNotice()}${offerMini()}${todoMini(holes, dirty)}${lockNotice()}
       ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
         <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
         <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
@@ -1358,9 +1382,9 @@
     return `<h1>Jornada</h1>${S.me && !S.me.is_admin ? subNav([['partidos', 'Partidos y porra'], ['jornada', 'Resultados']], 'partidos') : ''}
       <p class="lead">Estos son los que puntúan. Revisa tu quinteto y tu capitán antes del cierre.</p>
       ${lockNotice()}
-      ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${porraIntro(r)}${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}${porraIntro(r) ? '<button class="btn primary block" id="porra-save" disabled>Guardar porra</button>' : ''}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
+      ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${porraIntro(r)}${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}${porraIntro(r) ? '<button class="btn primary block" data-porra-save disabled>Guardar porra</button>' : ''}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
       ${prev ? `<div class="card"><h2>Jornada anterior (${esc(prev.number)})</h2>${inRound(prev.id).map(matchHtml).join('')}</div>` : ''}
-      ${later.length ? `<details class="adm"><summary>Próximas jornadas</summary><div>${later.map((x) => `<h3 style="margin-top:12px">Jornada ${esc(x.number)}</h3>${inRound(x.id).map(matchHtml).join('')}`).join('')}</div></details>` : ''}
+      ${later.length ? `<details class="adm"><summary>Próximas jornadas</summary><div>${later.map((x) => `<h3 style="margin-top:12px">Jornada ${esc(x.number)}</h3>${inRound(x.id).map(matchHtml).join('')}`).join('')}${later.some(porraIntro) ? '<button class="btn primary block" data-porra-save disabled style="margin-top:12px">Guardar porra</button>' : ''}</div></details>` : ''}
       ${postponed.length ? `<details class="adm"><summary>Partidos aplazados</summary><div>${postponed.map(matchHtml).join('')}</div></details>` : ''}`;
   }
 
@@ -1565,7 +1589,7 @@
     return {
       parts, rounds,
       flagged: parts.filter((x) => x.flags.length),
-      toScore: rounds.filter((r) => r.status !== 'scored' && S.snapshots.has(r.id) && r.unlock_at && now() >= new Date(r.unlock_at).getTime()),
+      toScore: rounds.filter((r) => r.status !== 'scored' && isClosed(r) && r.unlock_at && now() >= new Date(r.unlock_at).getTime()),
       noPos: active.filter((p) => !p.position),
       noPhoto: active.filter((p) => !p.photo && !isMinor(p.team)),
       recentEdits: (S.admin.edits || []).filter((e) => new Date(e.at).getTime() >= week),
@@ -1613,7 +1637,7 @@
     const next = nextRound();
     return `<div class="adm-desk">
       <nav class="adm-nav" aria-label="Panel de administrador">
-        ${next ? `<div class="adm-nav-round"><b>Jornada ${esc(next.number)}</b><span>Se cierra el ${esc(fmtTs(next.lock_at))}</span></div>` : ''}
+        ${next ? `<div class="adm-nav-round"><b>Jornada ${esc(next.number)}</b><span>${new Date(next.lock_at).getTime() > now() ? 'Se cierra' : 'Se cerró'} el ${esc(fmtTs(next.lock_at))}</span></div>` : ''}
         ${ADM_GROUPS.map(([t, ks]) => `<p class="adm-nav-title">${esc(t)}</p>${ks.map(sec).join('')}`).join('')}
         <p class="adm-nav-title">Lo que ven los participantes</p>
         ${ADM_PUB.map(([k, l]) => `<a class="adm-nav-btn pub${v === k ? ' on' : ''}" href="#${k}" ${v === k ? 'aria-current="page"' : ''}><span>${esc(l)}</span></a>`).join('')}
@@ -1688,6 +1712,11 @@
       <div class="row" style="margin-bottom:10px"><button class="btn line small" data-admreload="edits">Actualizar</button></div>
       ${E == null ? '<p class="loading">Cargando…</p>' : E.length ? `<div class="card"><div class="scroll"><table class="tbl adm-tbl">${thead('edits', cols)}<tbody>${sortRows(E, 'edits', cols).map((e) => `<tr class="${editWarn(e) ? 'row-warn' : ''}"><td class="small">${esc(fmtShort(e.at))}</td><td><button class="link" data-edit-player="${e.player_id}">${esc(pName(e.player_id))}</button></td><td>${esc(e.participant || '—')}</td><td>${esc(EDIT_FIELD[e.field] || e.field)}</td><td>${esc(editVal(e.field, e.old_value))}</td><td><b>${esc(editVal(e.field, e.new_value))}</b></td></tr>`).join('')}</tbody></table></div></div>` : '<p class="muted">Ningún jugador ha cambiado su ficha todavía.</p>'}`;
   }
+  // «68-73» (primero nuestros puntos) → [68, 73]; null si no hay resultado
+  const scoreOf = (m) => { const x = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec((m && m.result) || ''); return x && [Number(x[1]), Number(x[2])]; };
+  // Cerrada: con la foto hecha, o pasada la hora (la foto se hace al entrar el primero, y puede no haber llegado aún)
+  const isClosed = (r) => S.snapshots.has(r.id) || (!!r.lock_at && new Date(r.lock_at).getTime() <= now());
+  const actaOf = (m) => S.games.filter((g) => g.team === m.team && g.league_j === m.league_j);
   function roundState(r) {
     if (r.status === 'scored') return 'Puntuada';
     if (!r.lock_at) return 'Sin partidos';
@@ -1699,7 +1728,7 @@
   function admRounds() {
     const A = S.admin;
     const rounds = S.rounds.filter((r) => S.matches.some((m) => m.round_id === r.id));
-    const nG = (r) => S.games.filter((g) => g.round_id === r.id).length;
+    const nG = (r) => S.matches.filter((m) => m.round_id === r.id && actaOf(m).length).length;
     const nM = (r) => S.matches.filter((m) => m.round_id === r.id).length;
     const cols = [
       { k: 'number', l: 'Jornada', v: (r) => r.number, n: 1 }, { k: 'week', l: 'Semana del', v: (r) => r.week_start },
@@ -1714,13 +1743,14 @@
   function roundDetailHtml(r) {
     const games = S.games.filter((g) => g.round_id === r.id).sort((a, b) => gPoints(b) - gPoints(a));
     const matches = S.matches.filter((m) => m.round_id === r.id);
-    const canScore = r.status !== 'scored' && S.snapshots.has(r.id);
+    const canScore = r.status !== 'scored' && isClosed(r);
     return `<h2>Jornada ${esc(r.number)}</h2><p class="small muted">Semana del ${esc(fmtDay(r.week_start))} · ${esc(roundState(r))} · cierre ${esc(fmtTs(r.lock_at))}</p>
       <h3>Partidos</h3>${matches.map((m) => `<div class="adm-line"><span><b>${esc(teamShort(m.team))}</b> ${m.home ? 'vs' : '@'} ${esc(m.rival || '?')}</span><span class="small muted">${esc(m.match_date || 'sin fecha')} ${esc((m.match_time || '').slice(0, 5))}${m.result ? ` · ${esc(m.result)}` : ''}</span></div>`).join('')}
       <h3>Puntos de cada jugador</h3>
       ${games.length ? `<table class="tbl"><tr><th>Jugador</th><th class="n">Puntos</th><th></th></tr>${games.map((g) => `<tr><td>${esc(pName(g.player_id))}${Number(g.adj) ? ` <span class="small muted">(ajuste ${esc(fmtSigned(g.adj))})</span>` : ''}</td><td class="n">${esc(fmtN(gPoints(g)))}</td><td>${g.frozen_points == null ? `<button class="btn ghost small" data-adjust="${g.id}">Ajustar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="small muted">Todavía no hay estadísticas de esta jornada. Se meten con las actas, en «Estadísticas de las actas».</p>'}
-      <label>Cambiar hora de cierre (vacío = automática)</label>
+      ${r.status === 'scored' ? '' : `<label for="lock-${r.id}">Cambiar hora de cierre (vacío = automática)</label>
       <div class="row"><input type="datetime-local" id="lock-${r.id}" style="flex:1"><button class="btn line small" data-setlock="${r.id}">Guardar</button></div>
+      ${isClosed(r) ? '<p class="small muted">Ya está cerrada. Si pones una hora que aún no ha llegado se vuelve a abrir, y contará el quinteto que tenga cada uno entonces. Ojo: los de ahora ya los ha podido ver todo el mundo.</p>' : ''}`}
       <div class="row end" style="margin-top:12px"><button class="btn primary" data-score="${r.id}" ${canScore ? '' : 'disabled'}>${r.status === 'scored' ? 'Ya puntuada' : canScore ? 'Puntuar jornada y pagar premios' : 'Se podrá puntuar tras el cierre'}</button></div>`;
   }
   function admManual() {
@@ -1733,10 +1763,12 @@
     let table = '';
     if (match) {
       const g = (pid) => S.games.find((x) => x.player_id === pid && x.league_j === match.league_j) || null;
-      const win = players.map(g).find(Boolean)?.win ?? false;
-      table = players.length ? `<label class="row"><input type="checkbox" id="mn-win" ${win ? 'checked' : ''} style="width:auto;min-height:auto"> Victoria del equipo</label>
+      const sc = scoreOf(match), scored = actaOf(match).some((x) => x.frozen_points != null);
+      const win = sc ? sc[0] > sc[1] : players.map(g).find(Boolean)?.win ?? false;
+      table = scored ? '<p class="notice">Este partido ya está puntuado: su acta no se puede cambiar.</p>' : players.length ? `<label class="row"><input type="checkbox" id="mn-win" ${win ? 'checked' : ''} ${sc ? 'disabled' : ''} style="width:auto;min-height:auto"> Victoria del equipo${sc ? ` <span class="small muted">(según el resultado, ${esc(match.result)})</span>` : ''}</label>
+        ${sc ? '' : '<p class="small muted">Este partido todavía no tiene resultado. Cuando lo pongas en Calendario, la victoria saldrá de ahí.</p>'}
         <div class="scroll"><table class="tbl"><tr><th>Jugador</th><th>Jugó</th><th>Pts</th><th>Triples</th><th>TL fall.</th><th>Faltas</th>${team.has_pm_min ? '<th>+/-</th><th>Min</th>' : ''}</tr>
-        ${players.map((p) => { const x = g(p.id); return `<tr data-mrow="${p.id}"><td>${esc(p.display_name)}</td><td><input type="checkbox" data-k="played" ${x ? 'checked' : ''} style="width:auto;min-height:auto"></td>
+        ${players.map((p) => { const x = g(p.id); return `<tr data-mrow="${p.id}"><td><b class="muted">${esc(p.dorsal ?? '')}</b> ${esc(p.display_name)}</td><td><input type="checkbox" data-k="played" ${x ? 'checked' : ''} style="width:auto;min-height:auto"></td>
           ${['pts', 'triples', 'tl_missed', 'fouls'].map((k) => `<td><input type="number" min="0" data-k="${k}" value="${x ? esc(x[k]) : ''}"></td>`).join('')}
           ${team.has_pm_min ? `<td><input type="number" data-k="plus_minus" value="${x && x.plus_minus != null ? esc(x.plus_minus) : ''}"></td><td><input type="number" min="0" data-k="minutes" value="${x && x.minutes != null ? esc(x.minutes) : ''}"></td>` : ''}</tr>`; }).join('')}</table></div>
         <div class="row end" style="margin-top:10px"><button class="btn primary" id="mn-save">Guardar estadísticas</button></div>` : '<p class="muted">Este equipo no tiene jugadores. Añádelos en «Jugadores y fotos».</p>';
@@ -1770,7 +1802,7 @@
       p_rival: $('#m-rival').value.trim() || null, p_venue: $('#m-venue').value.trim() || null,
       p_result: $('#m-result').value.trim() || null, p_postponed: $('#m-post').checked,
     }, 'Partido guardado.');
-    if (m.id) $('#m-del').onclick = () => { if ($('#m-del').dataset.sure) adminCall('admin_delete_match', { p_token: S.token, p_id: m.id }, 'Partido borrado.'); else { $('#m-del').dataset.sure = 1; $('#m-del').textContent = 'Pulsa otra vez para borrar'; } };
+    if (m.id) $('#m-del').onclick = () => { if ($('#m-del').dataset.sure) adminCall('admin_delete_match', { p_token: S.token, p_id: m.id }, 'Partido borrado.'); else { $('#m-del').dataset.sure = 1; $('#m-del').textContent = actaOf(m).length ? 'Pulsa otra vez: se borra también su acta' : 'Pulsa otra vez para borrar'; } };
   }
   function admPlayers() {
     const A = S.admin;
@@ -1998,7 +2030,7 @@
     const id = S.admin.sel;
     const link = $('#ap-link'); if (!link || !id) return;
     link.onchange = (e) => adminCall('admin_link_player', { p_token: S.token, p_id: id, p_player: e.target.value ? Number(e.target.value) : null }, 'Vinculado.', true)
-      .then(() => { S.admin.participants = null; openAdminParticipant(id); }).catch(() => {});
+      .then(() => { S.admin.participants = null; openAdminParticipant(id); }).catch(() => render());
     $('#ap-resetpin').onclick = () => adminCall('admin_reset_pin', { p_token: S.token, p_id: id, p_pin: $('#ap-pin').value.trim() }, 'PIN cambiado. Díselo a esa persona.', true)
       .then(() => { $('#ap-pin').value = ''; }).catch(() => {});
   }
@@ -2017,6 +2049,7 @@
       await loadPublic();
       if (S.token) await loadMe();
       S.ranking = null;
+      S.admin.participants = null; S.admin.market = null;   // saldos y puntos cambian: se vuelven a pedir
       if (!keepSheet) closeSheet();
       render(); toast(ok);
     } catch (e) { toast(e.message); throw e; }
@@ -2127,24 +2160,37 @@
     const sc = $('#season-close'); if (sc) sc.onclick = () => { if (sure(sc, 'Pulsa otra vez para guardarla')) adminCall('admin_close_season', { p_token: S.token }, 'Guardada en el salón de la fama.').catch(() => {}); };
     $$('[data-score]').forEach((b) => { b.onclick = () => {
       const r = roundOf(Number(b.dataset.score));
-      const noRes = S.matches.filter((m) => m.round_id === r.id && !m.postponed && !/^\s*\d+\s*-\s*\d+\s*$/.test(m.result || '')).map((m) => teamShort(m.team));
-      openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p><p class="small muted">Comprueba antes que están metidas las actas de todos los partidos.</p>${noRes.length ? `<p class="notice warn"><b>Falta el resultado de ${esc(noRes.join(', '))}.</b> Sin él, la porra de ese partido no se paga. Se pone en Calendario.</p>` : ''}<div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
-      $('#do-score').onclick = () => adminCall('admin_score_round', { p_token: S.token, p_round: r.id }, 'Jornada puntuada.');
+      const list = S.matches.filter((m) => m.round_id === r.id && !m.postponed);
+      const noRes = list.filter((m) => !scoreOf(m)).map((m) => teamShort(m.team)), noActa = list.filter((m) => !actaOf(m).length).map((m) => teamShort(m.team));
+      const early = r.unlock_at && now() < new Date(r.unlock_at).getTime();
+      openSheet(`<h2>¿Puntuar la jornada ${esc(r.number)}?</h2><p>Se congelan los puntos de todos sus partidos, se paga el premio a cada participante y se suma a la clasificación. No se puede deshacer.</p>${early ? '<p class="notice warn"><b>La jornada todavía no ha terminado.</b> Si queda algún partido por jugar, sus puntos no contarán.</p>' : ''}${noActa.length ? `<p class="notice warn"><b>Falta el acta de ${esc(noActa.join(', '))}.</b> Si puntúas ahora, sus jugadores suman 0 y ya no se podrá arreglar.</p>` : '<p class="small muted">Están metidas las actas de todos los partidos.</p>'}${noRes.length ? `<p class="notice warn"><b>Falta el resultado de ${esc(noRes.join(', '))}.</b> Sin él, la porra de ese partido no se paga. Se pone en Calendario.</p>` : ''}<div class="row end"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="do-score">Puntuar</button></div>`);
+      $('#do-score').onclick = () => adminCall('admin_score_round', { p_token: S.token, p_round: r.id }, 'Jornada puntuada.').catch(() => {});
     }; });
-    $$('[data-setlock]').forEach((b) => { b.onclick = () => { const val = $(`#lock-${b.dataset.setlock}`).value; adminCall('admin_set_lock', { p_token: S.token, p_round: Number(b.dataset.setlock), p_lock: val ? new Date(val).toISOString() : null }, 'Bloqueo guardado.'); }; });
+    $$('[data-setlock]').forEach((b) => { b.onclick = () => { const val = $(`#lock-${b.dataset.setlock}`).value, id = Number(b.dataset.setlock);
+      if (isClosed(roundOf(id)) && !sure(b, 'Pulsa otra vez')) return;
+      adminCall('admin_set_lock', { p_token: S.token, p_round: id, p_lock: val ? new Date(val).toISOString() : null }, 'Hora de cierre guardada.').catch(() => {}); }; });
     const mt = $('#mn-team'); if (mt) mt.onchange = () => { S.admin.manual = { team: mt.value, match: null }; render(); };
     const mm = $('#mn-match'); if (mm) mm.onchange = () => { S.admin.manual.match = mm.value ? Number(mm.value) : null; render(); };
+    // Si se escribe algo de un jugador, es que jugó
+    $$('[data-mrow] input[type=number]').forEach((i) => { i.oninput = () => { if (i.value !== '') $('[data-k=played]', i.closest('tr')).checked = true; }; });
     const ms = $('#mn-save'); if (ms) ms.onclick = () => {
       const match = S.matches.find((x) => x.id === S.admin.manual.match);
       const rows = $$('[data-mrow]').map((tr) => { const o = { player_id: Number(tr.dataset.mrow) }; $$('[data-k]', tr).forEach((i) => { o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; }); return o; });
-      adminCall('admin_save_manual_stats', { p_token: S.token, p_team: match.team, p_league_j: match.league_j, p_win: $('#mn-win').checked, p_rows: rows }, 'Estadísticas guardadas.');
+      const sum = rows.filter((o) => o.played).reduce((t, o) => t + (Number(o.pts) || 0), 0), sc = scoreOf(match);
+      if (sc && sum !== sc[0] && ms.dataset.sum !== String(sum)) {
+        ms.dataset.sum = sum; ms.textContent = 'Guardar así';
+        toast(`Los puntos del acta suman ${sum} y el resultado dice ${sc[0]}. Revísalo o pulsa «Guardar así».`);
+        return;
+      }
+      adminCall('admin_save_manual_stats', { p_token: S.token, p_team: match.team, p_league_j: match.league_j, p_win: $('#mn-win').checked, p_rows: rows }, 'Estadísticas guardadas.').catch(() => {});
     };
     $$('[data-match-edit]').forEach((b) => { b.onclick = () => matchForm(b.dataset.matchEdit === 'new' ? null : S.matches.find((m) => m.id === Number(b.dataset.matchEdit))); });
     const pa = $('#pl-add'); if (pa) pa.onclick = () => playerForm(null);
     $$('[data-admpart]').forEach((b) => { b.onclick = () => openAdminParticipant(b.dataset.admpart); });
     const pq = $('#parts-q'); if (pq) pq.oninput = () => { S.admin.partQ = pq.value; render(); const n = $('#parts-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
-    const sw = $('#save-w'); if (sw) sw.onclick = () => { const w = {}; $$('[data-w]').forEach((i) => { if (i.value.trim() !== '') w[i.dataset.w] = Number(i.value); }); adminCall('admin_set_setting', { p_token: S.token, p_key: 'weights', p_value: w }, 'Fórmula guardada.').catch(() => {}); };
-    const ss = $('#save-s'); if (ss) ss.onclick = async () => { try { for (const i of $$('[data-s]')) await rpc('admin_set_setting', { p_token: S.token, p_key: i.dataset.s, p_value: Number(i.value) }); await adminCall('me', { p_token: S.token }, 'Ajustes guardados.'); } catch (e) { toast(e.message); } };
+    const sw = $('#save-w'); if (sw) sw.onclick = () => { const w = {}; $$('[data-w]').forEach((i) => { if (i.value.trim() !== '') w[i.dataset.w] = Number(i.value); });
+      if (['pt', 'triple', 'tl_fail', 'foul', 'fouled_out', 'pm_per10', 'played', 'min20', 'win'].some((k) => w[k] == null)) { toast('Falta algún número de la fórmula. Si algo no cuenta, pon 0.'); return; } adminCall('admin_set_setting', { p_token: S.token, p_key: 'weights', p_value: w }, 'Fórmula guardada.').catch(() => {}); };
+    const ss = $('#save-s'); if (ss) ss.onclick = async () => { if ($$('[data-s]').some((i) => i.value.trim() === '')) { toast('Hay algún ajuste en blanco: ponle un número.'); return; } try { for (const i of $$('[data-s]')) await rpc('admin_set_setting', { p_token: S.token, p_key: i.dataset.s, p_value: Number(i.value) }); await adminCall('me', { p_token: S.token }, 'Ajustes guardados.'); } catch (e) { toast(e.message); } };
   }
 
   // Clics comunes (en la página y en la hoja)
@@ -2165,7 +2211,7 @@
         <label>Ajuste (puede ser negativo; 0 para quitarlo)</label><input id="adj-v" type="number" step="0.5" value="${esc(Number(g.adj) || 0)}">
         <label>Motivo (lo verá todo el mundo)</label><input id="adj-r" type="text" value="${esc(g.adj_reason || '')}">
         <div class="row end" style="margin-top:12px"><button class="btn primary" id="adj-save">Guardar ajuste</button></div>`);
-      $('#adj-save').onclick = () => adminCall('admin_adjust_game', { p_token: S.token, p_game: g.id, p_adj: Number($('#adj-v').value) || 0, p_reason: $('#adj-r').value }, 'Ajuste guardado.').catch(() => {});
+      $('#adj-save').onclick = () => ($('#adj-v').value === '' ? toast('Escribe cuántos puntos suma o resta (0 para quitar el ajuste).') : adminCall('admin_adjust_game', { p_token: S.token, p_game: g.id, p_adj: Number($('#adj-v').value), p_reason: $('#adj-r').value }, 'Ajuste guardado.').catch(() => {}));
     }
   });
 
