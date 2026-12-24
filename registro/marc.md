@@ -565,3 +565,8 @@
 **Pide:** si conviene cambiar o mantener el nombre «Fantasy CB Vila-seca», pensando en que otros clubs también puedan usarlo.
 **Hecho:** recomendado cambiarlo antes de lanzar: nombre común + nombre del club («Quinteto CB Vila-seca»), y «fantasy» solo para describir el juego. Pendiente de que lo confirmen; no se ha cambiado nada.
 **Archivos:** ninguno.
+
+## 2026-12-24 19:31
+**Pide:** otra opción para el nombre de la app.
+**Hecho:** comparada con «Quinteto CB Vila-seca». Sigue pendiente de decidir; no se ha cambiado nada.
+**Archivos:** ninguno.
