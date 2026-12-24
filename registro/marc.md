@@ -555,3 +555,8 @@
 **Pide:** hacer las pruebas para lanzarlo ya.
 **Hecho:** ensayo completo en la base real con `supabase/pruebas/ensayo_sin_guardar.sql` (commit edafb64), que se deshace solo: 14 personas inventadas en 3 ligas, pujas, cierre, oferta, cambio de liga, porra, puntuación y borrado de liga. 26 comprobaciones, 0 fallos, y comprobado después que no queda nada. Seguridad revisada: tablas privadas cerradas, sin escritura directa. Web recorrida a 320, 375 y 1280 px en una copia local y la publicada abierta sin registrarse: sin errores. Falta probar en un iPhone y un Android de verdad.
 **Archivos:** supabase/pruebas/ensayo_sin_guardar.sql, registro/marc.md.
+
+## 2026-12-24 19:28
+**Pide:** comprobar si «Fantasy» es marca registrada (lo dice el padre de Pol) y proponer nombres alternativos.
+**Hecho:** consultado TMview (España y UE, clases 9, 28 y 41). «Fantasy» sola está registrada en la UE con logo por la Premier League (018712191, clases 9, 35, 38 y 41) y por Zitro (9, 20 y 28). Conviven muchas marcas compuestas de otros dueños (LaLiga, Mister, Kings League, Ring, Futbol Fantasy). El art. 37 de la Ley de Marcas permite usar palabras que describen el servicio. Riesgo bajo, pero no nulo. Alternativas sin marcas iguales en esa búsqueda: Quinteto (solo «Quinteto Albéniz»), Cinc Inicial, Cinco Inicial y Vilaliga. Descartado SuperManager (marca de la ACB). Propuesta: «Quinteto CBV». No se ha cambiado nada; lo deciden los tres.
+**Archivos:** ninguno.
