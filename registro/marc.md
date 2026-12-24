@@ -560,3 +560,8 @@
 **Pide:** comprobar si «Fantasy» es marca registrada (lo dice el padre de Pol) y proponer nombres alternativos.
 **Hecho:** consultado TMview (España y UE, clases 9, 28 y 41). «Fantasy» sola está registrada en la UE con logo por la Premier League (018712191, clases 9, 35, 38 y 41) y por Zitro (9, 20 y 28). Conviven muchas marcas compuestas de otros dueños (LaLiga, Mister, Kings League, Ring, Futbol Fantasy). El art. 37 de la Ley de Marcas permite usar palabras que describen el servicio. Riesgo bajo, pero no nulo. Alternativas sin marcas iguales en esa búsqueda: Quinteto (solo «Quinteto Albéniz»), Cinc Inicial, Cinco Inicial y Vilaliga. Descartado SuperManager (marca de la ACB). Propuesta: «Quinteto CBV». No se ha cambiado nada; lo deciden los tres.
 **Archivos:** ninguno.
+
+## 2026-12-24 19:29
+**Pide:** si conviene cambiar o mantener el nombre «Fantasy CB Vila-seca», pensando en que otros clubs también puedan usarlo.
+**Hecho:** recomendado cambiarlo antes de lanzar: nombre común + nombre del club («Quinteto CB Vila-seca»), y «fantasy» solo para describir el juego. Pendiente de que lo confirmen; no se ha cambiado nada.
+**Archivos:** ninguno.
