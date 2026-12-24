@@ -50,25 +50,29 @@ Entran en el fantasy los jugadores de 3 equipos del club. Los dos sénior se lee
 Las reglas son las del prototipo de Muse, sin cambios.
 
 1. **Nadie puede tenerse a sí mismo (regla principal).** Un participante que también juega en el club no puede estar en su propio quinteto: no le toca en el reparto inicial ni puede ficharse. Los demás sí pueden ficharle, y él sigue saliendo en el mercado y en Jugadores como cualquiera.
-2. **Al entrar: 5 al azar y 10 millones.** Cada participante recibe 5 jugadores al azar, uno por posición, y 10 M de saldo. En el reparto nunca salen estrellas (media fantasy de 7,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 25 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
+2. **Al entrar en una liga: 5 al azar y 10 millones.** Para jugar hace falta estar en una liga privada: se crea o se entra con un código. En ese momento cada participante recibe 5 jugadores al azar, uno por posición, y 10 M de saldo. En el reparto nunca salen estrellas (media fantasy de 7,5 o más), lesionados, sancionados, jugadores que apenas han jugado ni él mismo. El quinteto inicial no pasa de 25 M de valor y el capitán inicial es el de mejor media. No hay ninguna opción para reiniciar el equipo y volver a recibir otros 5.
 3. **Quinteto y capitán.** 5 jugadores colocados en la pista por posición. Tocando a dos se intercambian de posición. El capitán suma el doble y tiene que ser uno de tus jugadores; si lo vendes, eliges otro antes de confirmar. Ningún cambio en el equipo se guarda solo: fichajes, ventas, cambios de posición y de capitán quedan como borrador, con el saldo previsto a la vista, hasta pulsar «Guardar plantilla». Si sales sin guardar, la app avisa y el borrador se descarta. Al cerrarse la jornada cuenta la última plantilla guardada.
 4. **Posiciones vacías.** Cada hueco sin jugador resta 4 puntos en la jornada, también con el quinteto vacío (5 huecos = −20).
-5. **Mercado diario de 7, con pujas (22/12).** Cada día salen 7 jugadores al azar, los mismos para todos, y se renueva a las 12:00 (hora de España). Se puja por ellos; ver «Pujas, ofertas y ligas».
+5. **Mercado diario de 7, con pujas (22/12).** Cada día salen 7 jugadores al azar en cada liga, los mismos para todos sus miembros, y se renueva a las 12:00 (hora de España). Se puja por ellos; ver «Pujas, ofertas y ligas».
 6. **Fichar y vender.** Se ficha ganando una puja o cerrando una oferta con otro participante, nunca al guardar la plantilla. Vender suma el valor al saldo y deja el hueco libre; se confirma al guardar.
 7. **No se vende lo fichado hoy.** Un jugador fichado queda bloqueado para la venta hasta que abra el siguiente mercado (12:00). Los 5 iniciales se pueden vender desde el primer día.
 8. **Cierre de la jornada (cambio de Marc, 19/12).** 12 horas antes del primer partido de la jornada (de los 3 equipos) se guarda una foto de cada quinteto con su capitán, y esa foto es la que puntúa. Con la jornada en juego se puede seguir fichando, vendiendo, moviendo jugadores y cambiando de capitán: esos cambios valen para la jornada siguiente. La jornada deja de estar en juego a las 00:00 del día siguiente al último partido, aplazados incluidos. Una vez hecha la foto, la jornada sigue cerrada aunque se aplace o se mueva el partido que marcaba el cierre; solo la reabre un administrador poniéndole una hora de cierre que aún no haya llegado, y entonces se hace una foto nueva a esa hora (24/12).
-9. **Quien entra con la jornada en juego** recibe igualmente sus 5 jugadores, que cuentan para esa jornada. También puede hacer cambios para la siguiente.
+9. **Quien entra en su primera liga con la jornada en juego** recibe igualmente sus 5 jugadores, que cuentan para esa jornada. También puede hacer cambios para la siguiente.
 10. **Estados.** Disponible, en duda, lesionado o sancionado. Se puede fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.
 11. **Jugadores es solo para consultar.** Desde esa pestaña no se ficha ni se vende.
 12. **Gana quien más puntos acumule** a lo largo de la temporada.
 
-## Pujas, ofertas y ligas (acordado por los tres el 22/12)
+## Pujas, ofertas y ligas (acordado por los tres el 22/12; por ligas desde el 24/12)
+
+**Todo se juega dentro de cada liga privada (Marc, 24/12):** mercado, pujas, ofertas y copias. La general del club no es una liga: es la clasificación de todos.
 
 - **Pujas:** cerradas (nadie ve las de los demás), desde el valor del jugador. Se cambian o retiran hasta las 12:00. Gana la más alta; con empate, quien pujó antes. Quien pierde no paga nada y ve por cuánto se fue, pero no quién se lo llevó. Si a quien gana ya no le llega o no tiene sitio, pasa a la siguiente. Si nadie puja, no pasa nada.
 - **Sitio:** con el quinteto completo se elige al pujar a quién se vende si se gana. No se puede pujar más de lo que se tiene contando todas las pujas y ofertas abiertas (se descuenta lo que se cobraría por quien se vende).
-- **Copias:** un jugador lo tiene como mucho 1 de cada 3 participantes, redondeando hacia arriba y nunca menos de 2. Con 10-12 participantes son 4, el número que se había pensado. Con 4 fijas, a partir de unos 16-18 participantes no quedaban jugadores para el reparto inicial. Los agotados no salen en el mercado. Editable en Ajustes.
-- **Ofertas:** dinero a otro participante por un jugador de su último quinteto cerrado (el que ya es público), entre 1 y 2 veces su valor, para que no sirvan para pasarse dinero. 48 horas para aceptar o rechazar.
-- **Ligas privadas:** como máximo una por participante, con código de invitación. Mismo equipo, saldo y mercado: es otra clasificación. La general del club es opcional para quien está en una liga.
+- **Copias:** dentro de cada liga, un jugador lo tiene como mucho 1 de cada 3 miembros, redondeando hacia arriba y nunca menos de 2. Hasta 6 personas son 2; de 7 a 9, 3; de 10 a 12, 4. Las otras ligas no cuentan. Con 4 fijas, a partir de unos 16-18 participantes no quedaban jugadores para el reparto inicial. Los agotados no salen en el mercado. Editable en Ajustes.
+- **Ofertas:** dinero a otro participante de la misma liga por un jugador de su último quinteto cerrado (el que ya es público), entre 1 y 2 veces su valor, para que no sirvan para pasarse dinero. 48 horas para aceptar o rechazar.
+- **Ligas privadas:** una por participante, con código de invitación, y obligatoria para jugar. Así nadie suma en la general por varios equipos.
+- **Cambiar de liga:** al salir se pierden el equipo y el saldo, y en la nueva se empieza con otro equipo y 10 M. Los puntos hechos siguen en la general; en la liga nueva se cuenta desde 0. En cada jornada puntúa un solo equipo, el que se tenía al cierre, y el premio en dinero no pasa al equipo nuevo. Salir y volver a entrar no sirve para buscar un reparto mejor.
+- **General del club:** clasificación con los puntos de todos. Sin mercado, pujas ni límite: dos personas de ligas distintas pueden tener el mismo quinteto. Salen todos, no se elige.
 - **«Este finde no juego»:** lo marca cada jugador en Mi quinteto o un administrador en «Disponibilidad» (también el estado). Caduca al pasar la jornada.
 - **Porra:** hasta el cierre, quién gana cada partido del club: 0,2 M; 0,3 M más si la diferencia se acierta con 3 puntos de margen. Da dinero, no puntos. Se paga al puntuar; un partido sin resultado no cuenta.
 - **¿Cuántos te tienen?:** porcentaje y capitanes en el último cierre, sin decir quién.
@@ -171,7 +175,7 @@ Los puntos sénior se calculan solos cada semana; los administradores solo meten
 
 **Ciclo de cada jornada:**
 
-1. A las 12:00 de cada día se genera el mercado de 7 jugadores, el mismo para todos.
+1. A las 12:00 de cada día se genera el mercado de 7 jugadores de cada liga, el mismo para todos sus miembros.
 2. 12 horas antes del primer partido de la jornada se guarda la foto de todos los quintetos, que es la que puntúa.
 3. A las 00:00 del día siguiente al último partido, la jornada deja de estar en juego.
 4. El lunes por la mañana, una tarea programada lee en Basquet Hero el último partido de cada jugador sénior, aplica la fórmula y guarda los puntos con su desglose.

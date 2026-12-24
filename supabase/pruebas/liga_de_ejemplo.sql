@@ -52,6 +52,19 @@ begin
     end if;
   end loop;
 
+  -- Dos ligas privadas: 5 en una y 7 en la otra
+  for i in 1..2 loop
+    insert into leagues (name, code, owner)
+      select x.n, x.c, (select id from participants where name_key = norm_name(x.o))
+        from (select (array['Los del vestuario', 'La grada'])[i] n, (array['VSC24K', 'GRADA7'])[i] c, (array['Laia Ferré', 'Núria Sans'])[i] o) x
+      returning id into v_league;
+    for p in select id from participants where not is_admin and league_id is null
+              and (i = 2 or name_key in (select norm_name(x) from unnest(array['Laia Ferré', 'Jordi Puig', 'Oriol Mas', 'Clara Font', 'Biel Soler']) x)) loop
+      update participants set league_id = v_league, league_joined = now() where id = p.id;
+      perform start_team(p.id);
+    end loop;
+  end loop;
+
   -- 2. Partidos ya jugados → 10 jornadas, del 5/10 al 7/12 (sábado; el SM a las 18:00 y el SF a las 16:30)
   for m in select * from matches where match_date is null and league_j <= 10 and result is not null loop
     update matches set match_date = date '2026-10-05' + (m.league_j - 1) * 7 + 5,
@@ -64,7 +77,7 @@ begin
 
   -- 3. Quintetos de cada jornada (un tercio de cambios cada vez) y porra
   for r in select id from rounds where week_start between date '2026-10-05' and date '2026-12-07' order by week_start loop
-    for p in select id, player_id from participants where not is_admin loop
+    for p in select id, player_id, league_id from participants where not is_admin loop
       v_ids := array(select player_id from lineup where participant_id = p.id and player_id is not null order by slot);
       for i in 1..5 loop
         if i > coalesce(array_length(v_ids, 1), 0) or random() < 0.33 then
@@ -80,8 +93,8 @@ begin
       else
         v_cap := 1 + floor(random() * 5)::int;
       end if;
-      insert into round_lineups (round_id, participant_id, slot, player_id, captain)
-        select r.id, p.id, s, v_ids[s], s = v_cap from generate_series(1, 5) s
+      insert into round_lineups (round_id, participant_id, slot, player_id, captain, league_id)
+        select r.id, p.id, s, v_ids[s], s = v_cap, p.league_id from generate_series(1, 5) s
       on conflict do nothing;
       for m in select id, result from matches where round_id = r.id and result is not null loop
         if random() < 0.7 then
@@ -102,13 +115,7 @@ begin
     perform admin_score_round(v_tok, r.id);
   end loop;
 
-  -- 4. Liga privada con 5 de ellos
-  insert into leagues (name, code, owner)
-    values ('Los del vestuario', 'VSC24K', (select id from participants where name_key = norm_name('Laia Ferré')))
-    returning id into v_league;
-  update participants set league_id = v_league
-   where name_key in (select norm_name(x) from unnest(array['Laia Ferré', 'Jordi Puig', 'Oriol Mas', 'Clara Font', 'Biel Soler']) x);
-
+  -- 4. Votos y temporada
   -- Jugador del mes: cada uno vota a alguno de los 5 mejores de ese mes
   for m in select d::date as month from unnest(array[date '2026-10-01', date '2026-11-01']) d loop
     for p in select id from participants where not is_admin loop

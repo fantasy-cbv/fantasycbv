@@ -246,7 +246,8 @@ create index if not exists player_edits_player on player_edits (player_id, at de
 -- que no va. Caduca sola al pasar esa jornada.
 alter table players add column if not exists away_round int references rounds(id) on delete set null;
 
--- Una liga privada como máximo por participante; la clasificación general del club es opcional
+-- Se juega dentro de una liga privada, una como máximo por participante: el mercado, las pujas, las ofertas
+-- y las copias son de cada liga. La general del club es solo una clasificación con todos (Marc, 24/12).
 create table if not exists leagues (
   id          serial primary key,
   name        text not null,
@@ -256,9 +257,8 @@ create table if not exists leagues (
 );
 alter table participants add column if not exists league_id int references leagues(id) on delete set null;
 alter table participants add column if not exists league_joined timestamptz;
-alter table participants add column if not exists in_general boolean not null default true;
 
--- Los jugadores que salen a puja cada día (se fijan al abrir el mercado)
+-- Los jugadores que salen a puja cada día en cada liga (se fijan al abrir el mercado)
 create table if not exists market_days (
   day        date not null,
   player_id  int  not null references players(id) on delete cascade,
@@ -301,6 +301,22 @@ create table if not exists offers (
   answered_at  timestamptz
 );
 create unique index if not exists offers_open on offers (buyer, seller, player_id) where status = 'abierta';
+
+-- De qué liga es cada mercado, cada puja y cada quinteto cerrado (24/12). Los mercados de antes, comunes
+-- a todo el club, se borran: el de hoy se vuelve a sortear en cada liga.
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'market_days' and column_name = 'league_id') then
+    delete from market_days where true;
+    alter table market_days drop constraint market_days_pkey;
+    alter table market_days add column league_id int not null references leagues(id) on delete cascade;
+    alter table market_days add primary key (day, league_id, player_id);
+    alter table bids add column league_id int references leagues(id) on delete set null;
+    update bids b set league_id = p.league_id from participants p where p.id = b.participant_id;
+    alter table round_lineups add column league_id int references leagues(id) on delete set null;
+    alter table round_results add column league_id int references leagues(id) on delete set null;
+  end if;
+end $$;
 
 -- Porra: quién gana cada partido y, si se quiere, por cuánto. won/paid se rellenan al puntuar.
 create table if not exists picks (
@@ -468,8 +484,8 @@ language sql stable as $$
   select (d + make_interval(hours => setting_num('market_hour')::int)) at time zone 'Europe/Madrid'
 $$;
 
--- Los 7 del mercado de un día: mismos para todos, al azar pero fijos por día.
--- (Desde las pujas, los de cada día se fijan en market_days sin los que ya están agotados;
+-- Los 7 del mercado de un día, como eran antes de las pujas: los mismos para todos.
+-- (Ahora los de cada día y cada liga se fijan en market_days, con ensure_market;
 -- esta función sirve para comprobar los fichajes de antes.)
 create or replace function market_players(d date default market_day()) returns setof int
 language sql stable as $$
@@ -500,19 +516,40 @@ language sql stable as $$
                   where m.team = p_team and not m.postponed and v.status = 'pending' and v.lock_at >= p_from)
 $$;
 
--- Copias de cada jugador: cuántos participantes lo tienen y cuántos lo pueden tener como mucho
-create or replace function copies_of(pid int) returns int
-language sql stable as $$ select count(*)::int from lineup where player_id = pid $$;
+-- Copias de cada jugador dentro de una liga: cuántos lo tienen y cuántos lo pueden tener como mucho
+drop function if exists copies_of(int);
+drop function if exists copies_cap();
+create or replace function copies_of(pid int, p_league int) returns int
+language sql stable as $$
+  select count(*)::int from lineup l join participants p on p.id = l.participant_id
+   where l.player_id = pid and p.league_id = p_league
+$$;
 
-create or replace function copies_cap() returns int
+create or replace function copies_cap(p_league int) returns int
 language sql stable as $$
   select greatest(setting_num('copies_min'),
-                  ceil((select count(*) from participants where not is_admin) / setting_num('copies_share')))::int
+                  ceil((select count(*) from participants where league_id = p_league) / setting_num('copies_share')))::int
 $$;
 
 -- Los cambios de dinero y de quintetos van de uno en uno, para que dos a la vez no se pisen
 create or replace function game_lock() returns void
 language sql as $$ select pg_advisory_xact_lock(20261222) $$;
+
+-- Mercado de hoy de una liga: al azar pero fijo, sin los jugadores que en esa liga ya no tienen copias libres
+-- ni los de equipos a los que ya no les quedará ningún partido cuando se resuelvan las pujas de hoy
+create or replace function ensure_market(p_league int) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_day date := market_day();
+begin
+  if exists (select 1 from market_days where day = v_day and league_id = p_league) then return; end if;
+  insert into market_days (day, league_id, player_id)
+    select v_day, p_league, p.id from players p
+     where p.active and copies_of(p.id, p_league) < copies_cap(p_league)
+       and p.team in (select t.id from teams t where team_can_score(t.id, market_open_ts(v_day + 1)))
+     order by md5(v_day::text || ':' || p_league::text || ':' || p.id::text)
+     limit setting_num('market_size')::int
+  on conflict do nothing;
+end $$;
 
 -- Pone el juego al día, porque nadie lo hace a las horas en punto: resuelve las pujas de los mercados
 -- ya cerrados (resolve_auction, en 07) y hace la foto de los quintetos de las jornadas que ya han
@@ -522,7 +559,7 @@ create or replace function ensure_snapshots() returns void
 language plpgsql security definer set search_path = public as $$
 declare r record; v_day date := market_day();
 begin
-  if exists (select 1 from market_days where day = v_day)
+  if not exists (select 1 from leagues l where not exists (select 1 from market_days d where d.day = v_day and d.league_id = l.id))
      and not exists (select 1 from bids where status = 'abierta' and day < v_day)
      and not exists (select 1 from rounds_v v where v.status = 'pending' and v.lock_at <= now()
                        and not exists (select 1 from round_snapshots s where s.round_id = v.id)) then
@@ -543,27 +580,18 @@ begin
       perform resolve_auction(r.day);
       continue;
     end if;
-    insert into round_lineups (round_id, participant_id, slot, player_id, captain)
-      select r.id, p.id, s.slot, l.player_id, coalesce(l.captain, false)
+    -- Quien todavía no está en ninguna liga no tiene equipo ni juega esa jornada
+    insert into round_lineups (round_id, participant_id, slot, player_id, captain, league_id)
+      select r.id, p.id, s.slot, l.player_id, coalesce(l.captain, false), p.league_id
         from participants p
         cross join generate_series(1,5) as s(slot)
         left join lineup l on l.participant_id = p.id and l.slot = s.slot
-       where not p.is_admin
+       where not p.is_admin and p.league_id is not null
     on conflict do nothing;
     insert into round_snapshots (round_id) values (r.id) on conflict do nothing;
   end loop;
 
-  -- Mercado de hoy: al azar pero fijo, sin los jugadores que ya no tienen copias libres ni los de equipos
-  -- a los que ya no les quedará ningún partido cuando se resuelvan las pujas de hoy
-  if not exists (select 1 from market_days where day = v_day) then
-    insert into market_days (day, player_id)
-      select v_day, p.id from players p
-       where p.active and copies_of(p.id) < copies_cap()
-         and p.team in (select t.id from teams t where team_can_score(t.id, market_open_ts(v_day + 1)))
-       order by md5(v_day::text || ':' || p.id::text)
-       limit setting_num('market_size')::int
-    on conflict do nothing;
-  end if;
+  perform ensure_market(l.id) from leagues l;
 end $$;
 
 -- ---------------------------------------------------------------------

@@ -107,8 +107,9 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - Reglas completas en «Pujas, ofertas y ligas» de `docs/ESPECIFICACION.md`. Servidor en `supabase/07_pujas_ligas_y_mas.sql` (tablas en `01`).
 - **Ya no se ficha con `save_team`:** solo vende, mueve y cambia el capitán. Se ficha con `place_bid` (se resuelve a las 12:00) o `make_offer`/`answer_offer`; ambas acaban en `sign_player`.
 - `ensure_snapshots` pone el juego al día por orden de hora: resuelve pujas (`resolve_auction`), hace fotos y fija el mercado del día en `market_days`. Quien toque dinero o quintetos llama antes a `ensure_snapshots()` y a `game_lock()`, y vuelve a leer al participante.
-- Una liga privada como máximo (`participants.league_id`) y general opcional (`in_general`), con un solo equipo para todas.
-- Copias por jugador: 1 de cada 3 participantes, mínimo 2 (`copies_cap`). Porra: 0,2 M + 0,3 M, solo dinero.
+- **Se juega por ligas (Marc, 24/12; cambia lo del 22/12):** mercado (`market_days.league_id`, `ensure_market(liga)`), pujas (`bids.league_id`, un ganador por liga), ofertas y copias son de cada liga privada. La general es solo la clasificación de todos: ya no hay `in_general` ni `set_general`.
+- Una liga por persona (`participants.league_id`) y obligatoria para jugar. `register` ya no da equipo: lo hace `start_team` desde `create_league` y `join_league`. Al salir (`drop_from_league`) se queda sin equipo y con el saldo inicial. `team_since` marca desde cuándo cuenta su dinero. `round_lineups` y `round_results` guardan la liga con la que se jugó.
+- Copias por jugador: 1 de cada 3 de su liga, mínimo 2 (`copies_cap(liga)`, `copies_of(jugador, liga)`). Porra: 0,2 M + 0,3 M, solo dinero.
 - **Aplazado, no hacer todavía:** banquillo; clausulazos y recompensas por victorias y clasificación.
 - **`matches.result` lleva siempre primero nuestros puntos**, también fuera de casa.
 
@@ -119,7 +120,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
   - Los ejemplos de `docs/ESTUDIO_ECONOMIA.md` usan la media de toda la temporada; la app usa los últimos 5, como dice la propuesta.
 - 60.000 € por punto. El saldo nunca baja de 0.
 - Estrella = media de 7,5 o más (antes 6,5; subida el 21/12 con la puntuación nueva).
-- Mercado de 7 jugadores, el mismo para todos, que cambia a las 12:00 (hora de España).
+- Mercado de 7 jugadores en cada liga, el mismo para todos sus miembros, que cambia a las 12:00 (hora de España).
 - Lo fichado hoy no se vende hasta el siguiente mercado.
 - **Cierre de la jornada (cambio de Marc, 19/12):** 12 h antes del primer partido se hace la foto de los quintetos (`round_lineups`) y esa foto es la que puntúa. Con la jornada en juego **sí se puede cambiar la plantilla**: `save_team` asegura antes la foto y lo guardado vale para la siguiente. `me` devuelve la foto en `locked_lineup`. La jornada deja de estar en juego a las 00:00 del día siguiente al último partido.
 - Regla «nadie puede tenerse a sí mismo».

@@ -423,7 +423,7 @@
     const sel = old ? (old.drop || '') : holes > 0 ? '' : null;
     openSheet(`<div class="phead">${avatar(p)}<div><h2>${seller ? 'Oferta' : 'Pujar'} por ${esc(p.display_name)}${badge(p)}</h2>
         <div class="sub"><span>Vale ${esc(fmtM(v))}</span><span>Te quedan ${esc(fmtM2(free))} libres</span></div></div></div>
-      <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Nadie ve tu puja. A las 12:00 se lo lleva la más alta; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
+      <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Nadie ve tu puja. A las 12:00 se lo lleva la más alta de tu liga; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
       <label for="bid-a">${seller ? '¿Cuánto ofreces?' : '¿Cuánto pujas?'} (en millones)</label>
       <input id="bid-a" class="bid-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(nf2.format(old ? old.amount : v).replace(/\./g, ''))}">
       <div class="bid-steps" role="group" aria-label="Subir o bajar la cantidad">
@@ -859,27 +859,26 @@
   const inviteLink = (code) => `${appUrl()}?liga=${code}`;
   function leagueHtml() {
     const l = S.me.league;
-    if (!l) {
-      return `<p class="lead">Juega contra tus colegas: crea vuestra liga y pásales el código, o entra con el que te hayan pasado. Tu quinteto, tu saldo y el mercado son los mismos que en la liga del club. Puedes estar en una liga como máximo.</p>
-        <div class="card"><h2>Entrar en una liga</h2><label for="lg-code">Código que te han pasado</label><input id="lg-code" type="text" autocapitalize="characters" autocomplete="off" maxlength="8" value="${esc(store.get('fcbv_invite') || '')}"><button class="btn primary block" id="lg-join" style="margin-top:12px">Entrar</button></div>
-        <div class="card"><h2>Crear la tuya</h2><label for="lg-name">Nombre de la liga</label><input id="lg-name" type="text" maxlength="30" placeholder="Los del vestuario"><button class="btn line block" id="lg-new" style="margin-top:12px">Crear liga</button></div>`;
-    }
+    if (!l) return noLeagueHtml();
     if (!S.league) {
       rpc('get_my_league', { p_token: S.token }).then((r) => { S.league = r; if (view() === 'clasificacion') render(); }).catch((e) => toast(e.message));
       return '<p class="loading">Cargando…</p>';
     }
     return `<h2>${esc(l.name)}</h2>${rankRows(S.league)}
       <div class="card" style="margin-top:14px"><h3>Invita a gente</h3><p>Código: <b class="code">${esc(l.code)}</b></p><button class="btn primary block" id="lg-share">Compartir invitación</button></div>
-      <div class="card"><label class="row" style="margin:0;flex-wrap:nowrap"><input type="checkbox" id="lg-gen" style="flex:none" ${S.me.in_general ? 'checked' : ''}> Aparecer también en la liga del club</label></div>
-      <button class="btn line block" id="lg-out">Salir de la liga</button>`;
+      <button class="btn line block" id="lg-out">Salir de la liga</button>
+      <p class="small muted">Si sales, pierdes tu equipo y tu saldo. Tus puntos siguen en la general del club.</p>`;
+  }
+  // Sin liga no hay equipo ni mercado: es lo primero que hay que elegir (Marc, 24/12)
+  function noLeagueHtml() {
+    return `<div class="card"><h2>Elige tu liga para empezar</h2>
+      <p>Se juega en una liga con tus colegas. Al entrar recibes 5 jugadores y ${esc(fmtN(S.settings.start_balance))} millones, y compites por los fichajes solo con la gente de tu liga.</p>
+      <div class="row"><button class="btn primary" data-lg="join">Entrar con un código</button><button class="btn line" data-lg="new">Crear una liga</button></div></div>`;
   }
   function bindLeague() {
     const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = async () => { b.disabled = true; try { await fn(b); } catch (e) { toast(e.message); } if (b.isConnected) b.disabled = false; }; };
-    on('#lg-join', async () => { await act('join_league', { p_code: $('#lg-code').value }, '¡Ya estás dentro!'); store.set('fcbv_invite', null); });
-    on('#lg-new', () => act('create_league', { p_name: $('#lg-name').value }, 'Liga creada. Comparte el código con tu grupo.'));
     on('#lg-share', () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`));
-    on('#lg-out', async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para salir'; return; } await act('leave_league', {}, 'Has salido de la liga. Sigues en la liga del club.'); });
-    const g = $('#lg-gen'); if (g) g.onchange = () => act('set_general', { p_on: g.checked }, g.checked ? 'Vuelves a salir en la general.' : 'Ya no sales en la general.').catch((e) => { g.checked = !g.checked; toast(e.message); });
+    on('#lg-out', async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez: pierdes tu equipo'; return; } await act('leave_league', {}, 'Has salido de la liga.'); });
   }
 
   // ------------------------------------------------------------------
@@ -928,7 +927,7 @@
           ${isNew ? `<label for="f-pin2">Repite el PIN</label><input id="f-pin2" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>` : ''}
           <p class="small muted">${isNew ? 'Con tu nombre y tu PIN podrás entrar desde cualquier móvil. En este dispositivo se quedará recordado.' : '¿No recuerdas tu PIN? Pide a un administrador que te lo cambie.'}</p>
           <p id="login-err" class="err" hidden></p>
-          <button class="btn primary block" type="submit">${isNew ? 'Recibir mis 5 jugadores' : 'Entrar'}</button>
+          <button class="btn primary block" type="submit">${isNew ? 'Crear mi cuenta' : 'Entrar'}</button>
         </form>
         <p style="margin-top:10px"><a href="#reglas">Ver las reglas y cómo funciona</a></p>
       </div>`;
@@ -966,8 +965,7 @@
     if (location.hash !== '#quinteto') await new Promise((r) => { window.addEventListener('hashchange', r, { once: true }); location.hash = '#quinteto'; });
     render();
     if (isNew && S.me && !S.me.is_admin) {
-      const cap = S.draft.slots.find((s) => s.captain);
-      const ready = () => toast(`Tu quinteto está listo.${cap ? ` Capitán: ${pName(cap.player_id)} ×2` : ''}`);
+      const ready = () => { const cap = S.draft.slots.find((s) => s.captain); toast(`Tu quinteto está listo.${cap ? ` Capitán: ${pName(cap.player_id)} ×2` : ''}`); };
       const ask = () => leagueChoice(store.get('fcbv_invite') ? 'join' : null, () => { ready(); installSheet(true); });
       store.set('fcbv_new', '1');
       if (S.me.player_id && S.players.get(S.me.player_id)) playerSetup(0, ask); else ask();
@@ -1113,6 +1111,7 @@
   }
   function viewQuinteto() {
     const me = S.me;
+    if (!me.league) return `<h1>Mi quinteto</h1>${noLeagueHtml()}`;
     const { bal } = draftChanges();
     const dirty = isDirty();
     const teamValue = draftIds().reduce((s, id) => s + value(id), 0);
@@ -1131,7 +1130,7 @@
         <div class="stat"><b>${esc(fmtM(teamValue))}</b><span>Valor del equipo</span></div>
         <div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div>
       </div>
-      ${retiredNotice()}${inviteNotice()}${offerMini()}${todoMini(holes, dirty)}${lockNotice()}
+      ${retiredNotice()}${offerMini()}${todoMini(holes, dirty)}${lockNotice()}
       ${live ? `<div class="seg" role="group" aria-label="Qué quinteto ver">
         <button data-seeing="next" class="${playing ? '' : 'on'}" aria-pressed="${!playing}">Para la jornada ${esc(after ? after.number : 'siguiente')}</button>
         <button data-seeing="now" class="${playing ? 'on' : ''}" aria-pressed="${playing}">Jugando la ${esc(live.number)}</button></div>` : ''}
@@ -1173,7 +1172,7 @@
         <p class="small muted" style="margin-top:10px">No te puedes fichar a ti mismo.</p></div>` : ''}
       <div class="card"><h2>Tu liga</h2>${l ? `<p><b>${esc(l.name)}</b>${l.mine ? ' · la has creado tú' : ''}<br><span class="muted">Código ${esc(l.code)}</span></p>
         <div class="row"><a class="btn line small" href="#clasificacion">Ver clasificación</a><button class="btn primary small" id="pf-share">Invitar</button></div>`
-        : `<p class="muted">Solo juegas en la liga del club.</p><div class="row"><button class="btn primary small" data-lg="join">Entrar con un código</button><button class="btn line small" data-lg="new">Crear una liga</button></div>`}</div>
+        : `<p class="muted">Todavía no estás en ninguna. Hace falta una para jugar.</p><div class="row"><button class="btn primary small" data-lg="join">Entrar con un código</button><button class="btn line small" data-lg="new">Crear una liga</button></div>`}</div>
       <div class="card"><h2>Tus jornadas</h2>${mine.length ? `<ul class="prof-list">${mine.map((r) => `<li><span>Jornada ${esc(r.round.number)}</span><b>${esc(fmtN(r.points))} pts · ${Number(r.money) >= 0 ? '+' : ''}${esc(fmtEur(r.money))}</b></li>`).join('')}</ul>` : '<p class="muted">Todavía no se ha puntuado ninguna jornada.</p>'}</div>
       <details class="adm"><summary>Tus logros: ${me.achievements.length} de ${Object.keys(ACH).length}</summary><div>${achHtml(me.achievements, true)}</div></details>
       ${isStandalone() ? '' : `<div class="notice"><b>Instala la app en tu móvil</b> para entrar directo a tu equipo, a pantalla completa.<div class="row end"><button class="btn primary small" id="how-install">Cómo se hace</button></div></div>`}
@@ -1214,14 +1213,14 @@
     return true;
   }
   // Al entrar, como mucho una ventana y cada una una vez al día: primero lo que falta para la jornada,
-  // después jugar con los colegas y, por último, instalar la app
+  // y después instalar la app. Quien no tiene liga ve antes que nada la elección de liga.
   function entryPopup() {
     if (!S.me || S.me.is_admin || !$('#sheet').hidden) return;
     const today = new Date().toISOString().slice(0, 10);
     const once = (k) => { if (store.get(k) === today) return false; store.set(k, today); return true; };
+    if (!S.me.league) { leagueChoice(store.get('fcbv_invite') ? 'join' : null); return; }
     const t = todoHtml(S.draft.slots.filter((x) => !x.player_id).length, isDirty(), true);
     if (t && !t.all && once('fcbv_todo_at')) { todoSheet(); return; }
-    if (!S.me.league && !store.get('fcbv_lgno') && once('fcbv_lg_at')) { leagueChoice(store.get('fcbv_invite') ? 'join' : null); return; }
     installSheet(false);
   }
   // Instalar la app en la pantalla de inicio (Marc, 22/12). No se puede obligar: en el iPhone solo se
@@ -1262,16 +1261,15 @@
       const opt = (k, t, sub) => `<button type="button" class="coinc-card setup-opt${mode === k ? ' on' : ''}" data-m="${k}" aria-pressed="${mode === k}"><span class="coinc-txt"><b>${t}</b><span>${sub}</span></span><span class="coinc-check" aria-hidden="true"></span></button>`;
       openSheet(`<div class="coinc setup">
         <h2>¿Con quién quieres jugar?</h2>
-        <p class="coinc-lead">Lo divertido es picarse con los colegas: cada liga tiene su propia clasificación. Estés donde estés, también cuentas en la liga del club.</p>
+        <p class="coinc-lead">Cada liga tiene su mercado, sus pujas y su clasificación. Al entrar recibes tus 5 jugadores. Tus puntos cuentan también en la general del club.</p>
         <div class="coinc-list">
           ${opt('join', 'Entrar en la liga de un amigo', 'Con el código que te han pasado.')}
           ${mode === 'join' ? `<div class="lg-form"><label for="lc-code">Código de la liga</label><input id="lc-code" type="text" autocapitalize="characters" autocomplete="off" maxlength="8" value="${esc(store.get('fcbv_invite') || '')}"><button class="btn primary block" id="lc-join">Entrar</button></div>` : ''}
           ${opt('new', 'Crear una liga con mis colegas', 'Le pones nombre y les pasas el código.')}
           ${mode === 'new' ? `<div class="lg-form"><label for="lc-name">Nombre de la liga</label><input id="lc-name" type="text" maxlength="30" placeholder="Los del vestuario"><button class="btn primary block" id="lc-new">Crear liga</button></div>` : ''}
-          ${opt('club', 'Solo la liga del club', 'Puedes crear o entrar en una liga más adelante.')}
         </div>
         <p id="lc-err" class="err" hidden></p></div>`);
-      $$('[data-m]').forEach((b) => { b.onclick = () => { if (b.dataset.m === 'club') { store.set('fcbv_lgno', '1'); store.set('fcbv_invite', null); done(); return; } mode = b.dataset.m; draw(); const i = $(mode === 'new' ? '#lc-name' : '#lc-code'); if (i && !i.value) i.focus(); }; });
+      $$('[data-m]').forEach((b) => { b.onclick = () => { mode = b.dataset.m; draw(); const i = $(mode === 'new' ? '#lc-name' : '#lc-code'); if (i && !i.value) i.focus(); }; });
       const run = async (b, fn, args) => {
         b.disabled = true;
         try { applyMe(await rpc(fn, { p_token: S.token, ...args })); S.ranking = null; S.league = null; S.rank = 'liga'; S.rankSet = false; store.set('fcbv_invite', null); shared(); }
@@ -1291,12 +1289,6 @@
       $('#lc-ok').onclick = done;
     };
     draw();
-  }
-  // Enlace de invitación a una liga privada (?liga=CODIGO)
-  function inviteNotice() {
-    const code = store.get('fcbv_invite');
-    if (!code || S.me.league) return '';
-    return `<div class="notice"><b>Te han invitado a una liga privada.</b><div class="row end"><button class="btn ghost small" id="inv-no">Ahora no</button><button class="btn primary small" id="inv-yes">Ver la liga</button></div></div>`;
   }
   function roundResultHtml(r) {
     const rows = (r.detail || []).map((d) => {
@@ -1351,12 +1343,13 @@
   // ------------------------------------------------------------------
   function viewMercado() {
     const me = S.me;
+    if (!me.league) return `<h1>Mercado</h1>${subNav([['mercado', 'Mercado de hoy'], ['jugadores', 'Todos los jugadores']], 'mercado')}${noLeagueHtml()}`;
     const ids = (me.market || []).filter((id) => S.players.has(id));
     const q = (S.flt.mq || '').toLowerCase();
     const list = ids.filter((id) => pName(id).toLowerCase().includes(q));
     return `<h1>Mercado</h1>${subNav([['mercado', 'Mercado de hoy'], ['jugadores', 'Todos los jugadores']], 'mercado')}
       <div class="stats two"><div class="stat main"><b>${esc(fmtM2(me.free))}</b><span>${Number(me.free) < Number(me.balance) ? `Libres (saldo ${esc(fmtM2(me.balance))})` : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para resolver las pujas</span></div></div>
-      ${ids.length ? `<ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Nadie ve tu puja.</li><li><b>A las 12:00</b> se lo lleva la puja más alta.</li></ol>` : ''}
+      ${ids.length ? `<ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Nadie ve tu puja.</li><li><b>A las 12:00</b> se lo lleva la puja más alta de tu liga.</li></ol>` : ''}
       ${bidResultsHtml()}
       ${ids.length ? `<input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy" aria-label="Buscar en el mercado" value="${esc(S.flt.mq || '')}">` : ''}
       ${lockNotice()}<div class="cards">
@@ -1366,7 +1359,7 @@
         if (me.player_id === id) btn = '<button class="btn line small" disabled>Eres tú</button>';
         else if (savedIds().includes(id)) btn = '<button class="btn line small" disabled>En tu equipo</button>';
         else if (myBid(id)) btn = `<button class="btn line small bid-on" data-bid="${id}">Has pujado ${esc(fmtM2(myBid(id).amount))}. Cambiar</button>`;
-        else if (me.market_left[id] === 0) btn = '<button class="btn line small" disabled>No quedan copias libres</button>';
+        else if (me.market_left[id] === 0) btn = '<button class="btn line small" disabled>Agotado en tu liga</button>';
         else btn = `<button class="btn gold small" data-bid="${id}">Pujar desde ${esc(fmtM(st.value))}</button>`;
         const left = me.market_left[id];
         return `<div class="card pcard">${avatar(p, 'sm')}
@@ -1480,16 +1473,16 @@
   // ------------------------------------------------------------------
   function viewClasificacion() {
     const mine = !!(S.me && !S.me.is_admin);
-    // Lo principal es la liga con los colegas: va primero y se abre en ella si tienes una (Marc, 22/12)
-    if (mine && !S.rankSet) S.rank = S.me.league ? 'liga' : 'general';
-    const seg = mine ? `<div class="seg" role="group" aria-label="Qué clasificación ver"><button data-rank="liga" class="${S.rank === 'liga' ? 'on' : ''}" aria-pressed="${S.rank === 'liga'}">${S.me.league ? esc(S.me.league.name) : 'Mi liga'}</button><button data-rank="general" class="${S.rank === 'general' ? 'on' : ''}" aria-pressed="${S.rank === 'general'}">Liga del club</button></div>` : '';
+    // Lo principal es la liga con los colegas: va primero y se abre en ella; sin liga, ahí se elige (Marc, 24/12)
+    if (mine && !S.rankSet) S.rank = 'liga';
+    const seg = mine ? `<div class="seg" role="group" aria-label="Qué clasificación ver"><button data-rank="liga" class="${S.rank === 'liga' ? 'on' : ''}" aria-pressed="${S.rank === 'liga'}">${S.me.league ? esc(S.me.league.name) : 'Mi liga'}</button><button data-rank="general" class="${S.rank === 'general' ? 'on' : ''}" aria-pressed="${S.rank === 'general'}">General del club</button></div>` : '';
     if (mine && S.rank === 'liga') return `<h1>Clasificación</h1>${seg}${leagueHtml()}`;
     if (!S.ranking) {
       rpc('get_ranking').then((r) => { S.ranking = r; if (view() === 'clasificacion') render(); }).catch((e) => toast(e.message));
       return `<h1>Clasificación</h1>${seg}<p class="loading">Cargando…</p>`;
     }
     return `<h1>Clasificación</h1>${seg}
-      <p class="lead">${mine && !S.me.in_general ? 'Tú no sales aquí porque has elegido estar solo en tu liga.' : 'Toca a un participante para ver su quinteto en la última jornada cerrada y hacerle una oferta.'}</p>
+      <p class="lead">Todo el club, juegue en la liga que juegue. Toca a un participante para ver su quinteto en la última jornada cerrada.</p>
       ${rankRows(S.ranking)}`;
   }
   // Ficha de un participante: su puesto, su quinteto sobre la pista, ofertas, logros y sus jornadas en barras
@@ -1497,7 +1490,7 @@
     try {
       const d = await rpc('get_participant', { p_id: id });
       const r = roundOf(d.round_id);
-      const canOffer = (pid) => pid && S.me && !S.me.is_admin && id !== S.me.id && pid !== S.me.player_id && !savedIds().includes(pid) && (S.players.get(pid) || {}).active;
+      const canOffer = (pid) => pid && S.me && S.me.league && d.league_id === S.me.league.id && id !== S.me.id && pid !== S.me.player_id && !savedIds().includes(pid) && (S.players.get(pid) || {}).active;
       const res = S.results.filter((x) => x.participant_id === id).map((x) => ({ ...x, round: roundOf(x.round_id) })).filter((x) => x.round).sort((a, b) => a.round.week_start.localeCompare(b.round.week_start));
       const rk = (S.ranking || []).findIndex((x) => x.id === id), row = rk >= 0 ? S.ranking[rk] : null;
       const pts = res.map((x) => Number(x.points)), total = pts.reduce((a, b) => a + b, 0);
@@ -1528,7 +1521,7 @@
           <div class="rd-detail" id="rd-detail">${roundResultHtml(last)}</div>` : '<p class="muted">Sin jornadas puntuadas todavía.</p>'}`);
       $$('[data-offer-for]').forEach((b) => { b.onclick = () => bidSheet(Number(b.dataset.offerFor), { id, name: d.name }); });
       $$('[data-rd]').forEach((b) => { b.onclick = () => { $$('[data-rd]').forEach((x) => x.classList.toggle('on', x === b)); $('#rd-detail').innerHTML = roundResultHtml(res[Number(b.dataset.rd)]); }; });
-      const k = $('#lg-kick'); if (k) k.onclick = () => { if (!k.dataset.sure) { k.dataset.sure = 1; k.textContent = 'Pulsa otra vez para sacarlo'; return; } act('kick_from_league', { p_id: id }, 'Ya no está en tu liga.').catch((e) => toast(e.message)); };
+      const k = $('#lg-kick'); if (k) k.onclick = () => { if (!k.dataset.sure) { k.dataset.sure = 1; k.textContent = 'Pulsa otra vez: perderá su equipo'; return; } act('kick_from_league', { p_id: id }, 'Ya no está en tu liga.').catch((e) => toast(e.message)); };
     } catch (e) { toast(e.message); }
   }
 
@@ -1541,28 +1534,29 @@
     return `${S.me && !S.me.is_admin ? '<a class="back" href="#perfil">‹ Perfil</a>' : ''}<h1>Reglas</h1>
       <p class="lead">Cómo funciona el fantasy del CB Vila-seca, para que cualquiera que entre por primera vez sepa jugar.</p>
       <div class="card"><h2>Cómo funciona, paso a paso</h2><ol class="steps">
-        <li><b>Entras y recibes tu equipo.</b> Te apuntas con tu nombre, tu primer apellido y un PIN de 4 cifras. Te tocan 5 jugadores al azar (sin estrellas) y ${esc(fmtN(s.start_balance))} millones. Tu móvil recuerda tu cuenta; desde otro dispositivo entras con nombre y PIN.</li>
-        <li><b>Mira el mercado y los partidos.</b> Cada día salen ${esc(s.market_size)} jugadores al azar, los mismos para todos, y cambian a las 12:00. Pujas por quien quieras y se lo lleva la puja más alta.</li>
+        <li><b>Entras y recibes tu equipo.</b> Te apuntas con tu nombre, tu primer apellido y un PIN de 4 cifras, y entras en la liga de tus colegas con su código o creas la tuya. Te tocan 5 jugadores al azar (sin estrellas) y ${esc(fmtN(s.start_balance))} millones. Tu móvil recuerda tu cuenta; desde otro dispositivo entras con nombre y PIN.</li>
+        <li><b>Mira el mercado y los partidos.</b> Cada día salen ${esc(s.market_size)} jugadores al azar en tu liga, los mismos para todos los que estáis en ella, y cambian a las 12:00. Pujas por quien quieras y se lo lleva la puja más alta.</li>
         <li><b>Prepara tu plantilla y guárdala.</b> Vender, mover posiciones y cambiar el capitán quedan como borrador hasta que pulsas «Guardar plantilla». Si sales sin guardar, los cambios se pierden.</li>
         <li><b>Elige bien a tu capitán.</b> Suma el doble de puntos cada jornada.</li>
         <li><b>Cada jornada sumas puntos.</b> Cada jugador de tu quinteto suma según su partido y cada punto te da ${esc(fmtEur(s.prize_per_point))} de saldo. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos.</li>
         <li><b>Haz la porra</b> de cada partido del club y gana dinero para fichar.</li>
-        <li><b>Gana quien más puntos acumule</b> en toda la temporada, en la general del club y en tu liga privada si tienes.</li></ol></div>
+        <li><b>Gana quien más puntos acumule</b> en toda la temporada, en tu liga y en la general del club.</li></ol></div>
       <div class="notice gold-n"><b>Nadie puede tenerse a sí mismo.</b> Si juegas en el club, no puedes ficharte ni tocarte en el reparto. Los demás sí pueden ficharte. Por eso hay que apuntarse con el nombre y el primer apellido de verdad, por ejemplo Pol Roldan.</div>
       <div class="card"><h2>Todas las reglas</h2><p class="small muted">Toca un apartado para leerlo.</p>
         <details class="rule"><summary>1. Al entrar</summary><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media fantasy de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado, equipos que ya han acabado su liga ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p></details>
         <details class="rule"><summary>2. Quinteto y capitán</summary><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p></details>
-        <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar, los mismos para todos. Pujas desde su valor, sin que nadie vea cuánto, y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
-        <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} participantes, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Quien ya no tiene copias libres no sale en el mercado, y tampoco los equipos que ya han acabado su liga. Nadie puede tener dos veces al mismo.</p></details>
-        <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p></details>
+        <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar en cada liga, los mismos para todos sus miembros. Solo compites con la gente de tu liga. Pujas desde su valor, sin que nadie vea cuánto, y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
+        <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} personas de tu liga, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me && S.me.copies_cap ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Las otras ligas no cuentan. Quien ya no tiene copias libres no sale en el mercado, y tampoco los equipos que ya han acabado su liga. Nadie puede tener dos veces al mismo.</p></details>
+        <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación de tu liga, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p></details>
         <details class="rule"><summary>4. Lo fichado hoy no se vende hoy</summary><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p></details>
         <details class="rule"><summary>5. Guardar plantilla</summary><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p></details>
-        <details class="rule"><summary>6. Jornadas y cierre</summary><p>Cada jornada del fantasy junta los partidos del club de una semana, de lunes a domingo, aunque cada categoría vaya por una jornada distinta de su liga. Si un equipo descansa, sus jugadores suman 0. Si juega dos veces, cuentan los dos partidos.</p><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>
+        <details class="rule"><summary>6. Jornadas y cierre</summary><p>Cada jornada del fantasy junta los partidos del club de una semana, de lunes a domingo, aunque cada categoría vaya por una jornada distinta de su liga. Si un equipo descansa, sus jugadores suman 0. Si juega dos veces, cuentan los dos partidos.</p><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra en su primera liga con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>
         <details class="rule"><summary>7. Estados</summary><p>Disponible, en duda, lesionado o sancionado. Puedes fichar a alguien en duda o lesionado bajo tu riesgo: si no juega, suma 0.</p></details>
         <details class="rule"><summary>8. Valor de mercado</summary><p>Depende de cómo está jugando ahora: ${esc(fmtM(s.value_base))} de base + ${esc(fmtM(s.value_per_point))} por cada punto de media en sus últimos ${esc(fmtN(s.value_games))} partidos, entre ${esc(fmtM(s.value_min))} y ${esc(fmtM(s.value_max))}. Si lleva menos de ${esc(fmtN(s.value_min_games))} partidos, los que faltan cuentan como ${esc(fmtN(s.value_fill))} puntos. Sube cuando está en racha y baja cuando no. El quinteto que te toca al entrar no vale más de ${esc(fmtM(s.initial_max_value))} en total.</p></details>
         <details class="rule"><summary>9. Premio</summary><p>Cada punto del quinteto en la jornada da ${esc(fmtEur(s.prize_per_point))}, con el capitán doble y los huecos vacíos incluidos. Solo cuentan los puntos hechos estando en tu quinteto. Si salen negativos restan, pero el saldo nunca baja de 0.</p></details>
         <details class="rule"><summary>Porra</summary><p>Antes del cierre, di si cada equipo del club gana o pierde: ${esc(fmtEur(s.porra_win))} si aciertas y ${esc(fmtEur(s.porra_margin))} más si también clavas la diferencia, con ${esc(fmtN(s.porra_range))} puntos de margen. Da dinero, no puntos.</p></details>
-        <details class="rule"><summary>Ligas privadas</summary><p>Puedes crear una o entrar con un código, como máximo en una. Es otra clasificación con el mismo equipo. Si estás en una, tú decides si sales también en la general.</p></details>
+        <details class="rule"><summary>Ligas</summary><p>Se juega en una liga: creas una o entras con un código. Solo puedes estar en una a la vez. Cada liga tiene su mercado, sus pujas, sus ofertas y su clasificación.</p><p>Si cambias de liga, empiezas en la nueva con otro equipo y el saldo inicial. En cada jornada puntúa un solo equipo: el que tenías al cierre.</p></details>
+        <details class="rule"><summary>General del club</summary><p>Es la clasificación de todo el club, con los puntos que cada uno hace en su liga. No tiene mercado ni pujas, así que dos personas de ligas distintas pueden llevar el mismo quinteto.</p></details>
         <details class="rule"><summary>«Este finde no juego»</summary><p>Si juegas en el club, avísalo desde Mi quinteto: todos lo verán en tu ficha y en el mercado. Se quita solo al pasar la jornada.</p></details>
         <details class="rule"><summary>Jugador del mes</summary><p>Del día 1 al 7 se vota el del mes anterior, un voto por cuenta. No te puedes votar a ti mismo.</p></details>
         <details class="rule"><summary>10. Jugadores es solo para consultar</summary><p>Desde esa pestaña no se ficha ni se vende.</p></details></div>
@@ -1718,12 +1712,12 @@
     if (!M) return `${head}<p class="loading">Cargando…</p>`;
     const amt = (x) => (x.amount == null ? '<span class="muted">Cerrada</span>' : `${esc(fmtM2(x.amount))}`), who = (id, n) => `<button class="link" data-admpart="${esc(id)}">${esc(n)}</button>`;
     const times = (x) => (x.amount != null && Number(x.amount) >= 1.7 * Number(x.value) ? ' class="row-warn"' : '');
-    return `${head}<div class="card"><h3>Pujas</h3>${M.bids.length ? `<div class="scroll"><table class="tbl adm-tbl"><thead><tr><th>Cuándo</th><th>Quién</th><th>Jugador</th><th class="n">Puja</th><th class="n">Valía</th><th>Cómo acabó</th></tr></thead><tbody>${M.bids.map((b) => `<tr><td class="small">${esc(fmtShort(b.at))}</td><td>${who(b.who_id, b.who)}</td><td>${esc(pName(b.player_id))}</td><td class="n">${amt(b)}</td><td class="n">${esc(fmtM(b.value))}</td><td>${esc(BID_LABEL[b.status])}${b.note ? ` <span class="small muted">${esc(b.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">Todavía no ha pujado nadie.</p>'}</div>
+    return `${head}<div class="card"><h3>Pujas</h3>${M.bids.length ? `<div class="scroll"><table class="tbl adm-tbl"><thead><tr><th>Cuándo</th><th>Quién</th><th>Liga</th><th>Jugador</th><th class="n">Puja</th><th class="n">Valía</th><th>Cómo acabó</th></tr></thead><tbody>${M.bids.map((b) => `<tr><td class="small">${esc(fmtShort(b.at))}</td><td>${who(b.who_id, b.who)}</td><td>${esc(b.league || '—')}</td><td>${esc(pName(b.player_id))}</td><td class="n">${amt(b)}</td><td class="n">${esc(fmtM(b.value))}</td><td>${esc(BID_LABEL[b.status])}${b.note ? ` <span class="small muted">${esc(b.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">Todavía no ha pujado nadie.</p>'}</div>
       <div class="card"><h3>Ofertas entre participantes</h3>${M.offers.length ? `<div class="scroll"><table class="tbl adm-tbl"><thead><tr><th>Cuándo</th><th>Ofrece</th><th>A</th><th>Jugador</th><th class="n">Oferta</th><th class="n">Valía</th><th>Estado</th></tr></thead><tbody>${M.offers.map((o) => `<tr${times(o)}><td class="small">${esc(fmtShort(o.at))}</td><td>${who(o.buyer_id, o.buyer)}</td><td>${esc(o.seller)}</td><td>${esc(pName(o.player_id))}</td><td class="n">${amt(o)}</td><td class="n">${esc(fmtM(o.value))}</td><td>${esc(BID_LABEL[o.status])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">Todavía no hay ofertas.</p>'}</div>`;
   }
   function admLeagues() {
     const L = S.admin.leagues;
-    return `<h1>Ligas y temporada</h1><div class="card"><h3>Ligas privadas</h3>${!L ? '<p class="loading">Cargando…</p>' : L.length ? `<table class="tbl adm-tbl"><thead><tr><th>Liga</th><th>Código</th><th>La creó</th><th>Miembros</th><th></th></tr></thead><tbody>${L.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.code)}</td><td>${esc(l.owner || '—')}</td><td>${esc(l.members.join(', '))}</td><td><button class="btn ghost small" data-lgdel="${l.id}">Borrar</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Nadie ha creado ninguna todavía.</p>'}</div>
+    return `<h1>Ligas y temporada</h1><div class="card"><h3>Ligas privadas</h3><p class="small muted">Si borras una liga, sus miembros pierden el equipo y tienen que entrar en otra. Sus puntos siguen en la general.</p>${!L ? '<p class="loading">Cargando…</p>' : L.length ? `<table class="tbl adm-tbl"><thead><tr><th>Liga</th><th>Código</th><th>La creó</th><th>Miembros</th><th></th></tr></thead><tbody>${L.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.code)}</td><td>${esc(l.owner || '—')}</td><td>${esc(l.members.join(', '))}</td><td><button class="btn ghost small" data-lgdel="${l.id}">Borrar</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Nadie ha creado ninguna todavía.</p>'}</div>
       <div class="card"><h3>Cerrar la temporada</h3><p class="small muted">Guarda en el salón de la fama al ganador de la general, el podio, su quinteto y el jugador más fichado. No borra ni reinicia nada, y si lo repites se actualiza.</p><button class="btn primary" id="season-close">Guardar en el salón de la fama</button></div>`;
   }
   function admEdits() {
@@ -1955,7 +1949,7 @@
     return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', '');
   };
   const KIND_LABEL = { puja: 'Puja ganada', oferta_compra: 'Oferta: ficha', oferta_venta: 'Oferta: vende', porra: 'Porra acertada', compra: 'Fichaje', venta: 'Venta', premio: 'Premio de jornada', baja: 'Baja del club (venta automática)' };
-  const SOURCE_LABEL = { puja: 'Ganó una puja', oferta_compra: 'Fichó con una oferta', oferta_venta: 'Vendió con una oferta', registro: 'Reparto inicial', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador', baja: 'Un jugador suyo dejó el club' };
+  const SOURCE_LABEL = { puja: 'Ganó una puja', oferta_compra: 'Fichó con una oferta', oferta_venta: 'Vendió con una oferta', registro: 'Reparto inicial', salida: 'Salió de su liga', guardado: 'Guardó la plantilla', admin: 'Cambio del administrador', baja: 'Un jugador suyo dejó el club' };
   const flagBadge = (flags) => (flags && flags.length ? `<span class="badge alert">${flags.length} ${flags.length === 1 ? 'aviso' : 'avisos'}</span>` : '');
   const pLabel = (pid) => (pid ? `${esc(pName(pid))} <span class="small muted">${esc(teamShort((S.players.get(pid) || {}).team))}</span>` : '<span class="muted">Vacío</span>');
 
@@ -2018,7 +2012,7 @@
     }).join('');
     const opts = `<option value="">No juega en el club</option>${[...S.players.values()].sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')).map((p) => `<option value="${p.id}" ${p.id === d.player_id ? 'selected' : ''}>${esc(p.display_name)} (${esc(teamShort(p.team))})</option>`).join('')}`;
     return `<h2>${esc(d.name)}</h2>
-      <p class="small muted">${d.player_id ? `Es ${esc(pName(d.player_id))} (${esc(teamShort((S.players.get(d.player_id) || {}).team))}) · ` : 'No es jugador del club · '}apuntado el ${esc(fmtShort(d.created_at))}${d.league ? ` · liga «${esc(d.league)}»` : ''}${d.in_general ? '' : ' · fuera de la general'}</p>
+      <p class="small muted">${d.player_id ? `Es ${esc(pName(d.player_id))} (${esc(teamShort((S.players.get(d.player_id) || {}).team))}) · ` : 'No es jugador del club · '}apuntado el ${esc(fmtShort(d.created_at))}${d.league ? ` · liga «${esc(d.league)}»` : ''}</p>
       ${d.flags.length ? `<div class="notice warn"><b>Avisos</b><ul style="margin:6px 0 0;padding-left:18px">${d.flags.map((f) => `<li>${esc(f.text)}</li>`).join('')}</ul></div>` : '<div class="notice">Sin avisos: su dinero cuadra con sus movimientos y no hay nada raro en su quinteto.</div>'}
       <div class="stats stats4"><div class="stat main"><b>${esc(fmtM(d.balance))}</b><span>Saldo</span></div><div class="stat"><b>${esc(fmtM(lineup.reduce((s, l) => s + Number(l.value || 0), 0)))}</b><span>Valor del equipo</span></div><div class="stat"><b>${esc(fmtN(total))}</b><span>Puntos</span></div><div class="stat"><b>${d.sessions.length}</b><span>Sesiones</span></div></div>
 
@@ -2117,6 +2111,7 @@
   }
 
   function bindView(v) {
+    $$('#app [data-lg]').forEach((b) => { b.onclick = () => leagueChoice(b.dataset.lg); });
     if (v === 'quinteto') {
       $$('[data-slot]').forEach((b) => { b.onclick = () => { const s = S.draft.slots.find((x) => x.slot === Number(b.dataset.slot)); if (!s.player_id && S.sel == null) { location.hash = '#mercado'; return; } draftTap(Number(b.dataset.slot)); }; });
       $$('[data-seeing]').forEach((b) => { b.onclick = () => { S.seeing = b.dataset.seeing; S.sel = null; render(); }; });
@@ -2128,7 +2123,6 @@
       };
       const sn = $('[data-save-now]'); if (sn) sn.onclick = () => $('#btn-save').click();
       const tm = $('#todo-open'); if (tm) tm.onclick = () => todoSheet();
-      const iy = $('#inv-yes'); if (iy) { iy.onclick = () => leagueChoice('join'); $('#inv-no').onclick = () => { store.set('fcbv_invite', null); render(); }; }
       bindOffers();
     }
     if (v === 'partidos') bindPorra();
@@ -2139,7 +2133,6 @@
         const to = !isAway(S.players.get(S.me.player_id)); aw.disabled = true;
         try { await rpc('set_my_away', { p_token: S.token, p_away: to }); await loadPublic(); render(); toast(to ? 'Avisado: todos lo verán en tu ficha y en el mercado.' : 'Vuelves a estar disponible.'); } catch (e) { aw.disabled = false; toast(e.message); }
       };
-      $$('[data-lg]').forEach((b) => { b.onclick = () => leagueChoice(b.dataset.lg); });
       const sh = $('#pf-share'); if (sh) sh.onclick = () => shareText(`Únete a mi liga «${S.me.league.name}» del Fantasy CB Vila-seca con el código ${S.me.league.code}: ${inviteLink(S.me.league.code)}`);
       $('#pf-out').onclick = () => $('#btn-logout').click();
     }
