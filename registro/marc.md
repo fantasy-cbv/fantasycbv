@@ -490,3 +490,8 @@
 **Pide:** Que el icono del canal no sea el escudo, porque muchos grupos del club ya lo llevan.
 **Hecho:** Tres iconos propios del fantasy (balón, camiseta de capitán ×2 y quinteto en la pista), probados a tamaño pequeño. Pendiente de que elija; el canal sigue sin tocar.
 **Archivos:** `registro/marc.md` (los iconos están fuera del repo)
+
+## 2026-12-24 18:25
+**Pide:** Pasa el calendario oficial de los dos sénior. Y que le recuerde si se miró cuántos jugadores repetidos puede haber.
+**Hecho:** Calendario cargado en la base real desde el commit f5357e4 (`una_vez/2026-12-24_calendario_senior.sql`), probado antes en un Postgres local. Femenino J12 a J22 añadidas, el aplazado (J2) el 29/12, cinco partidos corregidos y pistas de fuera puestas. Pasan de 13 a 15 jornadas fantasy. Estadísticas sin tocar; siguen `admin_participant_detail` y `find_players_for_name`. Repetidos: 1 de cada 3 participantes, mínimo 2.
+**Archivos:** `supabase/una_vez/2026-12-24_calendario_senior.sql`, `mensajes/para-quintana.md`, `registro/marc.md`
