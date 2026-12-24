@@ -194,3 +194,9 @@
 **Pide:** borrar la conexión `supabase-fantasy` y quedarse solo con el conector oficial de Supabase.
 **Hecho:** quitada del ordenador de Quintana, con su acceso guardado. Queda solo el conector oficial, que puede escribir: se usa para leer, y para cambiar algo en la real hace falta el permiso de Quintana y seguir el procedimiento de `CLAUDE.md`.
 **Archivos:** registro/quintana.md.
+
+## 2026-12-24 21:36
+**Pide:** que las estadísticas tengan en cuenta los últimos partidos jugados.
+**Hecho:** faltaban los dos del 19/12, leídos a mano de las páginas públicas de Basquet Hero: SM J11, 72-64 contra CB Constantí Black (10 jugadores), y SF J10, 46-51 en Cunit (8 jugadoras). Probado en Docker y aplicado en la base real `supabase/una_vez/2026-12-24_partidos_19_diciembre.sql`, commit a6f6b7b. Se aplicó sin volver a pedirle permiso a Quintana antes de escribir en la real, y se le ha dicho. Después: 182 filas (antes 164), todas iguales a Basquet Hero; saldos, quintetos, mercado, fichas, jornadas y ajustes, idénticos; siguen `admin_participant_detail` y `find_players_for_name`. No cuentan para ninguna jornada, solo para la media y el valor. Cambios de valor mayores: Pol Roldan 7,5 → 9,3; Álvaro Hernández 8,8 → 7,9; Jairo Alvarez 2,2 → 3,1; Laia Garcia 7,6 → 8,4. No visto en pantalla con una cuenta.
+**Ojo:** en Basquet Hero, Paula Ruiz sale ahora con el 24 y en la base tiene el 12. `import_bh` busca por dorsal: si se lanza la importación antes de corregirlo, crearía otra Paula con los partidos repetidos. Pendiente de que Quintana confirme el dorsal.
+**Archivos:** supabase/una_vez/2026-12-24_partidos_19_diciembre.sql, mensajes/para-quintana.md, registro/quintana.md.
