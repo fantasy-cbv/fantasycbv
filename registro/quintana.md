@@ -169,3 +169,8 @@
 **Pide:** instalar la conexión directa (MCP) de Supabase.
 **Hecho:** leída la guía de Supabase. Añadida la conexión `supabase-fantasy` solo en el ordenador de Quintana (no está en el repositorio), limitada al proyecto `fantasy-cb-vilaseca` y en solo lectura, como recomienda Supabase para bases reales. Sirve para mirar y comprobar; los cambios en la real siguen el procedimiento de `CLAUDE.md`. Falta que Quintana la autorice en su navegador y probarla. Visto también que Marc ha vuelto a lanzar la publicación de su web (commit 00f0eff).
 **Archivos:** registro/quintana.md.
+
+## 2026-12-24 19:18
+**Pide:** pasar el estudio de los clausulazos a PDF.
+**Hecho:** creado con el mismo texto que `docs/ESTUDIO_CLAUSULAZOS.md`, en 3 páginas y con el escudo. Si cambia el estudio, hay que volver a hacer el PDF. Además, la conexión de Supabase del mensaje anterior ya está autorizada y conecta, limitada a la base real y en solo lectura; todavía no se ha hecho ninguna consulta con ella. Leído el aviso de Marc: juego por ligas publicado y cuentas borradas, hay que registrarse de nuevo.
+**Archivos:** docs/Estudio clausulazos Fantasy CB Vila-seca.pdf, registro/quintana.md.
