@@ -174,3 +174,8 @@
 **Pide:** pasar el estudio de los clausulazos a PDF.
 **Hecho:** creado con el mismo texto que `docs/ESTUDIO_CLAUSULAZOS.md`, en 3 páginas y con el escudo. Si cambia el estudio, hay que volver a hacer el PDF. Además, la conexión de Supabase del mensaje anterior ya está autorizada y conecta, limitada a la base real y en solo lectura; todavía no se ha hecho ninguna consulta con ella. Leído el aviso de Marc: juego por ligas publicado y cuentas borradas, hay que registrarse de nuevo.
 **Archivos:** docs/Estudio clausulazos Fantasy CB Vila-seca.pdf, registro/quintana.md.
+
+## 2026-12-24 19:21
+**Pide:** no ve la conexión de Supabase (MCP) en el proyecto.
+**Hecho:** comprobado que está y funciona. No sale en la carpeta porque se guardó en la configuración personal de Quintana para este proyecto, no en un archivo del repositorio. Consulta de prueba correcta, en solo lectura, sobre la base real: 0 participantes, 1 administrador, 0 ligas, 28 jugadores, 44 partidos, 164 estadísticas y 15 jornadas; siguen las funciones de todos. No se ha cambiado nada.
+**Archivos:** registro/quintana.md.
