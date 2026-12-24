@@ -485,3 +485,8 @@
 **Pide:** Coger el control de su WhatsApp y configurar el canal.
 **Hecho:** Visto el canal «FANTASY CBV» (ya creado, sin descripción ni publicaciones). Preparadas la foto con el escudo, el nombre y la descripción; pendiente del visto bueno de Marc antes de cambiar nada. Leídos los cambios de Quintana del 24/12.
 **Archivos:** `mensajes/para-marc.md`, `registro/marc.md`
+
+## 2026-12-24 18:21
+**Pide:** Que el icono del canal no sea el escudo, porque muchos grupos del club ya lo llevan.
+**Hecho:** Tres iconos propios del fantasy (balón, camiseta de capitán ×2 y quinteto en la pista), probados a tamaño pequeño. Pendiente de que elija; el canal sigue sin tocar.
+**Archivos:** `registro/marc.md` (los iconos están fuera del repo)
