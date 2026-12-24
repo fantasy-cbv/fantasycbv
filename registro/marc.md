@@ -500,3 +500,8 @@
 **Pide:** Que le pase otra vez todo lo del canal de WhatsApp.
 **Hecho:** Enviados los tres iconos sueltos, el vídeo v6, el nombre, la descripción y un primer mensaje para el canal. Lo pone él.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-24 18:31
+**Pide:** Más logos para el canal: de los tres primeros solo se salva un poco el balón con estela.
+**Hecho:** Seis variantes de esa idea (A a F), probadas a tamaño pequeño. Pendiente de que elijan.
+**Archivos:** `registro/marc.md` (los iconos están fuera del repo)
