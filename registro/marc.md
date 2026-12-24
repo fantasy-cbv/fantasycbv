@@ -540,3 +540,8 @@
 **Pide:** publicar el juego por ligas.
 **Hecho:** todavía no publicado. Quintana avisa de que no está en ninguna liga. Mirada la base real (solo lectura): ninguno de los tres participantes tiene liga, así que los tres perderían su equipo. Se pregunta a Marc si antes entran en una liga para conservarlo. No se ha cambiado nada en la base real ni en la web.
 **Archivos:** mensajes/para-marc.md, registro/marc.md.
+
+## 2026-12-24 19:16
+**Pide:** publicar el juego por ligas y empezar todos de cero, registrándose de nuevo. Conectar el conector de Supabase.
+**Hecho:** `ligas-privadas` junta en `main` y publicada (la primera publicación falló en GitHub; relanzada con 00f0eff). En la base real, aplicados `01`, `02` y `07` del commit 1aa9aa6 y el reinicio: borradas las cuentas de Marc, Quintana y Pol con sus equipos. Quedan 0 participantes, 1 administrador, 28 jugadores, 44 partidos, 164 estadísticas y 15 jornadas; siguen `admin_participant_detail` y `find_players_for_name`. La prueba local daba un aviso de saldo falso por simular pujas anteriores a la entrada en la liga; corregida y repetida diez veces sin fallos. El conector de Supabase todavía estaba conectándose: se ha usado el editor web. Pendiente: decidir los clausulazos (`docs/ESTUDIO_CLAUSULAZOS.md`).
+**Archivos:** supabase/01, 02 y 07, supabase/una_vez/2026-12-24_empezar_de_cero.sql, web/app.js, docs/ESPECIFICACION.md, CLAUDE.md, mensajes, registro/marc.md.
