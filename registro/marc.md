@@ -455,3 +455,8 @@
 **Pide:** cambiar la voz de Pol en el vídeo por una nueva, porque la anterior sonaba triste.
 **Hecho:** versión 3 del vídeo (50 s) con todas las frases de Pol regeneradas con la voz nueva y un ritmo más vivo. Todavía sin publicar.
 **Archivos:** ninguno del repositorio.
+
+## 2026-12-24 12:14
+**Pide:** el guion del vídeo, porque Quintana y Pol van a grabar sus frases con su voz real. La de Marc se queda como está.
+**Hecho:** guion separado por persona, con consejos para grabar. Cuando lleguen los audios se monta la versión 4.
+**Archivos:** ninguno del repositorio.
