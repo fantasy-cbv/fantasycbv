@@ -869,7 +869,7 @@
       <button class="btn line block" id="lg-out">Salir de la liga</button>
       <p class="small muted">Si sales, pierdes tu equipo y tu saldo. Tus puntos siguen en la general del club.</p>`;
   }
-  // Sin liga no hay equipo ni mercado: es lo primero que hay que elegir (Marc, 24/12)
+  // Sin liga no hay equipo ni mercado: es lo primero que se elige (Marc, 24/12)
   function noLeagueHtml() {
     return `<div class="card"><h2>Elige tu liga para empezar</h2>
       <p>Se juega en una liga con tus colegas. Al entrar recibes 5 jugadores y ${esc(fmtN(S.settings.start_balance))} millones, y compites por los fichajes solo con la gente de tu liga.</p>
