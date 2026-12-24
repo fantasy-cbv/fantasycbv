@@ -585,3 +585,8 @@
 **Pide:** revisar que no salga «Fantasy» como nombre en ningún archivo.
 **Hecho:** la web del juego está bien: solo sale «tipo fantasy», para explicar qué es. Cambiados los títulos que quedaban en las normas y en la especificación. Los tres PDF antiguos de `docs` siguen con el nombre viejo.
 **Archivos:** CLAUDE.md, docs/ESPECIFICACION.md.
+
+## 2026-12-25 00:34
+**Pide:** cambiar el nombre en los tres PDF antiguos.
+**Hecho:** la guía de instalación, las propuestas y el estudio de clausulazos dicen ahora «Quinteto», también en el nombre del archivo. No cambia nada más del contenido. En la guía se mantiene `fantasy-cb-vilaseca`, que es el nombre real del proyecto en Supabase.
+**Archivos:** los tres PDF de `docs`.
