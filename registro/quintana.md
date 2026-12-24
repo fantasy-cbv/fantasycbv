@@ -124,3 +124,8 @@
 **Pide:** Qué son las claves para importar las estadísticas.
 **Hecho:** Explicado para qué sirven `SUPABASE_URL` y `SUPABASE_SERVICE_KEY` y dónde se guardan (secretos de GitHub). Siguen sin poner, pendiente de que Quintana diga que sí.
 **Archivos:** `registro/quintana.md`
+
+## 2026-12-24 16:51
+**Pide:** Qué ha hecho Marc.
+**Hecho:** Explicados sus 50 commits del 22 al 24/12 y marcados como leídos sus 12 mensajes: puntuación sin +/- ni minutos y estadísticas desde las actas, rediseño de la app y del panel, registro y ligas, fotos de menores, respuesta de la FCBQ y vídeo. Comprobado en la real, solo leyendo: 3 participantes, fórmula nueva guardada, siguen las funciones de los tres y la web está al día. Las claves de la importación ya no hacen falta. Pendiente: nombre de pila de los menores en toda la app, y que Quintana diga si está de acuerdo con la puntuación y con las fotos de menores.
+**Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
