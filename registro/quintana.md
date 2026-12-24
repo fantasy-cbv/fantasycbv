@@ -184,3 +184,8 @@
 **Pide:** usar la conexión con Supabase para algo y ver que funciona.
 **Hecho:** consultas de solo lectura en la base real: valor de los jugadores y quién sube y baja, primera jornada (solo juega el masculino, 9/1 a las 19:30; cierre a las 07:30) y revisión de seguridad. De las 23 tablas, ninguna se puede escribir desde fuera y 15 (cuentas, sesiones, quintetos, pujas...) tampoco se pueden leer; las 21 funciones `admin_*` pasan por `require_admin`. Supabase no da ningún aviso crítico: 49 son las funciones que llama la web, a propósito, y 25 son funciones auxiliares sin `search_path` fijo, de poca importancia. No se ha cambiado nada.
 **Archivos:** registro/quintana.md.
+
+## 2026-12-24 19:26
+**Pide:** comprobar si está el conector oficial de Supabase que ha instalado desde la tienda de Claude.
+**Hecho:** está y conecta. Solo ve el proyecto `fantasy-cb-vilaseca` (la real) y entra con permiso para escribir (usuario `postgres`), a diferencia de `supabase-fantasy`, que es de solo lectura. Para consultar se usa la de solo lectura; para cambiar algo, permiso de Quintana y el procedimiento de `CLAUDE.md`. Solo se ha leído: 0 participantes, 0 ligas, 0 pujas y 0 jornadas puntuadas, así que el ensayo de Marc no dejó nada.
+**Archivos:** registro/quintana.md.
