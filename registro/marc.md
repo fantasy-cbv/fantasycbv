@@ -470,3 +470,8 @@
 **Pide:** poner en el vídeo los audios que ha grabado Pol.
 **Hecho:** versión 4 del vídeo (50 s) con la voz real de Pol en todas sus frases. Quintana sigue con la voz clonada hasta que mande sus audios. Todavía sin publicar.
 **Archivos:** ninguno del repositorio.
+
+## 2026-12-24 17:18
+**Pide:** Poner la voz real de Quintana en el vídeo de la nueva app.
+**Hecho:** Versión 5 del vídeo con sus cinco frases. Ya son las tres voces definitivas: Quintana y Pol grabados por ellos, y la de Marc como estaba. Falta el enlace del canal de WhatsApp para publicarlo al lado.
+**Archivos:** `registro/marc.md` (el vídeo está fuera del repo)
