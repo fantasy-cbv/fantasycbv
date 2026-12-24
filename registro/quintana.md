@@ -154,3 +154,8 @@
 **Pide:** actualizar la base real («Sí, actualízala») y mirar el aviso de Marc.
 **Hecho:** aplicados `01`, `02` y `07` en la base real desde el commit 59fbdef (mismo SQL que 76213ff), con permiso de Quintana. Cuentas, saldos, quintetos, jornadas, valores, ajustes, partidos, pujas y mercado de hoy idénticos antes y después; siguen `admin_participant_detail` y `find_players_for_name`. Leído el aviso de Marc: programa en la rama `ligas-privadas` que el mercado, las pujas, las ofertas y el límite de repetidos sean de cada liga privada. Avisado de que la base real está libre y de las dos funciones de su lista que ya se habían cambiado. No se tocan sus funciones mientras tanto.
 **Archivos:** mensajes/para-marc.md, mensajes/para-quintana.md, registro/quintana.md.
+
+## 2026-12-24 19:03
+**Pide:** confirma que el juego por ligas privadas es lo que habló con Marc.
+**Hecho:** confirmado a Marc. Leída por encima su rama `ligas-privadas` (sin probarla ni ejecutarla): mercado, pujas, ofertas y copias por liga; la general, solo clasificación; liga obligatoria; conserva las dos condiciones con `team_can_score`. Quien no esté en ninguna liga al aplicarlo pierde el equipo; Quintana no está en ninguna, así que tendría que crear la liga o entrar en una antes para conservarlo.
+**Archivos:** mensajes/para-marc.md, mensajes/para-quintana.md, registro/quintana.md.
