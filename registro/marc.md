@@ -495,3 +495,8 @@
 **Pide:** Pasa el calendario oficial de los dos sénior. Y que le recuerde si se miró cuántos jugadores repetidos puede haber.
 **Hecho:** Calendario cargado en la base real desde el commit f5357e4 (`una_vez/2026-12-24_calendario_senior.sql`), probado antes en un Postgres local. Femenino J12 a J22 añadidas, el aplazado (J2) el 29/12, cinco partidos corregidos y pistas de fuera puestas. Pasan de 13 a 15 jornadas fantasy. Estadísticas sin tocar; siguen `admin_participant_detail` y `find_players_for_name`. Repetidos: 1 de cada 3 participantes, mínimo 2.
 **Archivos:** `supabase/una_vez/2026-12-24_calendario_senior.sql`, `mensajes/para-quintana.md`, `registro/marc.md`
+
+## 2026-12-24 18:28
+**Pide:** Que le pase otra vez todo lo del canal de WhatsApp.
+**Hecho:** Enviados los tres iconos sueltos, el vídeo v6, el nombre, la descripción y un primer mensaje para el canal. Lo pone él.
+**Archivos:** `registro/marc.md`
