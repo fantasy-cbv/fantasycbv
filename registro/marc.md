@@ -525,3 +525,8 @@
 **Pide:** Aclara el concepto: el juego (mercado, pujas y ofertas) pasa dentro de cada liga privada. La general no es una liga, es solo una clasificación de todo el club, sin mercado ni pujas.
 **Hecho:** Corregida la propuesta: mercado, pujas, ofertas y límite de repetidos por liga privada; la general, solo clasificación. Falta decidir qué pasa con quien no tiene liga privada (propuesto: hace falta una para jugar y el equipo se reparte al entrar en ella). Sin cambios en el código todavía.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-24 18:48
+**Pide:** Si alguien está en 3 ligas privadas, ¿puntúa por 3 en la general? Cómo limitarlo.
+**Hecho:** Hoy no puede pasar: una liga privada como máximo por persona (acordado el 22/12, lo impide el servidor). Recomendado mantenerlo. Si se permitieran varias, en la general contaría solo una liga principal, elegida antes de la jornada 1. Pendiente de su sí; sin cambios.
+**Archivos:** `registro/marc.md`
