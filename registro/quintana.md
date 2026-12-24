@@ -129,3 +129,8 @@
 **Pide:** Qué ha hecho Marc.
 **Hecho:** Explicados sus 50 commits del 22 al 24/12 y marcados como leídos sus 12 mensajes: puntuación sin +/- ni minutos y estadísticas desde las actas, rediseño de la app y del panel, registro y ligas, fotos de menores, respuesta de la FCBQ y vídeo. Comprobado en la real, solo leyendo: 3 participantes, fórmula nueva guardada, siguen las funciones de los tres y la web está al día. Las claves de la importación ya no hacen falta. Pendiente: nombre de pila de los menores en toda la app, y que Quintana diga si está de acuerdo con la puntuación y con las fotos de menores.
 **Archivos:** `mensajes/para-quintana.md`, `registro/quintana.md`
+
+## 2026-12-24 17:37
+**Pide:** Simular 3 jornadas con 4 actas de ejemplo y probar todo lo que se puede hacer en la web, también las ligas privadas junto a la general. Después pregunta si queda algo por comprobar.
+**Hecho:** A medias. En una copia local (nada en la base real): 3 jornadas simuladas tres veces, con 16 participantes inventados y una contabilidad aparte. Puntos, saldos, pujas, ofertas, porra, logros y ligas cuadran. En los casos raros han salido fallos, casi todos del panel (actas, calendario y cierre de jornada). Están corregidos en local `01_schema.sql` y `02_functions.sql`, sin subir ni aplicar. Falta: arreglar en la web el corte a 1.000 filas de Supabase, repetir la simulación con los arreglos y recorrer la web en el navegador como jugador y como administrador.
+**Archivos:** `registro/quintana.md` (los dos SQL siguen solo en local hasta terminar de probarlos)
