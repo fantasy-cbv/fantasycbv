@@ -530,3 +530,13 @@
 **Pide:** Si alguien está en 3 ligas privadas, ¿puntúa por 3 en la general? Cómo limitarlo.
 **Hecho:** Hoy no puede pasar: una liga privada como máximo por persona (acordado el 22/12, lo impide el servidor). Recomendado mantenerlo. Si se permitieran varias, en la general contaría solo una liga principal, elegida antes de la jornada 1. Pendiente de su sí; sin cambios.
 **Archivos:** `registro/marc.md`
+
+## 2026-12-24 19:01
+**Pide:** que el mercado, las pujas, las ofertas y el límite de repetidos sean de cada liga privada, y que la general sea solo una clasificación de todo el club. Programarlo sin tocar la base de datos mientras Quintana la actualiza.
+**Hecho:** programado en la rama `ligas-privadas`, sin tocar `main` ni la base real. Una liga por persona, obligatoria para jugar; el equipo se reparte al entrar. Probado en un Postgres local (156 comprobaciones, 0 fallos, incluido el paso desde la versión actual) y en el navegador a 375, 320 y 1280 px. Falta juntarla con `main` y aplicarla en la base real, web y SQL a la vez, y contárselo a Pol.
+**Archivos:** en la rama: supabase/01, 02 y 07, supabase/pruebas/liga_de_ejemplo.sql, supabase/una_vez/2026-12-24_jugar_en_ligas.sql, web/app.js, docs/ESPECIFICACION.md, CLAUDE.md. En `main`: mensajes y registro.
+
+## 2026-12-24 19:07
+**Pide:** publicar el juego por ligas.
+**Hecho:** todavía no publicado. Quintana avisa de que no está en ninguna liga. Mirada la base real (solo lectura): ninguno de los tres participantes tiene liga, así que los tres perderían su equipo. Se pregunta a Marc si antes entran en una liga para conservarlo. No se ha cambiado nada en la base real ni en la web.
+**Archivos:** mensajes/para-marc.md, registro/marc.md.
