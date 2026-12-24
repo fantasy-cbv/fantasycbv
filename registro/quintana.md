@@ -159,3 +159,8 @@
 **Pide:** confirma que el juego por ligas privadas es lo que habló con Marc.
 **Hecho:** confirmado a Marc. Leída por encima su rama `ligas-privadas` (sin probarla ni ejecutarla): mercado, pujas, ofertas y copias por liga; la general, solo clasificación; liga obligatoria; conserva las dos condiciones con `team_can_score`. Quien no esté en ninguna liga al aplicarlo pierde el equipo; Quintana no está en ninguna, así que tendría que crear la liga o entrar en una antes para conservarlo.
 **Archivos:** mensajes/para-marc.md, mensajes/para-quintana.md, registro/quintana.md.
+
+## 2026-12-24 19:14
+**Pide:** mientras Marc sube su parte, plantear una opción de clausulazos y dar opinión.
+**Hecho:** propuesta en `docs/ESTUDIO_CLAUSULAZOS.md`, sin programar nada. Simuladas temporadas enteras con los jugadores y el calendario reales, con y sin clausulazos. Recomendado: sí, a 2 veces el valor, 3 por persona y temporada, uno hecho y uno recibido por jornada, hasta 48 h antes del cierre y desde el 25/1; sin proteger al capitán y sin recompensas nuevas de momento. Falta que lo decidan los tres. Visto al mirar lo de Marc (solo lectura): la publicación de su web falló en GitHub y la base real ya tiene su SQL; avisado, sin tocar nada.
+**Archivos:** docs/ESTUDIO_CLAUSULAZOS.md, CLAUDE.md, mensajes/para-marc.md, registro/quintana.md.

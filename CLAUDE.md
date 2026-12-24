@@ -110,7 +110,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 - **Se juega por ligas (Marc, 24/12; cambia lo del 22/12):** mercado (`market_days.league_id`, `ensure_market(liga)`), pujas (`bids.league_id`, un ganador por liga), ofertas y copias son de cada liga privada. La general es solo la clasificación de todos: ya no hay `in_general` ni `set_general`.
 - Una liga por persona (`participants.league_id`) y obligatoria para jugar. `register` ya no da equipo: lo hace `start_team` desde `create_league` y `join_league`. Al salir (`drop_from_league`) se queda sin equipo y con el saldo inicial. `team_since` marca desde cuándo cuenta su dinero. `round_lineups` y `round_results` guardan la liga con la que se jugó.
 - Copias por jugador: 1 de cada 3 de su liga, mínimo 2 (`copies_cap(liga)`, `copies_of(jugador, liga)`). Porra: 0,2 M + 0,3 M, solo dinero.
-- **Aplazado, no hacer todavía:** banquillo; clausulazos y recompensas por victorias y clasificación.
+- **Aplazado, no hacer todavía:** banquillo; clausulazos y recompensas por victorias y clasificación. De los clausulazos hay una propuesta sin aprobar en `docs/ESTUDIO_CLAUSULAZOS.md` (Quintana, 24/12).
 - **`matches.result` lleva siempre primero nuestros puntos**, también fuera de casa.
 
 **Economía (como en el prototipo)**
