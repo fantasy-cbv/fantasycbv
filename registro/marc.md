@@ -475,3 +475,8 @@
 **Pide:** Poner la voz real de Quintana en el vídeo de la nueva app.
 **Hecho:** Versión 5 del vídeo con sus cinco frases. Ya son las tres voces definitivas: Quintana y Pol grabados por ellos, y la de Marc como estaba. Falta el enlace del canal de WhatsApp para publicarlo al lado.
 **Archivos:** `registro/marc.md` (el vídeo está fuera del repo)
+
+## 2026-12-24 17:28
+**Pide:** El logo de la app se ve fatal y la voz de Quintana se satura en el vídeo.
+**Hecho:** Escudo redibujado en vectorial, calcado del anterior (medía 150 px), y puesto en la app (portada, cabecera e iconos) y en el vídeo. Vídeo v6: reconstruida la sílaba que Quintana grabó saturada («Montas»), su frase igualada con las demás y menos limitador en la mezcla.
+**Archivos:** `web/escudo.png`, `web/icon-192.png`, `web/icon-512.png`, `web/apple-touch-icon.png`, `docs/escudo.svg`, `CLAUDE.md`, `registro/marc.md`
