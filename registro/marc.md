@@ -480,3 +480,8 @@
 **Pide:** El logo de la app se ve fatal y la voz de Quintana se satura en el vídeo.
 **Hecho:** Escudo redibujado en vectorial, calcado del anterior (medía 150 px), y puesto en la app (portada, cabecera e iconos) y en el vídeo. Vídeo v6: reconstruida la sílaba que Quintana grabó saturada («Montas»), su frase igualada con las demás y menos limitador en la mezcla.
 **Archivos:** `web/escudo.png`, `web/icon-192.png`, `web/icon-512.png`, `web/apple-touch-icon.png`, `docs/escudo.svg`, `CLAUDE.md`, `registro/marc.md`
+
+## 2026-12-24 18:18
+**Pide:** Coger el control de su WhatsApp y configurar el canal.
+**Hecho:** Visto el canal «FANTASY CBV» (ya creado, sin descripción ni publicaciones). Preparadas la foto con el escudo, el nombre y la descripción; pendiente del visto bueno de Marc antes de cambiar nada. Leídos los cambios de Quintana del 24/12.
+**Archivos:** `mensajes/para-marc.md`, `registro/marc.md`
