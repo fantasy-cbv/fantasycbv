@@ -228,3 +228,8 @@
 **Pide:** en el mercado, que cada jugador muestre cuántas copias quedan y cuánta gente ha pujado por él; que el aviso de «La jornada se cierra en…» solo salga en Mi quinteto y sin los botones «Recordármelo» y «Avisar al grupo».
 **Hecho:** «Quedan 2» pasa debajo del jugador, junto a «Han pujado 2 personas» (solo si hay pujas; ni quién ni cuánto, y solo de su liga). Lo da `me_extra` en `market_bids` (`07`). Al entrar en el mercado se traen las pujas recientes. El aviso se ha quitado de Mercado y de Partidos y porra, y los dos botones, de la app. Textos de Reglas y especificación al día. Probado en una copia local con la prueba del 29/12 en marcha (pujar, cambiar, retirar, otra liga, 375 y 320 px); repetir `07` no cambia ningún dato. **Pendiente: ejecutar `07` en la base real**, a falta del permiso de Quintana; hasta entonces no sale cuánta gente ha pujado.
 **Archivos:** web/app.js, web/styles.css, supabase/07_pujas_ligas_y_mas.sql, docs/ESPECIFICACION.md, registro/quintana.md.
+
+## 2026-12-29 17:54
+**Pide:** aplicar el cambio de las pujas en la base real; y que Supabase se use siempre por el MCP, sin abrir Chrome.
+**Hecho:** ejecutado `supabase/07_pujas_ligas_y_mas.sql` completo en la base real (commit 46323bf). Saldos, quintetos, pujas, movimientos, mercado, jornadas, ajustes, permisos y el resto de funciones, idénticos antes y después; siguen `admin_participant_detail` y `find_players_for_name`. Las 2 pujas abiertas ya se cuentan. No visto en pantalla con una cuenta real. La prueba del 29/12 sigue en marcha.
+**Archivos:** registro/quintana.md.
