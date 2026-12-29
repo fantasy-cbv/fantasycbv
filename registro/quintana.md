@@ -213,3 +213,8 @@
 **Ojo:** mientras dure la prueba, no cambiar `season_start` ni ejecutar «empezar de cero». Se deshace con `2026-12-29_prueba_terminar.sql`, antes del 4/1.
 **Cloudflare:** añadido `publicar.sh`, que marca la versión como la Action (Build command `bash publicar.sh`, carpeta `web`). GitHub Pages sigue igual; el repositorio no se pone en privado hasta que el sitio nuevo funcione.
 **Archivos:** publicar.sh, registro/quintana.md.
+
+## 2026-12-29 17:29
+**Pide:** seguir las instrucciones oficiales de Cloudflare para preparar Claude (developers.cloudflare.com/agent-setup/prompt.md).
+**Hecho:** instalado en el ordenador de Quintana el complemento oficial `cloudflare@cloudflare` (guías y conexión con Cloudflare). La conexión espera a que Quintana la autorice en el navegador. No se ha instalado el programa opcional `cf`. El sitio en Cloudflare Pages todavía no está creado.
+**Archivos:** registro/quintana.md.
