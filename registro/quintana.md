@@ -250,3 +250,9 @@
 **Hecho:** la app reservaba el hueco a otra puja abierta. Ahora un hueco vale para varias pujas y ofertas a la vez: se lo queda la primera que salga, las que no quepan no salen adelante ni se pagan, y la ventana lo avisa. El dinero se sigue reservando igual. Cambia `check_purchase` (`07`) y `bidSheet`. Probado en una copia local con ese mismo caso, en los dos órdenes (oferta antes que la puja y al revés) y con dos pujas para un hueco.
 **Base real:** aplicada solo `check_purchase`, tal como está en 73176d4, con permiso de Quintana (otra excepción puntual a la norma de los archivos completos): el resto de funciones ya era idéntico a GitHub y sigue igual.
 **Archivos:** supabase/07_pujas_ligas_y_mas.sql, web/app.js, web/styles.css, docs/ESPECIFICACION.md.
+
+## 2026-12-29 18:25
+**Pide:** para la prueba de hoy, que los tres tengan un quinteto de 5 jugadoras que jueguen el partido de esta noche.
+**Hecho:** aplicado en la base real `supabase/una_vez/2026-12-29_prueba_quintetos.sql` completo (commit dd2e8d6). Quintana: Martina, Claudia (C), Noa, Irene y Montsant. Marc: Laia, Belén, Lidia, Montsant (C) y Sara. Pol: Paula, Gemma, Edurne, Martina y Judit (C). Se conservan las que ya tenían y su capitán; equipos de 20,7, 20,8 y 20,4 M; saldos, pujas, ofertas y porras, sin tocar. Ensayado en una copia local: cierre, acta, puntos y deshacer la prueba, que devuelve los quintetos del principio.
+**Pendiente:** tras el partido, resultado y acta, puntuar, y `2026-12-29_prueba_terminar.sql` antes del 4/1.
+**Archivos:** supabase/una_vez/2026-12-29_prueba_quintetos.sql.
