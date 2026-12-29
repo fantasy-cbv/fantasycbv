@@ -99,7 +99,7 @@ $$;
 -- Comprueba que puede pujar u ofrecer eso, contando todo lo que ya tiene abierto
 create or replace function check_purchase(p participants, p_player int, p_amount numeric, p_drop int) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_name text; v_val numeric; v_holes int; v_used int; v_free numeric;
+declare v_name text; v_val numeric; v_free numeric;
 begin
   if p.is_admin then raise exception 'La cuenta de administrador no juega.'; end if;
   if p.league_id is null then raise exception 'Para jugar, primero entra en una liga o crea la tuya.'; end if;
@@ -123,11 +123,10 @@ begin
       raise exception 'A % ya lo vendes en otra puja u oferta: elige a otro.', (select display_name from players where id = p_drop);
     end if;
   else
-    v_holes := 5 - (select count(*) from lineup where participant_id = p.id);
-    v_used := (select count(*) from bids where participant_id = p.id and status = 'abierta' and drop_player is null)
-            + (select count(*) from offers where buyer = p.id and status = 'abierta' and expires_at > now() and drop_player is null);
-    if v_used >= v_holes then
-      raise exception 'No te queda sitio: elige a quién vendes si te lo llevas.';
+    -- Un hueco vale para varias pujas y ofertas a la vez (Quintana, 29/12): se lo queda la primera que salga y
+    -- sign_player no deja entrar a las que ya no caben
+    if (select count(*) from lineup where participant_id = p.id) >= 5 then
+      raise exception 'Tienes el quinteto lleno: elige a quién vendes si te lo llevas.';
     end if;
   end if;
 

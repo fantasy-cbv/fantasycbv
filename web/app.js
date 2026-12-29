@@ -417,10 +417,11 @@
     const back = old ? Math.max(0, Number(old.amount) - (old.drop ? value(old.drop) : 0)) : 0;
     const free = Number(me.free) + back;
     const open = [...me.bids, ...me.offers_out.filter((o) => o.status === 'abierta')].filter((x) => x !== old);
-    const holes = 5 - me.lineup.length - open.filter((x) => !x.drop).length;
+    // Un hueco vale para varias pujas y ofertas a la vez: se lo queda la primera que salga (Quintana, 29/12)
+    const holes = 5 - me.lineup.length, wait = open.filter((x) => !x.drop), shared = holes > 0 && wait.length >= holes;
     const drops = me.lineup.filter((l) => !open.some((x) => x.drop === l.player_id) && !(seller && l.sell_locked));
     const max = seller ? v * Number(S.settings.offer_max || 2) : Infinity;
-    const sel = old ? (old.drop || '') : holes > 0 ? '' : null;
+    const sel = (old && old.drop) || (holes > 0 ? '' : null);
     openSheet(`<div class="phead">${avatar(p)}<div><h2>${seller ? 'Oferta' : 'Pujar'} por ${esc(p.display_name)}${badge(p)}</h2>
         <div class="sub"><span>Vale ${esc(fmtM(v))}</span><span>Te quedan ${esc(fmtM2(free))} libres</span></div></div></div>
       <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Los demás ven cuánta gente puja, pero no quién ni cuánto. A las 12:00 se lo lleva la más alta de tu liga; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
@@ -432,6 +433,7 @@
       <label for="bid-d">${holes > 0 ? 'Si te lo llevas, ¿a quién vendes?' : 'Tienes el quinteto lleno: si te lo llevas, ¿a quién vendes?'}</label>
       <select id="bid-d">${sel === null ? '<option value="none" selected>Elige a alguien…</option>' : ''}${holes > 0 ? `<option value="" ${sel === '' ? 'selected' : ''}>A nadie: tengo hueco</option>` : ''}
         ${drops.map((l) => `<option value="${l.player_id}" ${sel === l.player_id ? 'selected' : ''}>${esc(pName(l.player_id))} (cobras ${esc(fmtM(value(l.player_id)))})</option>`).join('')}</select>
+      ${shared ? `<p class="notice warn" id="bid-h">${holes === 1 ? 'Ese hueco también lo espera' : 'Esos huecos también los espera'} lo que tienes abierto por ${wait.map((x) => `<b>${esc(pName(x.player_id))}</b>`).join(', ')}. Se lo queda quien salga primero; lo que ya no quepa no sale adelante y no lo pagas.</p>` : ''}
       <p class="small" id="bid-t"></p><p class="err" id="bid-e" hidden></p>
       <div class="row end">${old ? `<button class="btn line" id="bid-x">Retirar</button>` : ''}<button class="btn primary" id="bid-ok">${old ? 'Cambiar' : seller ? 'Enviar oferta' : 'Pujar'}</button></div>`);
     const inp = $('#bid-a'), dr = $('#bid-d'), ok = $('#bid-ok');
@@ -449,6 +451,7 @@
       // tocar un botón apagado no hacía nada y el doble toque acababa en zoom)
       ok.disabled = !!e;
       dr.classList.toggle('need', d == null);
+      if ($('#bid-h')) $('#bid-h').hidden = !!d;
       // No se puede bajar de su valor ni pasar del máximo de una oferta
       $$('[data-add]').forEach((b) => { const x = Number(b.dataset.add); b.disabled = a != null && (x < 0 ? a <= v + 1e-9 : a >= max - 1e-9); });
       return { a, d };

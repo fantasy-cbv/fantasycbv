@@ -530,6 +530,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--hielo); font
 .ph-court { margin: 0 -6px 0; }
 .ph-court .court { max-width: 400px; }
 .offer-list { margin-top: 8px; }
+#bid-h { margin: 10px 0; }
 .offer-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .offer-nm { flex: 1; display: grid; line-height: 1.25; }
 .offer-nm span { font-size: 14px; color: var(--muted); }
