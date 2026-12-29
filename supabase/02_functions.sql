@@ -413,7 +413,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Clasificación y quintetos de los demás (solo jornadas ya bloqueadas)
+-- Clasificación y quintetos de los demás. Desde el 29/12 (Quintana) también se ve el que tienen guardado ahora
 -- ---------------------------------------------------------------------
 -- p_league null = la general: todo el club, con todos sus puntos. Si no, los de esa liga privada, con los
 -- puntos hechos en ella.
@@ -448,6 +448,10 @@ begin
     'round_id', v_round,
     'lineup', coalesce((select json_agg(json_build_object('slot', slot, 'player_id', player_id, 'captain', captain) order by slot)
                  from round_lineups where round_id = v_round and participant_id = p_id), '[]'::json),
+    -- Su quinteto guardado ahora mismo, con los huecos: por estos jugadores se le pueden hacer ofertas
+    'now', (select json_agg(json_build_object('slot', s.slot, 'player_id', l.player_id, 'captain', coalesce(l.captain, false)) order by s.slot)
+              from generate_series(1, 5) as s(slot)
+              left join lineup l on l.participant_id = p_id and l.slot = s.slot),
     'achievements', achievements_json(p_id));
 end $$;
 

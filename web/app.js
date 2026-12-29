@@ -1467,7 +1467,7 @@
       return `<h1>Clasificación</h1>${seg}<p class="loading">Cargando…</p>`;
     }
     return `<h1>Clasificación</h1>${seg}
-      <p class="lead">Todo el club, juegue en la liga que juegue. Toca a un participante para ver su quinteto en la última jornada cerrada.</p>
+      <p class="lead">Todo el club, juegue en la liga que juegue. Toca a un participante para ver su quinteto.</p>
       ${rankRows(S.ranking)}`;
   }
   // Ficha de un participante: su puesto, su quinteto sobre la pista, ofertas, logros y sus jornadas en barras
@@ -1481,7 +1481,10 @@
       const pts = res.map((x) => Number(x.points)), total = pts.reduce((a, b) => a + b, 0);
       const best = pts.length ? Math.max(...pts) : null, last = res.length ? res[res.length - 1] : null;
       const lineup = [...(d.lineup || [])].sort((a, b) => (a.slot || 0) - (b.slot || 0)).map((l, i) => ({ ...l, slot: l.slot || i + 1 }));
-      const offers = lineup.filter((l) => canOffer(l.player_id));
+      // Con la jornada en juego puntúa el quinteto cerrado; si no, se enseña el que tiene guardado ahora
+      const cur = d.now || [], team = cur.some((l) => l.player_id), playing = !!r && r.status === 'pending' && (nextRound() || {}).id === r.id && new Date(r.lock_at).getTime() <= now();
+      const ids = (l) => l.map((x) => x.player_id || 0).sort().join(), moved = playing && ids(cur) !== ids(lineup);
+      const offers = cur.filter((l) => canOffer(l.player_id));
       const top = Math.max(1, ...pts.map((v) => Math.abs(v)));
       const medal = rk >= 0 && rk < 3 && total > 0 ? ` m${rk + 1}` : '';
       const me = S.me && id === S.me.id;
@@ -1492,12 +1495,12 @@
           <div class="stat"><b>${last ? esc(fmtN(last.points)) : '—'}</b><span>Última</span></div>
           <div class="stat"><b>${best != null ? esc(fmtN(best)) : '—'}</b><span>Mejor</span></div>
           <div class="stat"><b>${pts.length ? esc(fmtN(Math.round(10 * total / pts.length) / 10)) : '—'}</b><span>Media</span></div></div>
-        ${r ? `<h3 class="ph-h">Su quinteto en la jornada ${esc(r.number)}</h3>
-          <div class="ideal-court ph-court">${courtHtml(lineup, true, (x, p) => `${fmtM(value(p.id))}`)}</div>
+        ${playing || team ? `<h3 class="ph-h">${playing ? `Su quinteto en la jornada ${esc(r.number)}` : 'Su quinteto ahora'}</h3>
+          <div class="ideal-court ph-court">${courtHtml(playing ? lineup : cur, true, (x, p) => `${fmtM(value(p.id))}`)}</div>
           <p class="hint">Toca a un jugador para ver su ficha.</p>
-          ${offers.length ? `<div class="offer-list"><h3 class="ph-h">¿Te interesa alguno? Hazle una oferta</h3>${offers.map((l) => { const p = S.players.get(l.player_id);
+          ${offers.length ? `<div class="offer-list"><h3 class="ph-h">¿Te interesa alguno? Hazle una oferta</h3>${moved ? '<p class="small muted">Estos son los que tiene ahora: ha hecho cambios para la jornada siguiente.</p>' : ''}${offers.map((l) => { const p = S.players.get(l.player_id);
             return `<div class="offer-row">${avatar(p, 'xs')}<span class="offer-nm"><b>${esc(p.display_name)}</b><span>Vale ${esc(fmtM(value(p.id)))}</span></span><button class="btn line small" data-offer-for="${p.id}">Ofrecer</button></div>`; }).join('')}</div>` : ''}`
-          : '<p class="muted">Su quinteto se verá cuando llegue el cierre de la primera jornada.</p>'}
+          : '<p class="muted">Ahora mismo no tiene jugadores.</p>'}
         <h3 class="ph-h">Logros</h3>${achHtml(d.achievements)}
         ${S.me && S.me.league && S.me.league.mine && id !== S.me.id && (S.league || []).some((x) => x.id === id) ? '<button class="btn line small" id="lg-kick" style="margin-bottom:14px">Sacar de mi liga</button>' : ''}
         <h3 class="ph-h">Jornada a jornada</h3>
@@ -1532,7 +1535,7 @@
         <details class="rule"><summary>2. Quinteto y capitán</summary><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p></details>
         <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar en cada liga, los mismos para todos sus miembros. Solo compites con la gente de tu liga. Pujas desde su valor, sin que nadie vea quién ni cuánto (solo cuánta gente ha pujado), y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
         <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} personas de tu liga, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me && S.me.copies_cap ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Las otras ligas no cuentan. Quien ya no tiene copias libres no sale en el mercado, y tampoco los equipos que ya han acabado su liga. Nadie puede tener dos veces al mismo.</p></details>
-        <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación de tu liga, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p></details>
+        <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación de tu liga, toca a alguien para ver el quinteto que tiene ahora y ofrécele dinero por cualquiera de sus jugadores, en cualquier momento: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar. Con la jornada en juego, el cambio vale para la siguiente.</p></details>
         <details class="rule"><summary>4. Lo fichado hoy no se vende hoy</summary><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p></details>
         <details class="rule"><summary>5. Guardar plantilla</summary><p>Ningún cambio cuenta hasta que pulsas «Guardar plantilla». Al cerrarse la jornada cuenta la última plantilla guardada.</p></details>
         <details class="rule"><summary>6. Jornadas y cierre</summary><p>Cada jornada del juego junta los partidos del club de una semana, de lunes a domingo, aunque cada categoría vaya por una jornada distinta de su liga. Si un equipo descansa, sus jugadores suman 0. Si juega dos veces, cuentan los dos partidos.</p><p>${esc(s.lock_hours)} horas antes del primer partido se cierra la jornada: puntúa el quinteto que tengas guardado en ese momento, con su capitán. Puedes seguir fichando, vendiendo y moviendo jugadores, pero esos cambios ya valen para la jornada siguiente. Quien entra en su primera liga con la jornada en juego recibe sus 5 jugadores, que cuentan para esa jornada.</p></details>

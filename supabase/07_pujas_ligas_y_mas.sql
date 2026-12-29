@@ -207,12 +207,12 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Ofertas entre participantes de una misma liga. Solo por jugadores que se le vieron en el último quinteto cerrado:
--- así ofrecer no sirve para averiguar el quinteto que está preparando.
+-- Ofertas entre participantes de una misma liga, en cualquier momento, por los jugadores que tiene ahora
+-- (Quintana, 29/12; antes, solo por los del último quinteto cerrado). Con la jornada en juego valen para la siguiente.
 -- ---------------------------------------------------------------------
 create or replace function make_offer(p_token uuid, p_seller uuid, p_player int, p_amount numeric, p_drop int default null) returns json
 language plpgsql security definer set search_path = public as $$
-declare p participants; v_amount numeric := round(p_amount, 2); v_round int; v_val numeric; v_drop lineup;
+declare p participants; v_amount numeric := round(p_amount, 2); v_val numeric; v_drop lineup;
 begin
   p := auth(p_token);
   perform ensure_snapshots();
@@ -222,10 +222,8 @@ begin
   if not exists (select 1 from participants where id = p_seller and league_id = p.league_id) then
     raise exception 'Solo puedes hacer ofertas a gente de tu liga.';
   end if;
-  select rl.round_id into v_round from round_lineups rl join rounds r on r.id = rl.round_id
-   where rl.participant_id = p_seller and rl.league_id = p.league_id order by r.week_start desc limit 1;
-  if not exists (select 1 from round_lineups where round_id = v_round and participant_id = p_seller and player_id = p_player) then
-    raise exception 'Solo puedes ofrecer por jugadores de su último quinteto cerrado.';
+  if not exists (select 1 from lineup where participant_id = p_seller and player_id = p_player) then
+    raise exception 'Ya no tiene a ese jugador: vuelve a abrir su quinteto.';
   end if;
   update offers set status = 'retirada', answered_at = now()
    where buyer = p.id and seller = p_seller and player_id = p_player and status = 'abierta';

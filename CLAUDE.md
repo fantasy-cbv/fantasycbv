@@ -81,7 +81,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 **Plantilla y mercado**
 - **Botón «Guardar plantilla»:** NADA se guarda solo. Ventas, posiciones y capitán son un borrador hasta guardar. Si sales sin guardar, aviso y se descarta. Al cerrarse la jornada cuenta la última plantilla guardada. Ellos rechazaron expresamente el guardado automático del prototipo.
 - **Sin botón «Reiniciar mi equipo»:** lo rechazaron expresamente.
-- **Clasificación compartida (nueva):** los quintetos de los demás solo se ven a partir de la foto del bloqueo.
+- **Clasificación compartida (nueva):** el quinteto guardado de los demás se ve siempre, con capitán y posiciones, y se le pueden hacer ofertas en cualquier momento (Quintana, 29/12; antes, solo a partir de la foto del bloqueo). El borrador sin guardar no se ve.
 
 **Puntuación (aprobada)**
 

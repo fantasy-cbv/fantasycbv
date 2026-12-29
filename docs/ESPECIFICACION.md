@@ -69,7 +69,7 @@ Las reglas son las del prototipo de Muse, sin cambios.
 - **Pujas:** cerradas: cada jugador del mercado muestra cuántas copias quedan y cuánta gente ha pujado hoy por él, pero no quién ni cuánto (Quintana, 29/12). Desde el valor del jugador. Se cambian o retiran hasta las 12:00. Gana la más alta; con empate, quien pujó antes. Quien pierde no paga nada y ve por cuánto se fue, pero no quién se lo llevó. Si a quien gana ya no le llega o no tiene sitio, pasa a la siguiente. Si nadie puja, no pasa nada.
 - **Sitio:** con el quinteto completo se elige al pujar a quién se vende si se gana. No se puede pujar más de lo que se tiene contando todas las pujas y ofertas abiertas (se descuenta lo que se cobraría por quien se vende).
 - **Copias:** dentro de cada liga, un jugador lo tiene como mucho 1 de cada 3 miembros, redondeando hacia arriba y nunca menos de 2. Hasta 6 personas son 2; de 7 a 9, 3; de 10 a 12, 4. Las otras ligas no cuentan. Con 4 fijas, a partir de unos 16-18 participantes no quedaban jugadores para el reparto inicial. Los agotados no salen en el mercado. Editable en Ajustes.
-- **Ofertas:** dinero a otro participante de la misma liga por un jugador de su último quinteto cerrado (el que ya es público), entre 1 y 2 veces su valor, para que no sirvan para pasarse dinero. 48 horas para aceptar o rechazar.
+- **Ofertas:** dinero a otro participante de la misma liga por cualquiera de los jugadores que tiene ahora, en cualquier momento (Quintana, 29/12; antes, solo por los del último quinteto cerrado), entre 1 y 2 veces su valor, para que no sirvan para pasarse dinero. 48 horas para aceptar o rechazar.
 - **Ligas privadas:** una por participante, con código de invitación, y obligatoria para jugar. Así nadie suma en la general por varios equipos.
 - **Cambiar de liga:** al salir se pierden el equipo y el saldo, y en la nueva se empieza con otro equipo y 10 M. Los puntos hechos siguen en la general; en la liga nueva se cuenta desde 0. En cada jornada puntúa un solo equipo, el que se tenía al cierre, y el premio en dinero no pasa al equipo nuevo. Salir y volver a entrar no sirve para buscar un reparto mejor.
 - **General del club:** clasificación con los puntos de todos. Sin mercado, pujas ni límite: dos personas de ligas distintas pueden tener el mismo quinteto. Salen todos, no se elige.
@@ -137,7 +137,7 @@ La app tiene una pantalla de entrada y 6 pestañas en una barra inferior: las 5 
 - **Mercado:** aviso del cierre de la jornada, cuenta atrás hasta la renovación de las 12:00, saldo, buscador entre los 7 de hoy y una tarjeta por jugador. El botón cambia según el caso: «Pujar desde X M», «Has pujado X M», «En tu equipo», «Quinteto completo: vende a alguien», «Saldo insuficiente» o «Eres tú» (en la tarjeta del propio participante).
 - **Partidos:** partidos de la próxima jornada de los 3 equipos: categoría y liga, número de jornada, casa o fuera, rival, fecha, hora y pabellón. Debajo, resultados de la jornada anterior.
 - **Jugadores:** los jugadores de los 3 equipos, solo para consultar. Buscador, filtros por equipo, orden por media, puntos o nombre. Cada uno con estado, puntos totales y últimos 5 partidos en colores.
-- **Clasificación (nueva):** todos los participantes ordenados por puntos totales, con los puntos de la última jornada y el valor del equipo. Tocar a un participante muestra su quinteto actual (salvo antes del bloqueo, si se decide ocultarlo).
+- **Clasificación (nueva):** todos los participantes ordenados por puntos totales, con los puntos de la última jornada y el valor del equipo. Tocar a un participante muestra su quinteto actual, también antes del bloqueo.
 - **Reglas:** regla principal destacada, «Cómo funciona, paso a paso» en 6 pasos, todas las reglas y la tabla de puntuación.
 - **Colores de las notas:** azul 10 o más, verde de 6 a 9, naranja de 1 a 5, gris 0 y rojo negativo.
 
@@ -227,7 +227,7 @@ La app se puede empezar a construir sin estos puntos; se cierran a medida que ll
 - [ ] Fotos del Júnior femenino, que las facilita el club (Basquet Hero no tiene ese equipo).
 - [ ] Comprobar cómo entran los participantes de fuera y hacer la prueba de la sesión recordada (tabla de abajo).
 - [ ] Comprobar que la tarea programada puede leer Basquet Hero y escribir en la app.
-- [ ] Decidir si los quintetos de los demás se ven en Clasificación antes del bloqueo o solo después.
+- [x] Los quintetos de los demás se ven siempre en Clasificación, con capitán y posiciones, también antes del bloqueo (Quintana, 29/12). Se ve lo guardado, no el borrador.
 - [ ] Administración: cuenta aparte «Admin Fantasy» (decidido el 18/12; antes eran David Quintana y Pol Roldan).
 - [ ] Copiar del prototipo de Muse la última versión de nombres y fotos de cada jugador (ha habido cambios, como «Belén» y la foto de Judit Fernández).
 - [x] PIN de 4 cifras (decidido).
