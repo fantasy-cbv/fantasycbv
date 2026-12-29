@@ -233,3 +233,8 @@
 **Pide:** aplicar el cambio de las pujas en la base real; y que Supabase se use siempre por el MCP, sin abrir Chrome.
 **Hecho:** ejecutado `supabase/07_pujas_ligas_y_mas.sql` completo en la base real (commit 46323bf). Saldos, quintetos, pujas, movimientos, mercado, jornadas, ajustes, permisos y el resto de funciones, idénticos antes y después; siguen `admin_participant_detail` y `find_players_for_name`. Las 2 pujas abiertas ya se cuentan. No visto en pantalla con una cuenta real. La prueba del 29/12 sigue en marcha.
 **Archivos:** registro/quintana.md.
+
+## 2026-12-29 17:57
+**Pide:** cómo se hace una oferta por un jugador de otro participante.
+**Hecho:** explicado: Clasificación → tocar a la persona → «Ofrecer». No sale hasta que se cierra una jornada (hoy, 20:30), porque solo se puede ofrecer por jugadores del último quinteto cerrado. Sin cambios en la app.
+**Archivos:** ninguno.
