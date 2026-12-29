@@ -218,3 +218,8 @@
 **Pide:** seguir las instrucciones oficiales de Cloudflare para preparar Claude (developers.cloudflare.com/agent-setup/prompt.md).
 **Hecho:** instalado en el ordenador de Quintana el complemento oficial `cloudflare@cloudflare` (guías y conexión con Cloudflare). La conexión espera a que Quintana la autorice en el navegador. No se ha instalado el programa opcional `cf`. El sitio en Cloudflare Pages todavía no está creado.
 **Archivos:** registro/quintana.md.
+
+## 2026-12-29 17:37
+**Pide:** crear el sitio en Cloudflare Pages.
+**Hecho:** creado `quinteto-cbv` → https://quinteto-cbv.pages.dev, en la cuenta de Cloudflare de la liga. La aplicación oficial de Cloudflare está instalada en la organización solo para `fantasycbv` (lee y escribe código, publicaciones y administración de ese repositorio; Quintana lo aceptó sabiéndolo). Comprobado: archivos iguales a los de GitHub, los documentos internos no se ven, entrada bien a 375 px y lee la base real. No probado con una cuenta dentro. GitHub Pages sigue igual y el repositorio sigue público.
+**Archivos:** CLAUDE.md, registro/quintana.md.

@@ -74,6 +74,7 @@ Esta parte resume la conversación en Claude (chat) en la que Quintana diseñó 
 
 **Plataforma**
 - Web independiente: Supabase (base de datos y funciones), GitHub Pages (web estática, carpeta `web/`, publicada por la Action `publicar-web.yml`; decidido por Marc el 18/12 en lugar de Vercel) y GitHub Actions (importación semanal). Las rutas de la web son relativas porque Pages la sirve en `/fantasycbv/`. Se descartó alojarla como artefacto de Claude porque obligaba a cada participante a tener cuenta de Claude y ser editor.
+- **Cloudflare Pages (Quintana, 29/12):** la web también se publica en https://quinteto-cbv.pages.dev, con la cuenta de Cloudflare de la liga. Se publica sola con cada subida a `main` (comando `bash publicar.sh`, carpeta `web`). Es gratis y admite el repositorio en privado; GitHub Pages, no. GitHub Pages sigue activo hasta que se decida el cambio: no pongas el repositorio en privado antes, porque el enlace antiguo dejaría de funcionar.
 - Entrada con **nombre + primer apellido + PIN de 4 cifras**. El dispositivo recuerda la sesión (token en localStorage). En otro dispositivo se entra con nombre y PIN. Bloqueo de 15 minutos tras 5 intentos fallidos. Los administradores pueden cambiar un PIN.
 - **Administración (cambio de Marc, 18/12):** una sola cuenta, **«Admin Fantasy»** (`settings.admins = ["admin fantasy"]`), que no juega: sin quinteto ni mercado, fuera de la clasificación y de las jornadas. Marc, Quintana y Pol juegan con cuentas normales. Para aplicarlo en una base ya creada: `supabase/04_admin_aparte.sql`.
 
