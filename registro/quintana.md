@@ -238,3 +238,9 @@
 **Pide:** cómo se hace una oferta por un jugador de otro participante.
 **Hecho:** explicado: Clasificación → tocar a la persona → «Ofrecer». No sale hasta que se cierra una jornada (hoy, 20:30), porque solo se puede ofrecer por jugadores del último quinteto cerrado. Sin cambios en la app.
 **Archivos:** ninguno.
+
+## 2026-12-29 18:07
+**Pide:** ver el quinteto de los demás y hacerles ofertas en cualquier momento, no solo con la jornada cerrada.
+**Hecho:** decidido por Quintana (cambia la regla que aprobaron los tres): el quinteto guardado de los demás se ve siempre en Clasificación, también con capitán, y se puede ofrecer por cualquiera de sus jugadores. `get_participant` (`02`) devuelve `now` y `make_offer` (`07`) mira el quinteto actual. Con la jornada en juego, la ficha enseña el quinteto que puntúa y debajo los que tiene ahora; el trato vale para la siguiente. Probado en una copia local (ofrecer, aceptar, rechazar, antes y después del cierre, recién fichados, y deshacer la prueba con tratos hechos).
+**Base real:** aplicadas solo esas dos funciones, tal como están en c061d11. Es una excepción a la norma de los archivos completos, aceptada por Quintana solo para esta vez: antes se comprobó que todas las demás funciones eran idénticas a GitHub, y después siguen igual.
+**Archivos:** supabase/02_functions.sql, supabase/07_pujas_ligas_y_mas.sql, web/app.js, docs/ESPECIFICACION.md, CLAUDE.md.
