@@ -240,6 +240,7 @@
   }
   // Hay una jornada en juego: su quinteto ya está cerrado y los cambios valen para la siguiente
   const isLocked = () => !!(S.me && S.me.locked_round);
+  // Solo sale en Mi quinteto (Quintana, 29/12)
   function lockNotice() {
     const r = nextRound();
     if (!r) return '';
@@ -250,8 +251,7 @@
     }
     const soon = new Date(r.lock_at).getTime() - now() < 24 * 3.6e6;
     return `<details class="clock${soon ? ' is-locked' : ''}"${soon ? ' open' : ''}><summary><span>La jornada ${esc(r.number)} se cierra en</span><b>${esc(countdown(r.lock_at))}</b></summary>
-      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>${r.lock_override ? '' : `, ${esc(S.settings.lock_hours)} horas antes del primer partido`}. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p>
-      <div class="row clock-acts"><button class="btn ghost small" data-remind>Recordármelo</button><button class="btn ghost small" data-sharelock>Avisar al grupo</button></div></details>`;
+      <p>Puntúa el quinteto que tengas guardado el <b>${esc(fmtTs(r.lock_at))}</b>${r.lock_override ? '' : `, ${esc(S.settings.lock_hours)} horas antes del primer partido`}. Después podrás seguir haciendo cambios, pero ya valdrán para la jornada siguiente.</p></details>`;
   }
   // Jugadores del quinteto que han dejado el club: se vendieron solos
   function retiredNotice() {
@@ -423,7 +423,7 @@
     const sel = old ? (old.drop || '') : holes > 0 ? '' : null;
     openSheet(`<div class="phead">${avatar(p)}<div><h2>${seller ? 'Oferta' : 'Pujar'} por ${esc(p.display_name)}${badge(p)}</h2>
         <div class="sub"><span>Vale ${esc(fmtM(v))}</span><span>Te quedan ${esc(fmtM2(free))} libres</span></div></div></div>
-      <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Nadie ve tu puja. A las 12:00 se lo lleva la más alta de tu liga; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
+      <p class="small muted">${seller ? `Se lo ofreces a ${esc(seller.name)}, que tiene 48 horas para aceptar o rechazar. Entre ${esc(fmtM(v))} y ${esc(fmtM(max))}.` : 'Los demás ven cuánta gente puja, pero no quién ni cuánto. A las 12:00 se lo lleva la más alta de tu liga; si empatáis, quien pujó antes. Si pierdes, no pagas nada.'}</p>
       <label for="bid-a">${seller ? '¿Cuánto ofreces?' : '¿Cuánto pujas?'} (en millones)</label>
       <input id="bid-a" class="bid-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(nf2.format(old ? old.amount : v).replace(/\./g, ''))}">
       <div class="bid-steps" role="group" aria-label="Subir o bajar la cantidad">
@@ -599,27 +599,12 @@
   }
 
   // ------------------------------------------------------------------
-  // Recordatorio del cierre y compartir
+  // Compartir y descargar
   // ------------------------------------------------------------------
   const appUrl = () => location.origin + location.pathname;
   async function shareText(text) {
     if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-  }
-  function shareLock() {
-    const r = nextRound(); if (!r) return;
-    const ms = S.matches.filter((m) => m.round_id === r.id && !m.postponed).map((m) => `• ${(S.teams.get(m.team) || {}).short || m.team} ${m.home ? 'vs' : 'en casa de'} ${m.rival || 'rival por confirmar'}`);
-    const out = [...S.players.values()].filter((p) => p.active && isAway(p)).map((p) => p.display_name);
-    shareText(`La jornada ${r.number} de Quinteto CB Vila-seca se cierra el ${fmtTs(r.lock_at)}. Guarda tu quinteto, elige capitán y haz la porra.\n${ms.join('\n')}${out.length ? `\nNo juegan: ${out.join(', ')}` : ''}\n${appUrl()}`);
-  }
-  // Un evento para el calendario del móvil, con dos avisos: 12 y 2 horas antes
-  function calendarLock() {
-    const r = nextRound(); if (!r) return;
-    const z = (t) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ''), end = new Date(r.lock_at).getTime();
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Quinteto CB Vila-seca//ES', 'BEGIN:VEVENT', `UID:cierre-${r.id}@fantasy-cbv`, `DTSTAMP:${z(now())}`, `DTSTART:${z(end - 9e5)}`, `DTEND:${z(end)}`,
-      `SUMMARY:Se cierra la jornada ${r.number} de Quinteto CBV`, `DESCRIPTION:Guarda tu quinteto y tu capitán: ${appUrl()}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre de la jornada de Quinteto CBV', 'TRIGGER:-PT12H', 'END:VALARM',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Cierre de la jornada de Quinteto CBV', 'TRIGGER:-PT2H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    download(new Blob([ics], { type: 'text/calendar' }), `cierre-jornada-${r.number}.ics`);
   }
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
@@ -1349,10 +1334,10 @@
     const list = ids.filter((id) => pName(id).toLowerCase().includes(q));
     return `<h1>Mercado</h1>${subNav([['mercado', 'Mercado de hoy'], ['jugadores', 'Todos los jugadores']], 'mercado')}
       <div class="stats two"><div class="stat main"><b>${esc(fmtM2(me.free))}</b><span>${Number(me.free) < Number(me.balance) ? `Libres (saldo ${esc(fmtM2(me.balance))})` : 'Tu saldo'}</span></div><div class="stat"><b id="mk-count">${esc(countdown(me.next_market))}</b><span>Para resolver las pujas</span></div></div>
-      ${ids.length ? `<ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Nadie ve tu puja.</li><li><b>A las 12:00</b> se lo lleva la puja más alta de tu liga.</li></ol>` : ''}
+      ${ids.length ? `<ol class="how"><li><b>Elige</b> a quien quieras de los ${ids.length} de hoy.</li><li><b>Puja</b> lo que quieras, desde su valor. Se ve cuántos pujan, no quién ni cuánto.</li><li><b>A las 12:00</b> se lo lleva la puja más alta de tu liga.</li></ol>` : ''}
       ${bidResultsHtml()}
       ${ids.length ? `<input class="search" id="mk-q" type="text" placeholder="Buscar entre los ${ids.length} de hoy" aria-label="Buscar en el mercado" value="${esc(S.flt.mq || '')}">` : ''}
-      ${lockNotice()}<div class="cards">
+      <div class="cards">
       ${list.map((id) => {
         const p = S.players.get(id), st = stat(id);
         let btn;
@@ -1361,11 +1346,12 @@
         else if (myBid(id)) btn = `<button class="btn line small bid-on" data-bid="${id}">Has pujado ${esc(fmtM2(myBid(id).amount))}. Cambiar</button>`;
         else if (me.market_left[id] === 0) btn = '<button class="btn line small" disabled>Agotado en tu liga</button>';
         else btn = `<button class="btn gold small" data-bid="${id}">Pujar desde ${esc(fmtM(st.value))}</button>`;
-        const left = me.market_left[id];
+        const left = me.market_left[id], nb = (me.market_bids || {})[id] || 0;
+        const info = [left > 0 ? `<b>${left === 1 ? 'Queda 1' : `Quedan ${esc(left)}`}</b>` : '', nb ? `<span>${nb === 1 ? 'Ha pujado 1 persona' : `Han pujado ${esc(nb)} personas`}</span>` : ''].filter(Boolean).join('');
         return `<div class="card pcard">${avatar(p, 'sm')}
           <div class="info" data-player="${id}"><div class="nm">${esc(p.display_name)}${badge(p)}</div>
-          ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(id)}</div>
-          <div class="val">${esc(fmtM(st.value))}${left > 0 ? `<small class="muted">${left === 1 ? 'Queda 1' : `Quedan ${esc(left)}`}</small>` : ''}</div><div class="acts">${btn}</div></div>`;
+          ${subline(p, st, `<span>${esc(fmtN(st.total))} puntos</span>`)}${chips(id)}${info ? `<div class="mk-left">${info}</div>` : ''}</div>
+          <div class="val">${esc(fmtM(st.value))}</div><div class="acts">${btn}</div></div>`;
       }).join('') || `<p class="muted">${ids.length ? 'No hay jugadores que coincidan.' : 'Hoy no sale nadie: a ningún jugador con copias libres le quedan partidos.'}</p>`}</div>`;
   }
   function countdown(ts) {
@@ -1399,7 +1385,6 @@
     const postponed = S.matches.filter((m) => m.postponed);
     return `<h1>Jornada</h1>${S.me && !S.me.is_admin ? subNav([['partidos', 'Partidos y porra'], ['jornada', 'Resultados']], 'partidos') : ''}
       <p class="lead">Estos son los que puntúan. Revisa tu quinteto y tu capitán antes del cierre.</p>
-      ${lockNotice()}
       ${r ? `<div class="card"><h2>Jornada ${esc(r.number)}</h2>${porraIntro(r)}${inRound(r.id).map(matchHtml).join('') || '<p class="muted">Sin partidos.</p>'}${porraIntro(r) ? '<button class="btn primary block" data-porra-save disabled>Guardar porra</button>' : ''}</div>` : '<div class="card"><p>No hay más jornadas en el calendario.</p></div>'}
       ${prev ? `<div class="card"><h2>Jornada anterior (${esc(prev.number)})</h2>${inRound(prev.id).map(matchHtml).join('')}</div>` : ''}
       ${later.length ? `<details class="adm"><summary>Próximas jornadas</summary><div>${later.map((x) => `<h3 style="margin-top:12px">Jornada ${esc(x.number)}</h3>${inRound(x.id).map(matchHtml).join('')}`).join('')}${later.some(porraIntro) ? '<button class="btn primary block" data-porra-save disabled style="margin-top:12px">Guardar porra</button>' : ''}</div></details>` : ''}
@@ -1545,7 +1530,7 @@
       <div class="card"><h2>Todas las reglas</h2><p class="small muted">Toca un apartado para leerlo.</p>
         <details class="rule"><summary>1. Al entrar</summary><p>5 jugadores al azar y ${esc(fmtN(s.start_balance))} M. En el reparto nunca salen estrellas (media de ${esc(fmtN(s.star_avg))} o más), lesionados, sancionados, quien apenas ha jugado, equipos que ya han acabado su liga ni tú mismo. El capitán inicial es el de mejor media. No hay forma de reiniciar el equipo.</p></details>
         <details class="rule"><summary>2. Quinteto y capitán</summary><p>5 jugadores en la pista. Tocando a dos los intercambias de posición. El capitán suma el doble y tiene que ser uno de tus jugadores. Cada posición vacía resta ${esc(Math.abs(s.empty_slot))} puntos en la jornada.</p></details>
-        <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar en cada liga, los mismos para todos sus miembros. Solo compites con la gente de tu liga. Pujas desde su valor, sin que nadie vea cuánto, y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
+        <details class="rule"><summary>3. Mercado y pujas</summary><p>Salen ${esc(s.market_size)} jugadores al azar en cada liga, los mismos para todos sus miembros. Solo compites con la gente de tu liga. Pujas desde su valor, sin que nadie vea quién ni cuánto (solo cuánta gente ha pujado), y puedes cambiar o retirar la puja hasta las ${esc(s.market_hour)}:00. A esa hora se lo lleva la más alta; si hay empate, quien pujó antes. Quien pierde no paga nada. No puedes pujar más de lo que tienes contando todas tus pujas y ofertas abiertas. Si tienes el quinteto completo, eliges a quién vendes si ganas. Vender siempre te da el valor del jugador.</p></details>
         <details class="rule"><summary>Cuántos pueden tener al mismo jugador</summary><p>Como mucho 1 de cada ${esc(fmtN(s.copies_share))} personas de tu liga, y nunca menos de ${esc(fmtN(s.copies_min))}${S.me && S.me.copies_cap ? `: ahora mismo, ${esc(S.me.copies_cap)}` : ''}. Las otras ligas no cuentan. Quien ya no tiene copias libres no sale en el mercado, y tampoco los equipos que ya han acabado su liga. Nadie puede tener dos veces al mismo.</p></details>
         <details class="rule"><summary>Ofertas entre participantes</summary><p>En la clasificación de tu liga, toca a alguien y ofrécele dinero por un jugador de su último quinteto cerrado: entre su valor y ${esc(fmtN(s.offer_max))} veces su valor. Tiene 48 horas para aceptar o rechazar.</p></details>
         <details class="rule"><summary>4. Lo fichado hoy no se vende hoy</summary><p>Un jugador que fichas queda bloqueado para la venta hasta que abra el siguiente mercado. Los 5 iniciales se pueden vender desde el primer día.</p></details>
@@ -2219,14 +2204,12 @@
 
   // Clics comunes (en la página y en la hoja)
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-player],[data-sell],[data-cap],[data-bid],[data-remind],[data-sharelock],[data-toggle],[data-adjust],[data-edit-player]');
+    const t = e.target.closest('[data-player],[data-sell],[data-cap],[data-bid],[data-toggle],[data-adjust],[data-edit-player]');
     if (!t) return;
     if (t.dataset.player) return openPlayer(Number(t.dataset.player));
     if (t.dataset.sell) return draftSell(Number(t.dataset.sell));
     if (t.dataset.cap) return draftCaptain(Number(t.dataset.cap));
     if (t.dataset.bid) return bidSheet(Number(t.dataset.bid));
-    if (t.hasAttribute('data-remind')) return calendarLock();
-    if (t.hasAttribute('data-sharelock')) return shareLock();
     if (t.hasAttribute('data-toggle')) { const n = t.nextElementSibling; if (n) n.hidden = !n.hidden; return; }
     if (t.dataset.editPlayer) return playerForm(Number(t.dataset.editPlayer));
     if (t.dataset.adjust) {
@@ -2247,6 +2230,12 @@
   };
   $('#btn-admin').onclick = () => { location.hash = '#admin'; };
   window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  // Al entrar en el mercado, traer cuánta gente ha pujado hasta ahora
+  window.addEventListener('hashchange', async () => {
+    if (!S.me || S.me.is_admin || view() !== 'mercado') return;
+    try { applyMe(await rpc('me', { p_token: S.token })); if (view() === 'mercado' && $('#sheet').hidden && document.activeElement !== $('#mk-q')) render(); } catch { /* sin conexión */ }
+  });
 
   // Al volver a la app, refrescar datos (sin perder el borrador)
   document.addEventListener('visibilitychange', async () => {

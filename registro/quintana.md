@@ -223,3 +223,8 @@
 **Pide:** crear el sitio en Cloudflare Pages.
 **Hecho:** creado `quinteto-cbv` → https://quinteto-cbv.pages.dev, en la cuenta de Cloudflare de la liga. La aplicación oficial de Cloudflare está instalada en la organización solo para `fantasycbv` (lee y escribe código, publicaciones y administración de ese repositorio; Quintana lo aceptó sabiéndolo). Comprobado: archivos iguales a los de GitHub, los documentos internos no se ven, entrada bien a 375 px y lee la base real. No probado con una cuenta dentro. GitHub Pages sigue igual y el repositorio sigue público.
 **Archivos:** CLAUDE.md, registro/quintana.md.
+
+## 2026-12-29 17:49
+**Pide:** en el mercado, que cada jugador muestre cuántas copias quedan y cuánta gente ha pujado por él; que el aviso de «La jornada se cierra en…» solo salga en Mi quinteto y sin los botones «Recordármelo» y «Avisar al grupo».
+**Hecho:** «Quedan 2» pasa debajo del jugador, junto a «Han pujado 2 personas» (solo si hay pujas; ni quién ni cuánto, y solo de su liga). Lo da `me_extra` en `market_bids` (`07`). Al entrar en el mercado se traen las pujas recientes. El aviso se ha quitado de Mercado y de Partidos y porra, y los dos botones, de la app. Textos de Reglas y especificación al día. Probado en una copia local con la prueba del 29/12 en marcha (pujar, cambiar, retirar, otra liga, 375 y 320 px); repetir `07` no cambia ningún dato. **Pendiente: ejecutar `07` en la base real**, a falta del permiso de Quintana; hasta entonces no sale cuánta gente ha pujado.
+**Archivos:** web/app.js, web/styles.css, supabase/07_pujas_ligas_y_mas.sql, docs/ESPECIFICACION.md, registro/quintana.md.

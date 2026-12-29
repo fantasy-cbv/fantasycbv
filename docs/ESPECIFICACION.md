@@ -66,7 +66,7 @@ Las reglas son las del prototipo de Muse, sin cambios.
 
 **Todo se juega dentro de cada liga privada (Marc, 24/12):** mercado, pujas, ofertas y copias. La general del club no es una liga: es la clasificación de todos.
 
-- **Pujas:** cerradas (nadie ve las de los demás), desde el valor del jugador. Se cambian o retiran hasta las 12:00. Gana la más alta; con empate, quien pujó antes. Quien pierde no paga nada y ve por cuánto se fue, pero no quién se lo llevó. Si a quien gana ya no le llega o no tiene sitio, pasa a la siguiente. Si nadie puja, no pasa nada.
+- **Pujas:** cerradas: cada jugador del mercado muestra cuántas copias quedan y cuánta gente ha pujado hoy por él, pero no quién ni cuánto (Quintana, 29/12). Desde el valor del jugador. Se cambian o retiran hasta las 12:00. Gana la más alta; con empate, quien pujó antes. Quien pierde no paga nada y ve por cuánto se fue, pero no quién se lo llevó. Si a quien gana ya no le llega o no tiene sitio, pasa a la siguiente. Si nadie puja, no pasa nada.
 - **Sitio:** con el quinteto completo se elige al pujar a quién se vende si se gana. No se puede pujar más de lo que se tiene contando todas las pujas y ofertas abiertas (se descuenta lo que se cobraría por quien se vende).
 - **Copias:** dentro de cada liga, un jugador lo tiene como mucho 1 de cada 3 miembros, redondeando hacia arriba y nunca menos de 2. Hasta 6 personas son 2; de 7 a 9, 3; de 10 a 12, 4. Las otras ligas no cuentan. Con 4 fijas, a partir de unos 16-18 participantes no quedaban jugadores para el reparto inicial. Los agotados no salen en el mercado. Editable en Ajustes.
 - **Ofertas:** dinero a otro participante de la misma liga por un jugador de su último quinteto cerrado (el que ya es público), entre 1 y 2 veces su valor, para que no sirvan para pasarse dinero. 48 horas para aceptar o rechazar.
@@ -78,7 +78,7 @@ Las reglas son las del prototipo de Muse, sin cambios.
 - **¿Cuántos te tienen?:** porcentaje y capitanes en el último cierre, sin decir quién.
 - **Logros:** 9, solo de adorno (mejor de la jornada, ideal, casi ideal, capitán acertado 3 seguidas, 100 puntos, pleno y diferencia exacta en la porra, primera puja, primer trato).
 - **Resumen de la jornada:** en Clasificación, con imagen para WhatsApp o Instagram. Los nombres del Júnior salen en ella solo con el nombre de pila.
-- **Tu quinteto frente al ideal, gráfico de precios, recordatorio** (evento de calendario con avisos y mensaje preparado para el grupo).
+- **Tu quinteto frente al ideal, gráfico de precios.** El recordatorio del cierre para el calendario y el grupo se quitó el 29/12 (Quintana). El aviso de cuándo se cierra la jornada solo sale en Mi quinteto.
 - **Jugador del mes:** del día 1 al 7 se vota el del mes anterior, un voto por cuenta y nunca a uno mismo.
 - **Salón de la fama:** «Ligas y temporada» → «Guardar en el salón de la fama». No borra ni reinicia nada.
 - **Aplazado:** banquillo; clausulazos, junto con las recompensas por victorias y por clasificación.

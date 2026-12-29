@@ -693,6 +693,10 @@ begin
     'free', p.balance - committed(p_id),       -- saldo sin contar lo reservado en pujas y ofertas
     'market_left', (select coalesce(jsonb_object_agg(player_id, greatest(0, copies_cap(league_id) - copies_of(player_id, league_id))), '{}')
                       from market_days where day = v_day and league_id = p.league_id),
+    -- Cuánta gente de su liga ha pujado hoy por cada jugador: ni quién ni cuánto (Quintana, 29/12)
+    'market_bids', (select coalesce(jsonb_object_agg(player_id, n), '{}')
+                      from (select player_id, count(distinct participant_id) as n from bids
+                             where day = v_day and league_id = p.league_id and status = 'abierta' group by player_id) x),
     'copies_cap', case when p.league_id is not null then copies_cap(p.league_id) end,   -- en su liga
     'bids', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_id, 'amount', amount, 'drop', drop_player) order by id), '[]')
                from bids where participant_id = p_id and status = 'abierta'),
