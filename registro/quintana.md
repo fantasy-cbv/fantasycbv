@@ -206,3 +206,10 @@
 **Hecho:** preparada la prueba en dos archivos, sin aplicar todavía en la real. `prueba_empezar` guarda una copia de quintetos, saldos, movimientos, pujas, ofertas y logros, y hace de esta semana la jornada 1 con el cierre a las 20:30. `prueba_terminar` lo devuelve todo y deja solo el resultado y las estadísticas del partido. Ensayado en Docker de principio a fin (cambio de capitán, porra, foto del cierre, acta, puntuar, oferta aceptada y deshacer, puntuada o no): queda idéntico. Hay que terminarla antes del 4/1.
 **Vercel:** el plan gratis (Hobby) no publica repositorios privados de una organización ni admite colaboración en ellos; el Pro cuesta 20 $ al mes. Cloudflare Pages, gratis, admite repositorios privados y 500 publicaciones al mes. GitHub Pages dejaría de funcionar al poner el repositorio en privado con el plan gratis.
 **Archivos:** supabase/una_vez/2026-12-29_prueba_empezar.sql, supabase/una_vez/2026-12-29_prueba_terminar.sql, registro/quintana.md.
+
+## 2026-12-29 17:25
+**Pide:** empezar la prueba de esta noche en la base real y publicar la web en Cloudflare Pages.
+**Hecho:** aplicado en la real `supabase/una_vez/2026-12-29_prueba_empezar.sql`, commit bde483d, con permiso de Quintana. El partido de hoy es la jornada 1 de prueba, con el cierre a las 20:30; la del 4/1 sale como la 2 hasta que se deshaga. Saldos, quintetos, movimientos, pujas y logros, idénticos antes y después; el esquema `respaldo` no se ve con la clave pública.
+**Ojo:** mientras dure la prueba, no cambiar `season_start` ni ejecutar «empezar de cero». Se deshace con `2026-12-29_prueba_terminar.sql`, antes del 4/1.
+**Cloudflare:** añadido `publicar.sh`, que marca la versión como la Action (Build command `bash publicar.sh`, carpeta `web`). GitHub Pages sigue igual; el repositorio no se pone en privado hasta que el sitio nuevo funcione.
+**Archivos:** publicar.sh, registro/quintana.md.
