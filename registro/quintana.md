@@ -244,3 +244,9 @@
 **Hecho:** decidido por Quintana (cambia la regla que aprobaron los tres): el quinteto guardado de los demás se ve siempre en Clasificación, también con capitán, y se puede ofrecer por cualquiera de sus jugadores. `get_participant` (`02`) devuelve `now` y `make_offer` (`07`) mira el quinteto actual. Con la jornada en juego, la ficha enseña el quinteto que puntúa y debajo los que tiene ahora; el trato vale para la siguiente. Probado en una copia local (ofrecer, aceptar, rechazar, antes y después del cierre, recién fichados, y deshacer la prueba con tratos hechos).
 **Base real:** aplicadas solo esas dos funciones, tal como están en c061d11. Es una excepción a la norma de los archivos completos, aceptada por Quintana solo para esta vez: antes se comprobó que todas las demás funciones eran idénticas a GitHub, y después siguen igual.
 **Archivos:** supabase/02_functions.sql, supabase/07_pujas_ligas_y_mas.sql, web/app.js, docs/ESPECIFICACION.md, CLAUDE.md.
+
+## 2026-12-29 18:14
+**Pide:** con 4 jugadores y un hueco, la app decía «Tienes el quinteto lleno» al ofrecer por una jugadora de Pol.
+**Hecho:** la app reservaba el hueco a otra puja abierta. Ahora un hueco vale para varias pujas y ofertas a la vez: se lo queda la primera que salga, las que no quepan no salen adelante ni se pagan, y la ventana lo avisa. El dinero se sigue reservando igual. Cambia `check_purchase` (`07`) y `bidSheet`. Probado en una copia local con ese mismo caso, en los dos órdenes (oferta antes que la puja y al revés) y con dos pujas para un hueco.
+**Base real:** aplicada solo `check_purchase`, tal como está en 73176d4, con permiso de Quintana (otra excepción puntual a la norma de los archivos completos): el resto de funciones ya era idéntico a GitHub y sigue igual.
+**Archivos:** supabase/07_pujas_ligas_y_mas.sql, web/app.js, web/styles.css, docs/ESPECIFICACION.md.
