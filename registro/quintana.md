@@ -262,3 +262,9 @@
 **Hecho:** el parpadeo venía de repintar la pantalla entera en cada toque, que repetía el fundido de entrada. Ahora `refreshTeam` cambia solo lo que es distinto y `swapSpots` mueve a los dos jugadores en medio segundo, por una curva suave. El fundido ya solo sale al cambiar de pantalla, en toda la app. Probado a 375, 320 y 1280 px, con hueco vacío, capitán, venta y toques seguidos; en un navegador de ordenador frenado, no en un móvil real. Solo cambia la web; la base real no se ha tocado.
 **Visto de paso:** la prueba del 29/12 sigue abierta en la base real, sin resultado ni puntos. Hay que puntuarla o cerrarla con `2026-12-29_prueba_terminar.sql` antes del 4/1.
 **Archivos:** web/app.js, web/styles.css, docs/ESPECIFICACION.md.
+
+## 2027-01-02 13:27
+**Pide:** dejar la prueba del 29/12 como está, porque aún falta pasar el acta a mano, y aplicar el cambio de la animación.
+**Hecho:** el cambio ya estaba publicado (1f7ce7f); comprobado en las dos webs. La prueba no se toca. Corrección de lo apuntado antes: el límite para cerrarla no es el 4/1, sino el cierre de la siguiente jornada, el sábado 9/1 a las 07:30, porque esa jornada guardaría la foto de los quintetos de la prueba. Al cerrarla se pierde lo fichado o vendido hasta ese momento.
+**Pendiente:** acta del 29/12 (Sénior Femenino), puntuar y cerrar con `2026-12-29_prueba_terminar.sql` antes del 9/1 a las 07:30.
+**Archivos:** ninguno.
