@@ -141,6 +141,11 @@ input[type=checkbox] { accent-color: var(--oro); width: 20px; height: 20px; }
 .spot .cap { position: relative; z-index: 1; margin: -6px 0 -4px; background: var(--oro); color: #07164a; font-size: 12px; font-weight: 800; font-stretch: 90%; line-height: 1.4; padding: 0 8px; border-radius: 7px 2px 7px 2px; }
 .spot.sel .av { transform: translateY(-9px) scale(1.08); }
 .spot.sel::before { background: none; box-shadow: 0 0 0 3px #fff; }
+/* Al intercambiar dos jugadores: --k (lo cerca que está) cambia poco a poco y el que se tocó primero pasa por encima */
+@property --k { syntax: '<number>'; inherits: true; initial-value: 1; }
+.duo { overflow-anchor: none; }
+.spot.moving { z-index: 2; } .spot.moving.lead { z-index: 3; }
+.spot.moving.lead .av { transform: translateY(-9px) scale(1.08); }
 .court.intro .lines path { stroke-dasharray: 1; animation: trazar 1s ease-out backwards; }
 .court.intro .spot { animation: caer .45s cubic-bezier(.2, .9, .3, 1.15) backwards; animation-delay: calc(.35s + var(--i) * 70ms); }
 @keyframes trazar { from { stroke-dashoffset: 1; } }

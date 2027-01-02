@@ -211,7 +211,7 @@ Diseño propio (cambio de Marc, 19/12; antes copiaba el del prototipo de Muse). 
 - **Esquinas:** paneles y botones llevan dos esquinas opuestas redondeadas, por el ala del caballo del escudo.
 - **Jugadores sin foto:** camiseta con dorsal; azul el sénior masculino, blanca el femenino y dorada el Júnior.
 - **Escudo:** el del club, arriba en la pantalla de entrada, con las líneas de su ala. Se toma de Basquet Hero en la mejor calidad disponible.
-- **Pista:** media pista reglamentaria en perspectiva, con el aro al fondo. El base va delante y los pívots junto al aro.
+- **Pista:** media pista reglamentaria en perspectiva, con el aro al fondo. El base va delante y los pívots junto al aro. Al intercambiar a dos jugadores se ve cómo viajan a la vez de un sitio al otro, en medio segundo, sin repintar la pantalla (Quintana, 2/1). Con «reducir movimiento» activado en el móvil, cambian sin animación.
 - **Barra inferior:** iconos propios con texto para las 6 pestañas, la activa en oro.
 - **Mensajes breves** tras cada acción, por ejemplo «Tu quinteto está listo. Capitán: Bryan Alvarez ×2».
 - **Confirmación** antes de fichar, vender o cambiar el capitán.

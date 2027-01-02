@@ -331,15 +331,87 @@
     afterDraftChange();
   }
   function draftTap(slot) {
-    if (S.sel == null) { S.sel = slot; return render(); }
-    if (S.sel === slot) { S.sel = null; return render(); }
+    if (S.sel == null) { S.sel = slot; return refreshTeam(); }
+    if (S.sel === slot) { S.sel = null; return refreshTeam(); }
+    const from = S.sel;
     const a = S.draft.slots.find((s) => s.slot === S.sel), b = S.draft.slots.find((s) => s.slot === slot);
     [a.player_id, b.player_id] = [b.player_id, a.player_id];
     [a.captain, b.captain] = [b.captain, a.captain];
     S.sel = null;
-    afterDraftChange();
+    swapSpots(from, slot);
   }
-  function afterDraftChange() { closeSheet(); render(); }
+  function afterDraftChange() { closeSheet(); refreshTeam(); }
+
+  // Pone al día «Mi quinteto» cambiando solo lo que es distinto, sin volver a pintar la pantalla (Quintana, 2/1):
+  // repintarla entera hacía parpadear la página cada vez que se tocaba a un jugador.
+  function refreshTeam() {
+    const court = $('#app .court');
+    if (view() !== 'quinteto' || !court) return render();
+    const t = document.createElement('template');
+    t.innerHTML = viewQuinteto();
+    const top = court.getBoundingClientRect().top;
+    app.classList.remove('enter');
+    // Las fichas de abajo siguen el orden de la pista: se mueven las que ya están
+    const cards = [...t.content.querySelectorAll('.pcard .info')].map((x) => $(`#app .pcard .info[data-player="${x.dataset.player}"]`)).filter(Boolean).map((x) => x.parentNode);
+    cards.forEach((c, i) => { if (i && cards[i - 1].nextElementSibling !== c) cards[i - 1].after(c); });
+    patchKids(app, t.content);
+    bindView('quinteto');
+    updateSavebar();
+    // Si ha aparecido o desaparecido un aviso encima, la pista no se mueve de donde se estaba mirando
+    const d = court.isConnected ? court.getBoundingClientRect().top - top : 0;
+    if (Math.abs(d) >= 1) window.scrollBy({ top: d, behavior: 'instant' });
+  }
+  const patchKey = (n) => (n.nodeType !== 1 ? n.nodeName : `${n.nodeName}.${(n.getAttribute('class') || '').split(' ')[0]}${n.classList.contains('pcard') ? n.querySelector('.info').dataset.player : ''}`);
+  function patchKids(a, b) {
+    const old = [...a.childNodes];
+    let i = 0;
+    [...b.childNodes].forEach((n) => {
+      const k = patchKey(n), j = old.findIndex((o, x) => x >= i && patchKey(o) === k);
+      if (j < 0) { a.insertBefore(n, old[i] || null); return; }
+      while (i < j) old[i++].remove();
+      patchNode(old[i++], n);
+    });
+    while (i < old.length) old[i++].remove();
+  }
+  function patchNode(a, b) {
+    if (a.isEqualNode(b)) return;
+    if (a.nodeType !== 1) { a.nodeValue = b.nodeValue; return; }
+    [...a.attributes].forEach((x) => { if (!b.hasAttribute(x.name) && x.name !== 'open') a.removeAttribute(x.name); });
+    [...b.attributes].forEach((x) => { if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+    patchKids(a, b);
+  }
+
+  // Los dos jugadores viajan de un sitio al otro a la vez, cada uno por su lado para no atravesarse,
+  // y crecen o encogen según se acercan o se alejan. Si se tocan otros a medio viaje, sigue desde donde están.
+  const SWAP_MS = 520;
+  function swapSpots(from, to) {
+    const spot = (n) => $(`#app .court [data-slot="${n}"]`);
+    const els = [spot(from), spot(to)], court = $('#app .court');
+    if (!els[0] || !els[1]) return refreshTeam();
+    const where = () => { const c = court.getBoundingClientRect(); return els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left - c.left, y: r.top - c.top, w: r.width, k: getComputedStyle(el).getPropertyValue('--k').trim() }; }); };
+    const a = where(), focus = document.activeElement;
+    els.forEach((el) => { if (el.getAnimations) el.getAnimations().forEach((x) => { if (x.id === 'swap') x.cancel(); }); });
+    // Se intercambian los propios jugadores (con su foto), no lo que llevan escrito
+    court.classList.remove('intro');
+    const mark = document.createComment(''); els[0].before(mark); els[1].before(els[0]); mark.replaceWith(els[1]);
+    refreshTeam();
+    if (els.includes(focus)) focus.focus({ preventScroll: true });
+    if (!els[0].animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const b = where(), W = court.clientWidth;
+    els.forEach((el, n) => {
+      const dx = a[n].x - b[n].x, dy = a[n].y - b[n].y, dist = Math.hypot(dx, dy);
+      if (dist < 1) return;
+      // Curva suave hacia un lado, sin salirse de la pista
+      const nx = dy / dist, ny = -dx / dist, mid = (a[n].x + b[n].x) / 2;
+      const room = nx < 0 ? mid - Math.min(0, a[n].x, b[n].x) : Math.max(W - b[n].w, a[n].x, b[n].x) - mid;
+      const h = Math.min(30, dist * 0.18, Math.abs(nx) > 0.01 ? Math.max(0, room) / Math.abs(nx) : 30);
+      const path = Array.from({ length: 25 }, (_, i) => { const t = i / 24, c = Math.sin(Math.PI * t) * h; return { translate: `${(dx * (1 - t) + nx * c).toFixed(2)}px ${(dy * (1 - t) + ny * c).toFixed(2)}px` }; });
+      const opt = { duration: SWAP_MS, easing: 'cubic-bezier(.45, 0, .15, 1)', id: 'swap' };
+      el.classList.add('moving'); if (!n) el.classList.add('lead');
+      el.animate([{ '--k': a[n].k }, { '--k': b[n].k }], opt);
+      el.animate(path, opt).onfinish = () => el.classList.remove('moving', 'lead');
+    });
+  }
 
   function updateSavebar() {
     const bar = $('#savebar');
@@ -2077,6 +2149,7 @@
   function render() {
     const v = view();
     const logged = !!S.me;
+    app.classList.remove('enter'); // el fundido de entrada es solo al cambiar de pantalla, no cada vez que se repinta
     $('#tabs').hidden = !logged;
     $('#btn-logout').hidden = !logged || !S.me.is_admin;   // los participantes salen desde Perfil
     $('#btn-admin').hidden = true;   // el administrador tiene el menú lateral

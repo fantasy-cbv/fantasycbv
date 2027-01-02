@@ -256,3 +256,9 @@
 **Hecho:** aplicado en la base real `supabase/una_vez/2026-12-29_prueba_quintetos.sql` completo (commit dd2e8d6). Quintana: Martina, Claudia (C), Noa, Irene y Montsant. Marc: Laia, Belén, Lidia, Montsant (C) y Sara. Pol: Paula, Gemma, Edurne, Martina y Judit (C). Se conservan las que ya tenían y su capitán; equipos de 20,7, 20,8 y 20,4 M; saldos, pujas, ofertas y porras, sin tocar. Ensayado en una copia local: cierre, acta, puntos y deshacer la prueba, que devuelve los quintetos del principio.
 **Pendiente:** tras el partido, resultado y acta, puntuar, y `2026-12-29_prueba_terminar.sql` antes del 4/1.
 **Archivos:** supabase/una_vez/2026-12-29_prueba_quintetos.sql.
+
+## 2027-01-02 13:25
+**Pide:** al cambiar de posición a dos jugadores en Mi quinteto, que la pantalla no parpadee y que se vea cómo se desplazan de un sitio al otro.
+**Hecho:** el parpadeo venía de repintar la pantalla entera en cada toque, que repetía el fundido de entrada. Ahora `refreshTeam` cambia solo lo que es distinto y `swapSpots` mueve a los dos jugadores en medio segundo, por una curva suave. El fundido ya solo sale al cambiar de pantalla, en toda la app. Probado a 375, 320 y 1280 px, con hueco vacío, capitán, venta y toques seguidos; en un navegador de ordenador frenado, no en un móvil real. Solo cambia la web; la base real no se ha tocado.
+**Visto de paso:** la prueba del 29/12 sigue abierta en la base real, sin resultado ni puntos. Hay que puntuarla o cerrarla con `2026-12-29_prueba_terminar.sql` antes del 4/1.
+**Archivos:** web/app.js, web/styles.css, docs/ESPECIFICACION.md.
